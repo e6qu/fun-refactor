@@ -57,6 +57,8 @@ mod text_values;
 mod lists;
 #[path = "flow_mappings.rs"]
 mod mappings;
+#[path = "flow_mapping_iteration.rs"]
+mod mapping_iteration;
 
 #[path = "flow_sequences.rs"]
 mod sequences;
@@ -265,6 +267,7 @@ struct PendingReturn {
 
 #[derive(Clone)]
 struct Environment {
+    iterations: BTreeMap<usize, mapping_iteration::Iteration>,
     values: BTreeMap<String, Flow>,
     defined: BTreeSet<String>,
     plain_strings: BTreeSet<String>,
@@ -303,6 +306,7 @@ fn join_environment(into: &mut Environment, from: &Environment) -> bool {
         changed = true;
     }
     changed |= completion::join_pending(into, from);
+    changed |= mapping_iteration::join(into, from);
     let aliases = into.exception_aliases.len();
     into.exception_aliases
         .extend(from.exception_aliases.iter().cloned());
@@ -622,6 +626,16 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return self.extend(joined, node, "propagation-rule");
         }
         if let Some(standard) = self.standard_call_name(function, env) {
+            if matches!(standard.as_str(), "builtins.list" | "builtins.tuple") {
+                if evaluated.names.iter().any(Option::is_some) || evaluated.elements.len() > 1 {
+                    self.sequence_error(node, env, "TypeError"); return Flow::new();
+                }
+                let items = if let Some(value) = evaluated.elements.first() {
+                    let Some(items) = self.sequence_items(node, value, env) else { return Flow::new(); };
+                    items
+                } else { Vec::new() };
+                return self.allocate_sequence(node, items, env, standard == "builtins.tuple");
+            }
             if standard == "builtins.dict" {
                 let Some((keys, values)) = self.mapping_arguments(node, &evaluated, env, None)
                 else {
@@ -637,6 +651,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         | "builtins.KeyError"
                         | "builtins.LookupError"
                         | "builtins.TypeError"
+                        | "builtins.RuntimeError"
                         | "builtins.Exception"
                         | "builtins.BaseException"
                 );
@@ -750,6 +765,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             .map(|(p, value)| (self.text(p).to_owned(), self.extend(value, p, "parameter")))
             .collect();
         let initial = Environment {
+            iterations: BTreeMap::new(),
             defined: values.keys().cloned().collect(),
             values,
             plain_strings: BTreeSet::new(),
@@ -787,7 +803,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             }
             if matches!(
                 node.kind(),
-                "assignment" | "augmented_assignment" | "named_expression"
+                "assignment" | "augmented_assignment" | "named_expression" | "for_statement"
             ) {
                 if let Some(left) = node
                     .child_by_field_name("left")
@@ -818,10 +834,12 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 lexical.extend(node.named_children(&mut node.walk()));
             }
         }
-        let mut incoming = vec![None; graph.blocks.len()];
-        incoming[graph.entry] = Some(initial.clone());
-        let mut queue = VecDeque::from([graph.entry]);
-        let mut queued = BTreeSet::from([graph.entry]);
+        // Keep concrete bounded iteration positions separate. Joining a later
+        // iteration into an earlier one would retain values overwritten by the loop.
+        let entry = (graph.entry, mapping_iteration::context(&initial));
+        let mut incoming = BTreeMap::from([(entry.clone(), initial.clone())]);
+        let mut queue = VecDeque::from([entry.clone()]);
+        let mut queued = BTreeSet::from([entry]);
         let mut visits = 0;
         let mut result = Flow::new();
         let parent_exceptions = std::mem::take(&mut self.exceptional_returns);
@@ -847,17 +865,16 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 );
             }
         }
-        while let Some(id) = queue.pop_front() {
-            queued.remove(&id);
+        while let Some(position) = queue.pop_front() {
+            queued.remove(&position);
+            let id = position.0;
             if self.remaining == 0 {
                 self.cutoff("step-budget");
-                queue.push_front(id);
+                queue.push_front(position);
                 break;
             }
             visits += 1;
-            let mut state = incoming[id]
-                .clone()
-                .expect("queued blocks have input states");
+            let mut state = incoming[&position].clone();
             let block = &graph.blocks[id];
             if let Some(node) = block.syntax {
                 let expired: Vec<_> = state
@@ -961,8 +978,12 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 }
             }
             self.current_block = Some((name.to_owned(), id));
+            let allocation_context = self.list_sites.len();
+            if !position.1.is_empty() { self.list_sites.push(format!("iteration:{:?}", position.1)); }
+            let mut iterate = false;
             if let Some(node) = block.syntax {
                 if !self.tick(node, "control") {
+                    self.list_sites.truncate(allocation_context);
                     break;
                 }
                 match block.operation {
@@ -970,6 +991,8 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         self.expression(node, &state);
                     }
                     Operation::Statement => self.statement(node, &mut state),
+                    Operation::ForStart => self.start_mapping_iteration(node, &mut state),
+                    Operation::ForNext => { iterate = self.next_mapping_iteration(node, &mut state); }
                     Operation::Return | Operation::Raise => {
                         if block.operation == Operation::Raise && node.named_child_count() > 1 {
                             self.cutoff("raise-contract-unchecked");
@@ -1015,6 +1038,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     _ => (),
                 }
             }
+            self.list_sites.truncate(allocation_context);
             let mut successors = Vec::new();
             if self.may_raise {
                 let mut raised_state = self.raised_assignment.take().unwrap_or(before);
@@ -1065,6 +1089,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 }
             } else if !self.solver.enabled || self.normal {
                 for (successor, edge) in &block.successors {
+                    if block.operation == Operation::ForNext && ((*edge == "iteration") != iterate) { continue; }
                     let mut outgoing = state.clone();
                     if *successor == 0 && *edge != "return" {
                         outgoing.pending_returns.insert(
@@ -1081,15 +1106,16 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 }
             }
             for (successor, outgoing) in successors {
-                let changed = match &mut incoming[successor] {
+                let key = (successor, mapping_iteration::context(&outgoing));
+                let changed = match incoming.get_mut(&key) {
                     Some(previous) => join_environment(previous, &outgoing),
-                    slot @ None => {
-                        *slot = Some(outgoing);
+                    None => {
+                        incoming.insert(key.clone(), outgoing);
                         true
                     }
                 };
-                if changed && queued.insert(successor) {
-                    queue.push_back(successor);
+                if changed && queued.insert(key.clone()) {
+                    queue.push_back(key);
                 }
             }
         }
@@ -2326,6 +2352,7 @@ mod lattice_tests {
             })
             .collect();
         Environment {
+            iterations: BTreeMap::new(),
             values: BTreeMap::from([("value".into(), flow)]),
             plain_strings: BTreeSet::new(),
             pending_returns: BTreeMap::new(),

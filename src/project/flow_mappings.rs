@@ -6,6 +6,16 @@ pub(super) enum Key {
     Text(String),
     Integer(i128),
     None,
+    Tuple(Vec<Key>),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ViewKind { Keys, Values, Items }
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct View {
+    pub mapping: String,
+    pub kind: ViewKind,
 }
 
 pub(super) fn key(node: Node<'_>, source: &str) -> Option<Key> {
@@ -77,6 +87,31 @@ fn put(keys: &mut Vec<Key>, values: &mut Vec<Element>, key: Key, value: Element)
 }
 
 impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
+    pub(super) fn mapping_key(&mut self, node: Node<'t>, value: &Element, env: &Environment) -> Option<Key> {
+        fn resolve(value: &Element, heap: &lists::Lists, depth: usize, budget: &mut usize) -> Result<Key, &'static str> {
+            if depth > 16 || *budget == 0 { return Err("dictionary-key-budget"); }
+            *budget -= 1;
+            if let Some(key) = &value.facts.key { return Ok(key.clone()); }
+            if !value.references.scalar && value.references.ids.len() == 1 {
+                if let Some(tuple) = heap.objects.get(value.references.ids.first().unwrap()) {
+                    if tuple.uncertain_shape { return Err("dictionary-key-unchecked"); }
+                    if tuple.view.is_some() { return Err("dictionary-key-unchecked"); }
+                    if !tuple.tuple { return Err("TypeError"); }
+                    if tuple.minimum != tuple.items.len() { return Err("dictionary-key-unchecked"); }
+                    return tuple.items.iter().map(|item| resolve(item, heap, depth + 1, budget))
+                        .collect::<Result<Vec<_>, _>>().map(Key::Tuple);
+                }
+            }
+            Err("dictionary-key-unchecked")
+        }
+        let result = resolve(value, &env.lists.borrow(), 0, &mut 64);
+        match result {
+            Ok(key) => Some(key),
+            Err("TypeError") => { self.sequence_error(node, env, "TypeError"); None }
+            Err(reason) => { self.cutoff(reason); None }
+        }
+    }
+
     pub(super) fn exact_mapping(
         &mut self,
         refs: &References,
@@ -152,12 +187,12 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 if !self.normal {
                     return Flow::new();
                 }
+                let key_value = self.list_element(key_node, Flow::new(), env);
                 let flow = self.expression(value_node, env);
                 if !self.normal {
                     return Flow::new();
                 }
-                let Some(key) = key(key_node, self.source) else {
-                    self.cutoff("dictionary-key-unchecked");
+                let Some(key) = self.mapping_key(key_node, &key_value, env) else {
                     return Flow::new();
                 };
                 put(
@@ -178,7 +213,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
     pub(super) fn mapping_slot(
         &mut self,
         node: Node<'t>,
-        index: Node<'t>,
+        index: &Element,
         refs: &References,
         env: &Environment,
         inserting: bool,
@@ -186,8 +221,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         let Some((id, mut value)) = self.exact_mapping(refs, env) else {
             return BTreeMap::new();
         };
-        let Some(key) = key(index, self.source) else {
-            self.cutoff("dictionary-key-unchecked");
+        let Some(key) = self.mapping_key(node, index, env) else {
             return BTreeMap::new();
         };
         let keys = value.keys.as_mut().unwrap();
@@ -203,6 +237,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             keys.push(key);
             value.items.push(Element::default());
             value.minimum += 1;
+            value.revision = value.revision.saturating_add(1);
             env.lists.borrow_mut().objects.insert(id.clone(), value);
             slot
         } else {
@@ -233,10 +268,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         };
         let items = &evaluated.elements;
         let count = items.len();
-        let raw = node
-            .child_by_field_name("arguments")
-            .map(lists::children)
-            .unwrap_or_default();
         if method == "update" {
             self.mapping_arguments(node, &evaluated, env, Some((id, value)));
             return Flow::new();
@@ -246,20 +277,29 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         } else if method == "copy" && count == 0 {
             let flow = self.allocate_mapping(node, value.keys.unwrap(), value.items, env);
             return lists::through_alias(flow, &receiver);
+        } else if matches!(method.as_str(), "keys" | "values" | "items") && count == 0 {
+            let kind = match method.as_str() { "values" => ViewKind::Values, "items" => ViewKind::Items, _ => ViewKind::Keys };
+            self.allocate_list(node, Vec::new(), env);
+            let refs = self.list_references(node, env);
+            if let Some(view_id) = refs.ids.first() {
+                env.lists.borrow_mut().objects.get_mut(view_id).unwrap().view = Some(View { mapping: id, kind });
+            }
+            return lists::through_alias(env.lists.borrow().contents(&refs.ids), &receiver);
         } else if method == "clear" && count == 0 {
+            if !value.items.is_empty() { value.revision = value.revision.saturating_add(1); }
             value.keys.as_mut().unwrap().clear();
             value.items.clear();
         } else if matches!(method.as_str(), "get" | "pop" | "setdefault")
             && (1..=2).contains(&count)
         {
-            let Some(key) = raw.first().and_then(|n| key(*n, self.source)) else {
-                self.cutoff("dictionary-key-unchecked");
+            let Some(key) = self.mapping_key(node, &items[0], env) else {
                 return Flow::new();
             };
             let keys = value.keys.as_mut().unwrap();
             let slot = keys.iter().position(|prior| *prior == key);
             let result = if let Some(slot) = slot {
                 if method == "pop" {
+                    value.revision = value.revision.saturating_add(1);
                     keys.remove(slot);
                     value.items.remove(slot)
                 } else {
@@ -276,6 +316,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         return Flow::new();
                     }
                     keys.push(key);
+                    value.revision = value.revision.saturating_add(1);
                     value.items.push(result.clone());
                 }
                 result
@@ -321,6 +362,8 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     minimum: 0,
                     tuple: false,
                     keys: Some(Vec::new()),
+                    view: None,
+                    revision: 0,
                     uncertain_shape: false,
                 },
             ),
@@ -352,6 +395,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.cutoff("dictionary-item-budget");
             return None;
         }
+        if !keys.contains(&entry.0) { mapping.revision = mapping.revision.saturating_add(1); }
         put(keys, &mut mapping.items, entry.0, entry.1);
         mapping.minimum = mapping.items.len();
         if let Some(id) = target {
@@ -391,22 +435,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     self.sequence_error(node, env, "ValueError");
                     return None;
                 }
-                let Some(key) = pair[0].facts.key.clone() else {
-                    let refs = &pair[0].references;
-                    let unhashable = !refs.scalar
-                        && !refs.ids.is_empty()
-                        && refs.ids.iter().all(|id| {
-                            env.lists
-                                .borrow()
-                                .objects
-                                .get(id)
-                                .is_some_and(|value| !value.tuple)
-                        });
-                    if unhashable {
-                        self.sequence_error(node, env, "TypeError");
-                    } else {
-                        self.cutoff("dictionary-key-unchecked");
-                    }
+                let Some(key) = self.mapping_key(node, &pair[0], env) else {
                     return None;
                 };
                 self.mapping_put(mapping, (key, pair[1].clone()), env, target)?;
@@ -490,11 +519,24 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         ) else {
             return false;
         };
-        if left.kind() != "identifier" {
+        if !matches!(left.kind(), "identifier" | "subscript") {
             return false;
         }
-        let receiver = self.expression(left, env);
-        let refs = self.list_references(left, env);
+        let target = if left.kind() == "subscript" {
+            let Some(target) = self.subscript_target(left, env) else {
+                if self.normal { self.cutoff("dictionary-update-target-unchecked"); }
+                return true;
+            };
+            Some(target)
+        } else { None };
+        let value = if let Some(target) = &target {
+            let selected = self.select_subscript(left, target, env, false);
+            self.indexed_element(&selected, env)
+        } else {
+            let flow = self.expression(left, env);
+            self.list_element(left, flow, env)
+        };
+        let refs = value.references.clone();
         if !self.normal {
             return true;
         }
@@ -506,17 +548,26 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return true;
         };
         let source = self.list_element(right, flow, env);
-        self.mapping_merge(node, &mut mapping, &source, env, Some(&id));
+        if self.mapping_merge(node, &mut mapping, &source, env, Some(&id)).is_none() {
+            return true;
+        }
         if self.normal {
-            self.bind_element(
-                left,
-                &Element {
-                    flow: receiver,
-                    references: refs,
-                    facts: Default::default(),
-                },
-                env,
-            );
+            if let Some(target) = &target {
+                // Python writes back through the original receiver and evaluated index,
+                // using its current shape after the RHS and in-place mutation.
+                let selected = self.select_subscript(left, target, env, true);
+                if !self.normal { return true; }
+                if selected.slots.len() != 1 || selected.slots.values().any(|slots| slots.len() != 1) {
+                    self.cutoff("dictionary-update-target-unchecked");
+                    return true;
+                }
+                let (id, slots) = selected.slots.into_iter().next().unwrap();
+                let tuple = env.lists.borrow().objects[&id].tuple;
+                if tuple { self.sequence_error(left, env, "TypeError"); return true; }
+                env.lists.borrow_mut().objects.get_mut(&id).unwrap().items[*slots.first().unwrap()] = value;
+            } else {
+                self.bind_element(left, &value, env);
+            }
         }
         true
     }

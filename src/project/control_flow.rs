@@ -18,6 +18,8 @@ pub(super) enum Operation {
     ResumeReturn,
     ResumeRaise,
     Except,
+    ForStart,
+    ForNext,
 }
 
 #[derive(Clone, Copy)]
@@ -149,6 +151,19 @@ impl<'t> Graph<'t> {
                     }
                 }
                 self.branch(node, next, otherwise, exits)
+            }
+            "for_statement" => {
+                let head = self.add(Some(node), Operation::ForNext, vec![], exits)?;
+                let body = match node.child_by_field_name("body") {
+                    Some(body) => self.sequence(body, head, Exits { loops: Some((next, head)), ..exits })?,
+                    None => head,
+                };
+                let otherwise = match node.child_by_field_name("alternative").and_then(|n| n.child_by_field_name("body")) {
+                    Some(body) => self.sequence(body, next, exits)?,
+                    None => next,
+                };
+                self.blocks[head].successors = vec![(body, "iteration"), (otherwise, "exhausted")];
+                self.add(Some(node), Operation::ForStart, vec![(head, "iterator")], exits)
             }
             "while_statement" => {
                 let head = self.add(
@@ -336,6 +351,8 @@ impl<'t> Graph<'t> {
                     Operation::ResumeReturn => "resume-return",
                     Operation::ResumeRaise => "resume-raise",
                     Operation::Except => "except",
+                    Operation::ForStart => "for-start",
+                    Operation::ForNext => "for-next",
                 };
                 let origins = match block.syntax {
                     Some(node) => {
@@ -369,6 +386,8 @@ impl<'t> Graph<'t> {
                 if matches!(
                     block.operation,
                     Operation::Condition
+                        | Operation::ForStart
+                        | Operation::ForNext
                         | Operation::Statement
                         | Operation::Return
                         | Operation::Raise

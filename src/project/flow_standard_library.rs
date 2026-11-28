@@ -23,8 +23,11 @@ pub(super) fn members(module: &str) -> Option<&'static [&'static str]> {
             "IndexError",
             "KeyError",
             "dict",
+            "list",
+            "tuple",
             "LookupError",
             "TypeError",
+            "RuntimeError",
             "Exception",
             "BaseException",
         ],
@@ -164,7 +167,7 @@ pub(super) fn arity(name: &str) -> Option<(usize, usize)> {
         "min" | "max" => (2, 128),
         "datetime.date" => (3, 3),
         "IndexError" | "KeyError" | "LookupError" | "ValueError" | "TypeError" | "Exception"
-        | "BaseException" => (0, 1),
+        | "BaseException" | "RuntimeError" => (0, 1),
         _ => return None,
     })
 }

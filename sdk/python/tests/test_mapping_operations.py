@@ -77,10 +77,8 @@ def test_known_pair_keys_survive_helper_binding_and_reads(tmp_path):
 
 @pytest.mark.parametrize('body', [
     'values = dict([(read(), 0)])\nsend(values)',
-    'values = dict([((1, 2), read())])\nsend(values)',
     'values = {"token": read()}\nvalues |= arbitrary()\nsend(values)',
     'values = {"token": read()}\nmerged = values | arbitrary()\nsend(merged)',
-    'values = {"token": read()}\nouter = [values]\nouter[0] |= {"token": 0}\nsend(values)',
     'key = "first"\nif read():\n    key = "second"\nvalues = dict([(key, 0)])\nsend(values)',
 ])
 def test_unknown_protocols_keys_and_targets_remain_incomplete(tmp_path, body):
