@@ -4,6 +4,14 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.106.1](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.106.0...fun-refactor-v0.106.1) (2026-11-28)
+
+
+### Tests
+
+* evaluate Gruszka across the complete proof workflow ([#654](https://github.com/e6qu/fun-refactor/issues/654)) ([4ace742](https://github.com/e6qu/fun-refactor/commit/4ace7422c84ed662af4c24ce9df8fcb52dfc68f8))
+* retain completed Gruszka evidence and refresh SDK reports ([#656](https://github.com/e6qu/fun-refactor/issues/656)) ([b9ce2ad](https://github.com/e6qu/fun-refactor/commit/b9ce2ad524357d34d6e3074ae1dcfa29680986a9))
+
 ## [0.106.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.105.0...fun-refactor-v0.106.0) (2026-11-27)
 
 
