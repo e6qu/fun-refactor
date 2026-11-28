@@ -227,8 +227,11 @@ def check(package, tools, lean, targets):
                 env=environment(lean, project), **policy()['limits'])
             stderr.seek(0)
             diagnostics = stderr.read().decode('utf-8', errors='replace')[-8192:]
+            stdout.seek(0)
+            worker_error = stdout.read().decode('utf-8', errors='replace')[-8192:]
         require(resources['exit_code'] == 0 and resources['stop_reason'] is None
-                and resources['monitor_error'] is None, 'Gruszka workflow failed: ' + json.dumps(resources) + '\n' + diagnostics)
+                and resources['monitor_error'] is None,
+                'Gruszka workflow failed: ' + json.dumps(resources) + '\n' + diagnostics + '\n' + worker_error)
         report = load(work / 'result.json')
         require(report['passed'] is True and report['sources'] == config['sources']
                 and report['toolchain'] == identity and report['theorems'] == targets, 'worker identity differs')

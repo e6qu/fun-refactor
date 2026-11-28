@@ -19,6 +19,8 @@ on:
       - 'tools/build-gruszka-tools.py'
       - 'tools/gruszka-integration.py'
       - 'tools/test-gruszka-check.py'
+      - 'tools/agent_eval/bounded_host.py'
+      - 'tools/agent_eval/study.py'
 permissions:
   contents: read
   actions: read
@@ -43,7 +45,7 @@ jobs:
           python-version: '3.14.10'
       - run: python3 -B tools/test-gruszka-check.py
   qualify:
-    if: inputs.validate
+    if: inputs.validate || github.event_name == 'pull_request'
     needs: audit
     strategy:
       fail-fast: false

@@ -15,7 +15,9 @@ gh workflow run product-memory.yml --ref YOUR_REF -f experiment=gruszka-integrat
 ```
 
 Both platform jobs build the pinned tools, run their upstream tests, compare the
-Rust exporter with Lean's exporter, and exercise real proof authoring and delivery.
+Rust exporter with Lean's exporter for generated-package imports, and exercise real
+proof authoring and delivery. Full-Std reference export exceeds the 1 GiB ceiling
+and remains unqualified; a separate control checks the full Std export with Gruszka.
 Only a successful platform job uploads its installable bundle. Use the run ID and
 platform matching your host: `linux` for Linux x86-64, or `darwin_aarch64` for ARM macOS.
 
@@ -106,3 +108,5 @@ fixture is a regression check, not a proof of either exporter's correctness.
 The [memory comparison](../tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md)
 established completion under the separately approved 1 GiB ceiling. It did not
 establish a reduction in complete-workflow memory or reopen native agent admission.
+The [delivery qualification record](../tests/gruszka/qualification/README.md)
+preserves the original exporter-comparison failure and the subsequent correction.

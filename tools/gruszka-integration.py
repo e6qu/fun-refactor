@@ -13,7 +13,8 @@ import sys
 
 import gruszka_check as checker
 
-FIXTURE = '''import Std
+FIXTURE = '''prelude
+import Init.Data.Int.DivMod.Lemmas
 namespace GruszkaFixture
 def keep (value : Bool) : Bool := value
 theorem identity (value : Bool) : keep value = value := by rfl
@@ -115,7 +116,9 @@ class Qualification:
         self.report = checker.load(summary) if summary.exists() else {
             'schema': 'fr-gruszka-integration-1', 'run': os.environ['GITHUB_RUN_ID'],
             'source_commit': os.environ['GITHUB_SHA'], 'policy_sha256': checker.digest(checker.POLICY),
-            'platform': sys.platform, 'cases': [], 'completed_phases': [], 'passed': False}
+            'platform': sys.platform, 'cases': [], 'completed_phases': [], 'passed': False,
+            'reference_comparison_scope': 'complete generated-package import environment',
+            'full_std_reference_comparison': 'unqualified: reference exporter exceeds 1 GiB'}
 
     def save(self):
         (self.output / 'summary.json').write_text(json.dumps(self.report, indent=2) + '\n')
@@ -138,6 +141,15 @@ class Qualification:
         return output
 
     def exports(self):
+        std = self.work / 'stdlib'
+        std.mkdir()
+        (std / 'lakefile.toml').write_text(checker.LAKEFILE)
+        (std / 'lean-toolchain').write_text('leanprover/lean4:v4.28.0\n')
+        (std / 'FrSpecs.lean').write_text(FIXTURE.replace('prelude\nimport Init.Data.Int.DivMod.Lemmas', 'import Std'))
+        self.run('stdlib-build-export', [sys.executable, '-B', __file__, '_prepare',
+                 self.args.tools, self.args.lean_prefix, std], std)
+        verdict = self.run('stdlib-kernel', [self.args.tools / 'bin/gruszka', std / 'proof.susz', '1'], std)
+        checker.require(verdict.splitlines() == ['accepted'], 'Std needs full kernel acceptance')
         project = self.work / 'exports'
         project.mkdir()
         (project / 'lakefile.toml').write_text(checker.LAKEFILE)
@@ -187,7 +199,7 @@ class Qualification:
             (root / 'plan.json').write_text(json.dumps(plan))
             self.fr(label + '-scaffold', root, 'spec', 'scaffold', '--from', 'plan.json', '--write')
             bundle = root / '.fr/gruszka'
-            shutil.copytree(self.args.tools, bundle)
+            shutil.copytree(self.args.tools, bundle, ignore=shutil.ignore_patterns('lean4export'))
             config = {'schema': 1, 'checks': [{'name': 'gruszka', 'cwd': '.', 'timeout_seconds': 60,
                 'argv': [sys.executable, '-B', str(bundle / 'gruszka_check.py'), '--package', 'specs',
                          '--lean-prefix', str(self.args.lean_prefix), '--theorem', theorem],
