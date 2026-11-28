@@ -6,11 +6,28 @@ new agent attempts or a repetition of the historical memory comparison.
 
 ## Current checker qualification
 
-Qualification of the axiom-foundation identity check is pending. The earlier
-bundles below are historical: their name-only axiom policy did not reject a
-package-defined substitute using an approved name. The current checker requires
-the pinned distribution's declaration digests throughout each axiom's dependency
-closure and adds a real Lean forgery rejection case.
+[Run 46175536812](https://github.com/e6qu/fun-refactor/actions/runs/46175536812)
+passed all nine checker tests and all 31 cases on each of Linux and ARM macOS.
+It tested PR head `7dd15eba46c27e49fa69e7fcaf205c122953ff55` through merge commit
+`bf6cf95873cd0f9e99e18c18ddaa920486d5a6ad`. Every case kept the 1 GiB ceiling.
+The exporters agreed on all 11,581 declarations, including the approved axioms'
+complete declaration dependencies. The foundation-map digest was identical on
+both platforms: `aa7240434869d41141295426a8af55f9d83bffdc806edfa403d647c6838c4c01`.
+
+The suite builds a Lean package that reuses approved axiom names with different
+types. Gruszka accepts its proof relative to those assumptions, and the package
+policy rejects it for mismatched foundation declarations. Earlier bundles below
+are historical because their name-only policy did not reject this substitute.
+
+| Retained artifact | GitHub artifact | Original archive SHA-256 |
+| --- | --- | --- |
+| [Linux report](46175536812-linux.json) and [archive](46175536812-linux.zip) | [15275139938](https://github.com/e6qu/fun-refactor/actions/runs/46175536812/artifacts/15275139938) | `24c50054ac1590a882e0af3d38ff0ee201ab361f3cb0429cd3892263d767a566` |
+| [ARM macOS report](46175536812-darwin_aarch64.json) and [archive](46175536812-darwin_aarch64.zip) | [15275264334](https://github.com/e6qu/fun-refactor/actions/runs/46175536812/artifacts/15275264334) | `f7a90074f94b44174b5a4bf0ee6059994f4d790bc0cbeea74dbf2141a838a35c` |
+
+Install `gruszka-tools-linux` or `gruszka-tools-darwin_aarch64` from this run, or
+qualify the current revision again after the artifacts expire. Complete identity
+proof delivery sampled 380,739,584 bytes RSS on Linux and 254,935,040 on ARM macOS.
+These fixtures do not establish memory reduction on the frozen clamp-proof workload.
 
 ## Canonical-module-path checkpoint
 

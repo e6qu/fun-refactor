@@ -50,8 +50,10 @@ Each platform rejected both source controls. PR #654 merged with the Linux evide
 requires both platforms in replay and refreshes the storage evidence after the SDK release.
 The [Gruszka package check](gruszka-checks.md) integrates with existing checked
 delivery through pinned tool bundles. [Hosted qualification](../tests/gruszka/qualification/README.md)
-passed all 28 cases on both platforms and compared 11,581 declarations from
-generated-package imports. Full-Std reference export remains unqualified at 1 GiB;
+passed all 31 cases on both platforms and compared 11,581 declarations from
+generated-package imports. Approved axioms and their declaration dependencies must
+match the pinned distribution; a real Lean forgery control checks that boundary.
+Full-Std reference export remains unqualified at 1 GiB;
 the separate full-Std Gruszka check passed. Lean still supplies elaboration and tactics.
 After the SDK 0.106.1 release, the [storage comparison](https://github.com/e6qu/fun-refactor/actions/runs/46168860318)
 and its publication refreshed the affected current evidence without changing SDK behavior.

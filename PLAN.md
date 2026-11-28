@@ -135,8 +135,10 @@ Both platforms rejected unfinished and incorrect proofs. PR #654 merged with the
 PR #656 merged the completed macOS artifact. Completion within the new ceiling does not establish memory reduction.
 The [Gruszka delivery integration](docs/gruszka-checks.md) adds a pinned package check
 through the existing checked-delivery interface, with hosted exporter and rejection controls.
-Its [qualification](tests/gruszka/qualification/README.md) passed 28 cases on each platform
-under 1 GiB. Full-Std reference export remains unqualified; generated-package comparison passed.
+Its [qualification](tests/gruszka/qualification/README.md) passed 31 cases on each platform
+under 1 GiB, including rejection of forged approved axiom names and verification of
+their trusted declaration dependencies. Full-Std reference export remains unqualified;
+generated-package comparison passed.
 Lean remains the source frontend; the integration does not change proof-check receipts.
 PR 5 and the original M3 timing gate remain open.
 

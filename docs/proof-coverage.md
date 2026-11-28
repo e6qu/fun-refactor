@@ -3,9 +3,9 @@
 The [roadmap](../PLAN.md#pr-3-complete-proofs-and-implementation-connections) keeps proof authoring and source connections in one work package.
 This guide separates current product checks from historical agent outcomes.
 
-The [Gruszka qualification](../tests/gruszka/qualification/README.md) passed eight
-checker tests and 28 cases on each of Linux and ARM macOS, including exporter
-agreement, full-environment kernel acceptance and checked delivery under 1 GiB.
+The [Gruszka qualification](../tests/gruszka/qualification/README.md) passed nine
+checker tests and 31 cases on each of Linux and ARM macOS, including exporter
+agreement, forged-axiom rejection, full-environment kernel acceptance and checked delivery under 1 GiB.
 Its reference-export comparison covers generated-package imports; full-Std
 reference export remains unqualified after exceeding the ceiling on Linux.
 
