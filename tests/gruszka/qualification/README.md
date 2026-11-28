@@ -4,6 +4,43 @@ These records exercise the opt-in package checker, its pinned exporters and real
 `fr proof save --deliver` integration. They are implementation qualification, not
 new agent attempts or a repetition of the historical memory comparison.
 
+## Completed generated-package qualification
+
+[Run 46167124148](https://github.com/e6qu/fun-refactor/actions/runs/46167124148)
+passed all eight checker tests and all 28 qualification cases on each platform.
+It tested PR head `0bc44f73dba8dcc5b5ff0da4096c9a601141a2ce` through merge commit
+`22e4c46ee75bd305d449f4a066ec1a95e2ac3ae4`, recorded in both reports.
+The two exporters agreed on all 11,581 declarations in the generated-package
+fixture's complete import environment, with the same declaration-map digest
+on Linux and ARM macOS. The full Std export passed Gruszka separately.
+
+| Case | Linux sampled RSS / elapsed | ARM macOS sampled RSS / elapsed |
+| --- | --- | --- |
+| Complete identity-proof save and delivery | 348.5 MiB / 1.85 s | 253.4 MiB / 2.50 s |
+| Standalone generated-package check, including its parent monitor | 157.0 MiB / 1.37 s | 126.0 MiB / 1.20 s |
+| Independent exporter comparison | 487.5 MiB / 2.89 s | 684.6 MiB / 3.51 s |
+| Full Std build and Rust export | 761.6 MiB / 6.45 s | 625.5 MiB / 10.02 s |
+
+These are qualification fixtures, not the frozen page-count workload. They do not
+establish memory reduction against that workload or reopen native admission.
+Sampling can miss very short processes; zero samples in small rejection cases
+do not mean zero resource use. Every case kept the 1 GiB ceiling and other limits.
+
+The suite accepted valid delivery and blocked missing-root delivery without a
+patch. It rejected unfinished and incorrect drafts, unsupported axiom dependencies,
+axiom-only roots, incorrect exported proofs, malformed files and an invalid orphan
+module despite stale build output. Both successful jobs uploaded installable bundles.
+
+| Retained artifact | GitHub artifact | Original archive SHA-256 |
+| --- | --- | --- |
+| [Linux report](46167124148-linux.json) and [archive](46167124148-linux.zip) | [15272193444](https://github.com/e6qu/fun-refactor/actions/runs/46167124148/artifacts/15272193444) | `a831d815898abc9c6f79522c45bbb5be58b3568e9307b21ea296e4c91c65cbe3` |
+| [ARM macOS report](46167124148-darwin_aarch64.json) and [archive](46167124148-darwin_aarch64.zip) | [15272338143](https://github.com/e6qu/fun-refactor/actions/runs/46167124148/artifacts/15272338143) | `177b83b525f9a7032c75bda1c9dc889654fba5a1d9244f8c90dedcf08cf64789` |
+
+The archives retain all case output and tool provenance. Installable artifacts
+`gruszka-tools-linux` and `gruszka-tools-darwin_aarch64` are available from the same
+run for its retention period. Rebuild them with the documented hosted workflow
+after expiry; no tool binaries are committed here.
+
 ## Original overlapping exporter comparison
 
 [Run 46165026512](https://github.com/e6qu/fun-refactor/actions/runs/46165026512),

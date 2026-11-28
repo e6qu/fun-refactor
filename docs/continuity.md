@@ -48,9 +48,11 @@ show both full checks passing at 806–809 MiB on Linux and about 641 MiB on ARM
 Each platform rejected both source controls. PR #654 merged with the Linux evidence;
 [PR #656](https://github.com/e6qu/fun-refactor/pull/656) merged the completed macOS artifact,
 requires both platforms in replay and refreshes the storage evidence after the SDK release.
-The next integration adds a [Gruszka package check](gruszka-checks.md) to the existing
-checked-delivery workflow, with pinned tool bundles and independent exporter comparison.
-Lean remains necessary for source elaboration and tactics.
+The [Gruszka package check](gruszka-checks.md) integrates with existing checked
+delivery through pinned tool bundles. [Hosted qualification](../tests/gruszka/qualification/README.md)
+passed all 28 cases on both platforms and compared 11,581 declarations from
+generated-package imports. Full-Std reference export remains unqualified at 1 GiB;
+the separate full-Std Gruszka check passed. Lean still supplies elaboration and tactics.
 
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
 code and call graphs, analysis, refactoring, transformations, proofs, recovery and public
