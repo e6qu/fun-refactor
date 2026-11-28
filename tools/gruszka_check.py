@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 POLICY = HERE / 'gruszka-toolchain.json'
 LAKEFILE = ('name = "fr-specs"\nversion = "0.1.0"\ndefaultTargets = ["FrSpecs"]\n\n'
             '[[lean_lib]]\nname = "FrSpecs"\nmoreLeanArgs = ["-j1"]\n')
-HELPERS = ('gruszka_check.py', 'gruszka-toolchain.json', 'agent_eval/__init__.py',
+HELPERS = ('gruszka_check.py', 'gruszka-toolchain.json',
            'agent_eval/bounded_host.py', 'agent_eval/study.py')
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*")
 
