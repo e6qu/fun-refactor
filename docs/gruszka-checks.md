@@ -29,6 +29,8 @@ tar -xzf /tmp/fr-gruszka-download/gruszka-tools-linux.tar.gz -C .fr/gruszka
 
 The archive preserves executable permissions. Its `bin/provenance.json` records
 the source commits, binary hashes, helper hashes, Rust version and build run.
+It also binds the approved axioms and their complete declaration dependencies to
+the pinned Lean distribution. Bundles predating this foundation check are historical.
 The [toolchain policy](../tools/gruszka-toolchain.json) pins Gruszka, susz-olean,
 susz and the reference Lean exporter. Python 3.11 or later and the official Lean
 4.28.0 distribution are required. Supply that distribution's directory explicitly.
@@ -81,6 +83,8 @@ Acceptance requires a fresh build of every module, including modules omitted fro
 the root import file. Existing `.lake` output is ignored. The kernel checks the
 whole exported environment, without subset mode. Each requested root must be a
 theorem and depend only on `Classical.choice`, `Quot.sound` and `propext`.
+Those names must have the standard declaration digests, including every declaration
+in their dependency closures; package-defined substitutes fail.
 Missing roots, axiom-only roots and additional assumptions fail.
 
 ## Supported inputs and limits

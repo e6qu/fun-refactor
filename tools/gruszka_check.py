@@ -89,6 +89,28 @@ def identities(files):
     return {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}
 
 
+def axiom_foundations(tools):
+    foundations = load(tools / 'bin/provenance.json')['axiom_foundations']
+    require(isinstance(foundations, dict) and set(foundations) == set(policy()['allowed_axioms']),
+            'tool bundle is missing approved axiom foundations')
+    combined = {}
+    for root, declarations in foundations.items():
+        require(isinstance(declarations, dict) and 0 < len(declarations) <= 1024
+                and isinstance(declarations.get(root), dict) and declarations[root].get('kind') == 'axiom',
+                'invalid approved axiom foundation: ' + root)
+        for name, declaration in declarations.items():
+            require(isinstance(name, str) and isinstance(declaration, dict)
+                    and set(declaration) == {'kind', 'digest'}
+                    and declaration['kind'] in {'axiom', 'def', 'thm', 'opaque', 'quot', 'inductive'}
+                    and isinstance(declaration['digest'], str)
+                    and re.fullmatch('[a-f0-9]{64}', declaration['digest']) is not None,
+                    'invalid foundation declaration')
+            require(name not in combined or combined[name] == declaration,
+                    'inconsistent approved axiom foundations')
+            combined[name] = declaration
+    return foundations
+
+
 def tool_identity(tools, lean):
     p = policy()
     record = load(tools / 'bin/provenance.json')
@@ -101,6 +123,7 @@ def tool_identity(tools, lean):
         require(digest(HERE / name) == expected, 'checker helper changed: ' + name)
     return {'manifest_sha256': digest(tools / 'bin/provenance.json'), 'sources': record['sources'],
             'binaries': record['binaries'], 'helpers': record['helpers'],
+            'axiom_foundations_sha256': fingerprint(axiom_foundations(tools)),
             'lean': {name: digest(lean / 'bin' / name) for name in ('lean', 'lake')}}
 
 
@@ -133,9 +156,10 @@ def run(argv, project, env, *, capture=False):
             child.stdout.close()
 
 
-def declaration_digests(argv, project, env, targets):
+def declaration_digests(argv, project, env, targets, foundations=None):
     # Stream the listing so the full environment never becomes a retained transcript.
     found, total, aggregate = {}, 0, None
+    foundations, seen = foundations or {}, set()
     child = subprocess.Popen([str(a) for a in argv], cwd=project, env=env,
                              stdout=subprocess.PIPE, stderr=sys.stderr)
     try:
@@ -148,6 +172,11 @@ def declaration_digests(argv, project, env, targets):
                 aggregate = line.split()[0]
                 continue
             parts = line.split(' ', 2)
+            if len(parts) == 3 and parts[2] in foundations:
+                value, kind, name = parts
+                require(name not in seen and foundations[name] == {'kind': kind, 'digest': value},
+                        'nonstandard axiom foundation: ' + name)
+                seen.add(name)
             if len(parts) == 3 and parts[2] in targets:
                 value, kind, name = parts
                 require(re.fullmatch('[a-f0-9]{64}', value) is not None and kind == 'thm',
@@ -161,14 +190,16 @@ def declaration_digests(argv, project, env, targets):
         child.wait()
         child.stdout.close()
     require(aggregate is not None and set(found) == set(targets), 'export is missing a requested theorem')
-    return aggregate, found
+    return aggregate, found, seen
 
 
 def verify_export(export, tools, project, env, targets):
     verdict = run([tools / 'bin/gruszka', export, '1'], project, env, capture=True)
     require(verdict.splitlines() == ['accepted'], 'full Gruszka acceptance is required')
-    whole, declarations = declaration_digests(
-        [tools / 'bin/susz', 'digest', export, '--kernel', '--each'], project, env, targets)
+    foundations = axiom_foundations(tools)
+    combined = {name: declaration for rows in foundations.values() for name, declaration in rows.items()}
+    whole, declarations, seen = declaration_digests(
+        [tools / 'bin/susz', 'digest', export, '--kernel', '--each'], project, env, targets, combined)
     axioms = {}
     for target in targets:
         output = run([tools / 'bin/susz', 'axioms', export, '--root', target, '--threads', '1'],
@@ -176,6 +207,8 @@ def verify_export(export, tools, project, env, targets):
         names = output.splitlines()
         require(len(names) == len(set(names)) and set(names) <= set(policy()['allowed_axioms']),
                 'unapproved axiom dependency for ' + target)
+        require(all(set(foundations[name]) <= seen for name in names),
+                'export is missing an approved axiom foundation')
         axioms[target] = sorted(names)
     return {'export_sha256': digest(export), 'kernel_environment_digest': whole,
             'theorem_digests': declarations, 'axioms': axioms}

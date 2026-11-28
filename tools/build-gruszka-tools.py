@@ -6,8 +6,38 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 import gruszka_check as checker
+
+
+def trusted_foundations(output, lean):
+    # These declarations come only from the pinned distribution, never from a user's package.
+    result = {}
+    with tempfile.TemporaryDirectory(prefix='fr-axiom-foundations-') as temporary:
+        work = Path(temporary)
+        env = checker.environment(lean, work)
+        export = work / 'standard.susz'
+        checker.run([output / 'bin/susz-olean', '-L', lean / 'lib/lean',
+                     'Init.Data.Int.DivMod.Lemmas', '-o', export, '--jobs', '1', '--threads', '1', '--no-index'],
+                    work, env)
+        for root in checker.policy()['allowed_axioms']:
+            selected = work / 'foundation.susz'
+            checker.run([output / 'bin/susz', 'slice', export, selected, '--root', root,
+                         '--no-index', '--threads', '1'], work, env)
+            listing = checker.run([output / 'bin/susz', 'digest', selected, '--kernel', '--each'],
+                                  work, env, capture=True)
+            declarations = {}
+            for line in listing.splitlines():
+                parts = line.split(' ', 2)
+                if len(parts) == 3 and parts[1] in {'axiom', 'def', 'thm', 'opaque', 'quot', 'inductive'}:
+                    value, kind, name = parts
+                    checker.require(name not in declarations, 'duplicate foundation declaration')
+                    declarations[name] = {'kind': kind, 'digest': value}
+            checker.require(root in declarations, 'standard library is missing ' + root)
+            result[root] = declarations
+            selected.unlink()
+    return result
 
 
 def build(output, sources, lean, reference):
@@ -43,12 +73,14 @@ def build(output, sources, lean, reference):
             subprocess.run(['cargo', 'test', '--release', '--locked', '--', '--test-threads=1'], cwd=work, env=env, check=True)
             shutil.copy2(work / 'target/release' / name, output / 'bin' / name)
             record['binaries'][name] = checker.digest(output / 'bin' / name)
+    record['axiom_foundations'] = trusted_foundations(output, lean)
     for name in checker.HELPERS:
         destination = output / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(checker.HERE / name, destination)
         record['helpers'][name] = checker.digest(destination)
     (output / 'bin/provenance.json').write_text(json.dumps(record, indent=2) + '\n')
+    checker.axiom_foundations(output)
     return record
 
 

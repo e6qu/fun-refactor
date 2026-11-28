@@ -19,6 +19,12 @@ def package(root):
     return root
 
 
+def foundations():
+    return {name: {name: {'kind': 'axiom', 'digest': 'c' * 64},
+                   'Foundation': {'kind': 'inductive', 'digest': 'd' * 64}}
+            for name in checker.policy()['allowed_axioms']}
+
+
 class ListingProcess:
     def __init__(self, text, code=0):
         self.stdout = io.BytesIO(text.encode())
@@ -109,7 +115,7 @@ class CheckerTests(unittest.TestCase):
         good = 'a' * 64 + ' thm Target\n' + 'b' * 64 + ' (kernel)\n1 declarations: 1 thm\n'
         with patch.object(checker.subprocess, 'Popen', return_value=ListingProcess(good)):
             self.assertEqual(checker.declaration_digests(['/susz'], Path('/work'), {}, ['Target']),
-                             ('b' * 64, {'Target': 'a' * 64}))
+                             ('b' * 64, {'Target': 'a' * 64}, set()))
         for text, code in ((good.replace('thm Target', 'axiom Target'), 0),
                            (good.replace('Target', 'Other'), 0), (good, 1),
                            (good.splitlines()[0] + '\n' + good, 0),
@@ -123,15 +129,35 @@ class CheckerTests(unittest.TestCase):
         for verdict, axioms in [('accepted (subset)\n', ''), ('', ''), ('accepted\n', 'sorryAx\n'),
                                 ('accepted\n', 'Target.assumption\n')]:
             with patch.object(checker, 'run', side_effect=[verdict, axioms]), \
-                    patch.object(checker, 'declaration_digests', return_value=('b' * 64, {'Target': 'a' * 64})):
+                    patch.object(checker, 'axiom_foundations', return_value=foundations()), \
+                    patch.object(checker, 'declaration_digests', return_value=('b' * 64, {'Target': 'a' * 64}, set())):
                 with self.assertRaises(ValueError):
                     checker.verify_export(Path('/export'), Path('/tools'), Path('/work'), {}, ['Target'])
+
+    def test_approved_names_cannot_hide_changed_foundations(self):
+        expected = foundations()['propext']
+        good = ('a' * 64 + ' thm Target\n' + 'c' * 64 + ' axiom propext\n'
+                + 'd' * 64 + ' inductive Foundation\n' + 'b' * 64 + ' (kernel)\n')
+        with patch.object(checker.subprocess, 'Popen', return_value=ListingProcess(good)):
+            self.assertEqual(checker.declaration_digests(['/susz'], Path('/work'), {}, ['Target'], expected)[2],
+                             {'propext', 'Foundation'})
+        for changed in (good.replace('c' * 64, 'e' * 64), good.replace('d' * 64, 'e' * 64),
+                        good.replace('inductive Foundation', 'def Foundation')):
+            with patch.object(checker.subprocess, 'Popen', return_value=ListingProcess(changed)):
+                with self.assertRaisesRegex(ValueError, 'nonstandard axiom foundation'):
+                    checker.declaration_digests(['/susz'], Path('/work'), {}, ['Target'], expected)
+        with patch.object(checker, 'run', side_effect=['accepted\n', 'propext\n']), \
+                patch.object(checker, 'axiom_foundations', return_value=foundations()), \
+                patch.object(checker, 'declaration_digests', return_value=('b' * 64, {'Target': 'a' * 64}, {'propext'})):
+            with self.assertRaisesRegex(ValueError, 'missing an approved axiom foundation'):
+                checker.verify_export(Path('/export'), Path('/tools'), Path('/work'), {}, ['Target'])
 
     def test_tool_identity_detects_binary_manifest_and_helper_changes(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'bin').mkdir()
-            record = {'sources': checker.policy()['sources'], 'binaries': {}, 'helpers': {}}
+            record = {'sources': checker.policy()['sources'], 'binaries': {}, 'helpers': {},
+                      'axiom_foundations': foundations()}
             for name in record['sources']:
                 (root / 'bin' / name).write_bytes(name.encode())
                 record['binaries'][name] = checker.digest(root / 'bin' / name)

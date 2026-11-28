@@ -99,8 +99,14 @@ def compare_exporters(tools, lean, project):
         checker.require(decompressor.wait() == 0, 'reference decompression failed')
     differences = sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))
     checker.require(not differences, 'exporters disagree: ' + repr(differences[:12]))
+    foundations = checker.axiom_foundations(tools)
+    for declarations in foundations.values():
+        for name, declaration in declarations.items():
+            checker.require(expected.get(declaration['kind'] + ' ' + name) == declaration['digest'],
+                            'approved axiom foundation differs from the independent exporter')
     print(json.dumps({'declarations': len(actual), 'declarations_sha256': checker.fingerprint(actual),
-                      'agreement': True, 'reference_exporter': reference}))
+                      'agreement': True, 'axiom_foundations_sha256': checker.fingerprint(foundations),
+                      'reference_exporter': reference}))
 
 
 class Qualification:
@@ -162,6 +168,23 @@ class Qualification:
         output = self.run('independent-exporters', [sys.executable, '-B', __file__, '_compare',
                           self.args.tools, self.args.lean_prefix, project], project)
         self.report['export_comparison'] = json.loads(output)
+        forged = self.work / 'forged-axioms'
+        forged.mkdir()
+        (forged / 'lakefile.toml').write_text(checker.LAKEFILE)
+        (forged / 'lean-toolchain').write_text('leanprover/lean4:v4.28.0\n')
+        (forged / 'FrSpecs.lean').write_text('prelude\naxiom propext : Prop\n'
+            'axiom Classical.choice : propext\ntheorem forged : propext := Classical.choice\n')
+        self.run('forged-axioms-build-export', [sys.executable, '-B', __file__, '_prepare',
+                 self.args.tools, self.args.lean_prefix, forged], forged)
+        verdict = self.run('forged-axioms-kernel', [self.args.tools / 'bin/gruszka', forged / 'proof.susz', '1'], forged)
+        checker.require(verdict.splitlines() == ['accepted'], 'forged axioms must reach the policy check')
+        # Keep the package free of precompiled inputs before the standalone fresh check.
+        (forged / 'proof.susz').unlink()
+        rejection = self.run('forged-axioms-policy', [sys.executable, '-B', self.args.tools / 'gruszka_check.py',
+            '--package', forged, '--lean-prefix', self.args.lean_prefix, '--theorem', 'forged'], forged, expected=1)
+        rejected = json.loads(rejection)
+        checker.require(rejected['passed'] is False and 'nonstandard axiom foundation' in rejected['error'],
+                        'forged axiom names did not reach the declaration identity check')
         for name, wrong, axiom_root in (('valid-assumption', False, False), ('incorrect-proof', True, False),
                                         ('axiom-root', False, True)):
             ndjson = self.work / (name + '.ndjson')

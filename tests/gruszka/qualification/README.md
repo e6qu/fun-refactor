@@ -6,6 +6,14 @@ new agent attempts or a repetition of the historical memory comparison.
 
 ## Current checker qualification
 
+Qualification of the axiom-foundation identity check is pending. The earlier
+bundles below are historical: their name-only axiom policy did not reject a
+package-defined substitute using an approved name. The current checker requires
+the pinned distribution's declaration digests throughout each axiom's dependency
+closure and adds a real Lean forgery rejection case.
+
+## Canonical-module-path checkpoint
+
 [Run 46168510256](https://github.com/e6qu/fun-refactor/actions/runs/46168510256)
 passed all eight checker tests and all 28 cases on each platform after adding the
 ambiguous-module-path regression. It tested PR head
@@ -20,8 +28,7 @@ remain below; this is implementation regression testing, not a memory-reduction 
 | [Linux report](46168510256-linux.json) and [archive](46168510256-linux.zip) | [15272564347](https://github.com/e6qu/fun-refactor/actions/runs/46168510256/artifacts/15272564347) | `c931679aa3cf40d3fd18d84f7c7769bb185aa5289cdbc0ee7f636f7310000d68` |
 | [ARM macOS report](46168510256-darwin_aarch64.json) and [archive](46168510256-darwin_aarch64.zip) | [15272583529](https://github.com/e6qu/fun-refactor/actions/runs/46168510256/artifacts/15272583529) | `73f5caff10503781259346c550c14e258fd0909400dbc2389f7d96710163c1e2` |
 
-Use the installable `gruszka-tools-linux` or `gruszka-tools-darwin_aarch64` artifact
-from this run, or qualify the current revision again after the artifacts expire.
+The bundles from this run predate the axiom-foundation identity check.
 
 ## Initial successful generated-package qualification
 
