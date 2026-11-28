@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +36,16 @@ class ListingProcess:
 
 
 class CheckerTests(unittest.TestCase):
+    def test_verdict_capture_is_bounded_and_rejects_failed_processes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.assertEqual(checker.run([sys.executable, '-c', 'print("accepted")'],
+                                        root, dict(checker.os.environ), capture=True), 'accepted\n')
+            for code, message in [('print("x" * 100000)', 'exceeds 64 KiB'),
+                                  ('import sys; sys.exit(2)', 'rejected')]:
+                with self.subTest(code=code), self.assertRaisesRegex(ValueError, message):
+                    checker.run([sys.executable, '-c', code], root, dict(checker.os.environ), capture=True)
+
     def test_snapshot_ignores_stale_builds_but_checks_orphan_modules(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = package(Path(temporary) / 'specs')

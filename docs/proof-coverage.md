@@ -12,6 +12,7 @@ This guide separates current product checks from historical agent outcomes.
 | Detect stale inputs | [Proof CLI](../tests/proof_cli.rs) checks receipts; [scalar connections](../tests/rust_scalar_model.rs) check source and dependency changes |
 | Connect integer behavior to a model | [Rust scalar connections](agent-formalization.md#rust-scalar-connections) add quantified arithmetic obligations for page counting and window bounds |
 | Deliver a patch | [Supplied-proof delivery](../tests/agent-eval/proof-delivery/README.md) separates delivery mechanics from proof discovery |
+| Require an independent kernel before delivery | [Gruszka package checks](gruszka-checks.md) rebuild every module and require full-environment acceptance with approved axiom dependencies |
 
 The [focused hosted run](https://github.com/e6qu/fun-refactor/actions/runs/44271887240) passed all 31 tests:
 8 scalar connections, 8 proof CLI checks, 2 proof-state checks and 13 formal-kernel checks.

@@ -113,13 +113,19 @@ def environment(lean, project):
 
 def run(argv, project, env, *, capture=False):
     print('stage: ' + Path(argv[0]).name, file=sys.stderr, flush=True)
-    result = subprocess.run([str(a) for a in argv], cwd=project, env=env,
-                            stdout=subprocess.PIPE if capture else sys.stderr,
-                            stderr=sys.stderr, text=True)
-    require(result.returncode == 0, Path(argv[0]).name + ' rejected the check')
-    if capture:
-        require(len(result.stdout.encode()) <= 65536, 'checker verdict exceeds 64 KiB')
-    return result.stdout if capture else None
+    child = subprocess.Popen([str(a) for a in argv], cwd=project, env=env,
+                             stdout=subprocess.PIPE if capture else sys.stderr, stderr=sys.stderr)
+    try:
+        output = child.stdout.read(65537) if capture else None
+        require(output is None or len(output) <= 65536, 'checker verdict exceeds 64 KiB')
+        require(child.wait() == 0, Path(argv[0]).name + ' rejected the check')
+        return output.decode('utf-8') if capture else None
+    finally:
+        if child.poll() is None:
+            child.kill()
+        child.wait()
+        if capture:
+            child.stdout.close()
 
 
 def declaration_digests(argv, project, env, targets):

@@ -115,6 +115,18 @@ jobs:
           python3 -B tools/gruszka-integration.py --phase delivery --fr "$GITHUB_WORKSPACE/target/debug/fr" \
             --tools "$RUNNER_TEMP/gruszka-bundle" --lean-prefix "$RUNNER_TEMP/gruszka-lean" \
             --output "$RUNNER_TEMP/gruszka-qualification"
+      - name: Package the qualified checker bundle
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          tar -czf "$RUNNER_TEMP/gruszka-tools-${PLATFORM}.tar.gz" \
+            --exclude=./bin/lean4export -C "$RUNNER_TEMP/gruszka-bundle" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gruszka-tools-${{ matrix.platform }}
+          path: ${{ runner.temp }}/gruszka-tools-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v7
         if: always()
         with:

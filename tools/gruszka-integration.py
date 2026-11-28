@@ -114,7 +114,8 @@ class Qualification:
         output = (directory / 'stdout').read_text()
         row = {'name': name, 'expected_exit': expected, 'resources': resources,
                'stdout_sha256': checker.digest(directory / 'stdout'), 'stderr_sha256': checker.digest(directory / 'stderr')}
-        row['passed'] = resources['exit_code'] == expected and resources['stop_reason'] is None
+        row['passed'] = (resources['exit_code'] == expected and resources['stop_reason'] is None
+                         and resources['monitor_error'] is None)
         self.report['cases'].append(row)
         self.save()
         checker.require(row['passed'], name + ' failed: ' + json.dumps(row) + '\n' + output[-4096:] +
@@ -130,7 +131,8 @@ class Qualification:
         output = self.run('independent-exporters', [sys.executable, '-B', __file__, '_compare',
                           self.args.tools, self.args.lean_prefix, project], project)
         self.report['export_comparison'] = json.loads(output)
-        self.run('fixture-kernel', [self.args.tools / 'bin/gruszka', project / 'proof.susz', '1'], project)
+        verdict = self.run('fixture-kernel', [self.args.tools / 'bin/gruszka', project / 'proof.susz', '1'], project)
+        checker.require(verdict.splitlines() == ['accepted'], 'fixture needs full kernel acceptance')
         for name, wrong, axiom_root in (('valid-assumption', False, False), ('incorrect-proof', True, False),
                                         ('axiom-root', False, True)):
             ndjson = self.work / (name + '.ndjson')
@@ -142,8 +144,10 @@ class Qualification:
                               project, expected=1 if wrong else 0)
             checker.require(('rejected' in result) if wrong else result.strip() == 'accepted', 'unexpected kernel verdict')
             if not wrong:
-                self.run(name + '-policy', [sys.executable, '-B', __file__, '_verify',
+                rejection = self.run(name + '-policy', [sys.executable, '-B', __file__, '_verify',
                          self.args.tools, self.args.lean_prefix, project, export, 'Target'], project, expected=1)
+                reason = 'requested root must be a theorem' if axiom_root else 'unapproved axiom dependency'
+                checker.require(reason in rejection, 'policy control failed for an unexpected reason')
         valid = (self.work / 'valid-assumption.susz').read_bytes()
         for name, data in (('truncated', valid[:30]), ('invalid-magic', b'BAD!' + valid[4:])):
             export = self.work / (name + '.susz')
@@ -194,6 +198,8 @@ class Qualification:
             checker.require(saved['delivery']['delivered'] is delivered and (root / 'change.patch').exists() is delivered,
                             'delivery did not obey the Gruszka check')
             checker.require(before != checker.digest(root / 'specs/FrSpecs/SrcLibRsKeep.lean'), 'proof was not saved')
+            if not delivered:
+                checker.require(saved['delivery']['stage'] == 'checks', 'delivery failed before the package check')
             if delivered:
                 patch = (root / 'change.patch').read_text()
                 checker.require('+  rfl' in patch, 'delivered patch omitted the proof')
@@ -201,8 +207,11 @@ class Qualification:
                     root / 'specs', '--lean-prefix', self.args.lean_prefix, '--theorem', theorem], root)
                 self.report['package_check'] = json.loads(report)
                 (root / 'specs/FrSpecs/Orphan.lean').write_text('theorem impossible : False := by trivial\n')
-                self.run('stale-build-and-orphan', [sys.executable, '-B', bundle / 'gruszka_check.py', '--package',
+                rejection = self.run('stale-build-and-orphan', [sys.executable, '-B', bundle / 'gruszka_check.py', '--package',
                     root / 'specs', '--lean-prefix', self.args.lean_prefix, '--theorem', theorem], root, expected=1)
+                rejected = json.loads(rejection)
+                checker.require(rejected['passed'] is False and 'lake rejected the check' in rejected['error'],
+                                'orphan control failed for an unexpected reason')
 
     def complete(self, phase):
         self.report['completed_phases'].append(phase)

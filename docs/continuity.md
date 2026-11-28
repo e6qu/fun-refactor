@@ -46,7 +46,11 @@ Workstation limits and native admission remain unchanged; retain both experiment
 The [completed results](../tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md)
 show both full checks passing at 806–809 MiB on Linux and about 641 MiB on ARM macOS.
 Each platform rejected both source controls. PR #654 merged with the Linux evidence;
-the follow-up retains the completed macOS artifact and requires both platforms in replay.
+[PR #656](https://github.com/e6qu/fun-refactor/pull/656) merged the completed macOS artifact,
+requires both platforms in replay and refreshes the storage evidence after the SDK release.
+The next integration adds a [Gruszka package check](gruszka-checks.md) to the existing
+checked-delivery workflow, with pinned tool bundles and independent exporter comparison.
+Lean remains necessary for source elaboration and tactics.
 
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
 code and call graphs, analysis, refactoring, transformations, proofs, recovery and public
