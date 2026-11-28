@@ -473,7 +473,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
         let list = env.lists.borrow().objects.get(refs.ids.first()?).cloned();
         if list.as_ref().is_none_or(|list| {
-            list.minimum != list.items.len() || list.keys.is_some() || list.view.is_some() || list.uncertain_shape
+            list.minimum != list.items.len()
+                || list.keys.is_some()
+                || list.view.is_some()
+                || list.uncertain_shape
         }) {
             self.cutoff("list-sequence-length-unchecked");
             return None;
@@ -796,12 +799,19 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         inserting: bool,
     ) -> Option<IndexedList> {
         let Some(target) = self.subscript_target(node, env) else {
-            return (!self.normal).then(|| IndexedList { slots: BTreeMap::new(), receiver: Flow::new() });
+            return (!self.normal).then(|| IndexedList {
+                slots: BTreeMap::new(),
+                receiver: Flow::new(),
+            });
         };
         Some(self.select_subscript(node, &target, env, inserting))
     }
 
-    pub(super) fn subscript_target(&mut self, node: Node<'t>, env: &Environment) -> Option<Subscript> {
+    pub(super) fn subscript_target(
+        &mut self,
+        node: Node<'t>,
+        env: &Environment,
+    ) -> Option<Subscript> {
         let value = node.child_by_field_name("value")?;
         let receiver = self.expression(value, env);
         if !self.normal {
@@ -811,28 +821,51 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         if references.ids.is_empty() {
             return None;
         }
-        let indices: Vec<_> = node.children_by_field_name("subscript", &mut node.walk()).collect();
+        let indices: Vec<_> = node
+            .children_by_field_name("subscript", &mut node.walk())
+            .collect();
         let mut values = Vec::new();
         for index in indices {
-            if index.kind() == "slice" { self.cutoff("list-index-unchecked"); return None; }
+            if index.kind() == "slice" {
+                self.cutoff("list-index-unchecked");
+                return None;
+            }
             let flow = self.expression(index, env);
-            if !self.normal { return None; }
+            if !self.normal {
+                return None;
+            }
             values.push(self.list_element(index, flow, env));
         }
-        let index = if values.len() == 1 && !node.children(&mut node.walk()).any(|child| child.kind() == ",") {
+        let index = if values.len() == 1
+            && !node
+                .children(&mut node.walk())
+                .any(|child| child.kind() == ",")
+        {
             values.pop()?
         } else {
             let flow = self.allocate_sequence(node, values, env, true);
             self.list_element(node, flow, env)
         };
-        Some(Subscript { references, index, receiver })
+        Some(Subscript {
+            references,
+            index,
+            receiver,
+        })
     }
 
-    pub(super) fn select_subscript(&mut self, node: Node<'t>, target: &Subscript, env: &Environment, inserting: bool) -> IndexedList {
+    pub(super) fn select_subscript(
+        &mut self,
+        node: Node<'t>,
+        target: &Subscript,
+        env: &Environment,
+        inserting: bool,
+    ) -> IndexedList {
         let references = &target.references;
         let ids = references.ids.clone();
         let receiver = target.receiver.clone();
-        if references.scalar { self.cutoff("list-binding-type-unchecked"); }
+        if references.scalar {
+            self.cutoff("list-binding-type-unchecked");
+        }
         if ids.iter().any(|id| {
             env.lists
                 .borrow()
@@ -905,7 +938,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 for slot in slots {
                     if let Some(item) = list.items.get(*slot) {
                         match &mut value {
-                            Some(value) => { value.join(item); }
+                            Some(value) => {
+                                value.join(item);
+                            }
                             None => value = Some(item.clone()),
                         }
                     }
@@ -1164,7 +1199,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return Some(self.extend(self.element_flow(&result, env), node, "list-method-result"));
         }
         let addition = if method == "extend" {
-            let Some(items) = self.sequence_items(node, &values[0], env) else { return Some(Flow::new()); };
+            let Some(items) = self.sequence_items(node, &values[0], env) else {
+                return Some(Flow::new());
+            };
             items
         } else {
             values
@@ -1432,11 +1469,13 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                             },
                             |modules| modules.resolve(file, &text),
                         );
-                        if matches!(target.as_str(), "builtins.dict" | "builtins.list" | "builtins.tuple")
-                            || matches!(text.as_str(), "dict" | "list" | "tuple")
-                                && self
-                                    .modules
-                                    .is_some_and(|modules| modules.standard_enabled("builtins"))
+                        if matches!(
+                            target.as_str(),
+                            "builtins.dict" | "builtins.list" | "builtins.tuple"
+                        ) || matches!(text.as_str(), "dict" | "list" | "tuple")
+                            && self
+                                .modules
+                                .is_some_and(|modules| modules.standard_enabled("builtins"))
                         {
                             found = true;
                             break;

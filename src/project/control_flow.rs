@@ -155,15 +155,30 @@ impl<'t> Graph<'t> {
             "for_statement" => {
                 let head = self.add(Some(node), Operation::ForNext, vec![], exits)?;
                 let body = match node.child_by_field_name("body") {
-                    Some(body) => self.sequence(body, head, Exits { loops: Some((next, head)), ..exits })?,
+                    Some(body) => self.sequence(
+                        body,
+                        head,
+                        Exits {
+                            loops: Some((next, head)),
+                            ..exits
+                        },
+                    )?,
                     None => head,
                 };
-                let otherwise = match node.child_by_field_name("alternative").and_then(|n| n.child_by_field_name("body")) {
+                let otherwise = match node
+                    .child_by_field_name("alternative")
+                    .and_then(|n| n.child_by_field_name("body"))
+                {
                     Some(body) => self.sequence(body, next, exits)?,
                     None => next,
                 };
                 self.blocks[head].successors = vec![(body, "iteration"), (otherwise, "exhausted")];
-                self.add(Some(node), Operation::ForStart, vec![(head, "iterator")], exits)
+                self.add(
+                    Some(node),
+                    Operation::ForStart,
+                    vec![(head, "iterator")],
+                    exits,
+                )
             }
             "while_statement" => {
                 let head = self.add(

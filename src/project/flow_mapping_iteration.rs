@@ -13,7 +13,10 @@ pub(super) struct Iteration {
 }
 
 pub(super) fn context(env: &Environment) -> Vec<(usize, usize, usize)> {
-    env.iterations.iter().map(|(site, value)| (*site, value.epoch, value.cursor)).collect()
+    env.iterations
+        .iter()
+        .map(|(site, value)| (*site, value.epoch, value.cursor))
+        .collect()
 }
 
 pub(super) fn join(into: &mut Environment, from: &Environment) -> bool {
@@ -31,12 +34,21 @@ pub(super) fn join(into: &mut Environment, from: &Environment) -> bool {
 
 impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
     pub(super) fn mapping_view(&self, refs: &References, env: &Environment) -> Option<View> {
-        if refs.scalar || refs.ids.len() != 1 { return None; }
+        if refs.scalar || refs.ids.len() != 1 {
+            return None;
+        }
         let id = refs.ids.first()?;
         let heap = env.lists.borrow();
         let value = heap.objects.get(id)?;
-        if value.uncertain_shape { return None; }
-        value.view.clone().or_else(|| value.keys.as_ref().map(|_| View { mapping: id.clone(), kind: ViewKind::Keys }))
+        if value.uncertain_shape {
+            return None;
+        }
+        value.view.clone().or_else(|| {
+            value.keys.as_ref().map(|_| View {
+                mapping: id.clone(),
+                kind: ViewKind::Keys,
+            })
+        })
     }
 
     fn key_element(&mut self, node: Node<'t>, key: &Key, env: &Environment) -> Element {
@@ -50,14 +62,25 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             let flow = self.allocate_sequence(node, items, env, true);
             self.list_element(node, flow, env)
         } else {
-            Element { facts: Facts {
-                key: Some(key.clone()), plain_string: matches!(key, Key::Text(_)),
-                noniterable: !matches!(key, Key::Text(_)),
-            }, ..Element::default() }
+            Element {
+                facts: Facts {
+                    key: Some(key.clone()),
+                    plain_string: matches!(key, Key::Text(_)),
+                    noniterable: !matches!(key, Key::Text(_)),
+                },
+                ..Element::default()
+            }
         }
     }
 
-    fn view_item(&mut self, node: Node<'t>, view: &View, key: &Key, value: Element, env: &Environment) -> Element {
+    fn view_item(
+        &mut self,
+        node: Node<'t>,
+        view: &View,
+        key: &Key,
+        value: Element,
+        env: &Environment,
+    ) -> Element {
         match view.kind {
             ViewKind::Values => value,
             ViewKind::Keys => self.key_element(node, key, env),
@@ -71,8 +94,16 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
     }
 
-    pub(super) fn mapping_items(&mut self, node: Node<'t>, view: &View, env: &Environment) -> Option<Vec<Element>> {
-        let refs = References { ids: BTreeSet::from([view.mapping.clone()]), scalar: false };
+    pub(super) fn mapping_items(
+        &mut self,
+        node: Node<'t>,
+        view: &View,
+        env: &Environment,
+    ) -> Option<Vec<Element>> {
+        let refs = References {
+            ids: BTreeSet::from([view.mapping.clone()]),
+            scalar: false,
+        };
         let (_, mapping) = self.exact_mapping(&refs, env)?;
         let mut items = Vec::new();
         for (index, (key, value)) in mapping.keys.unwrap().iter().zip(mapping.items).enumerate() {
@@ -84,48 +115,115 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
     }
 
     pub(super) fn start_mapping_iteration(&mut self, node: Node<'t>, env: &mut Environment) {
-        if !self.solver.enabled || node.children(&mut node.walk()).any(|child| child.kind() == "async") {
-            self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return;
+        if !self.solver.enabled
+            || node
+                .children(&mut node.walk())
+                .any(|child| child.kind() == "async")
+        {
+            self.cutoff("dictionary-iteration-unchecked");
+            self.normal = false;
+            return;
         }
-        let Some(right) = node.child_by_field_name("right") else { self.cutoff("dictionary-iteration-unchecked"); return; };
+        let Some(right) = node.child_by_field_name("right") else {
+            self.cutoff("dictionary-iteration-unchecked");
+            return;
+        };
         let flow = self.expression(right, env);
-        if !self.normal { return; }
+        if !self.normal {
+            return;
+        }
         let value = self.list_element(right, flow, env);
         if value.references.ids.is_empty() && value.facts.noniterable {
-            self.sequence_error(node, env, "TypeError"); return;
+            self.sequence_error(node, env, "TypeError");
+            return;
         }
         let Some(view) = self.mapping_view(&self.list_references(right, env), env) else {
-            self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return;
+            self.cutoff("dictionary-iteration-unchecked");
+            self.normal = false;
+            return;
         };
-        let refs = References { ids: BTreeSet::from([view.mapping.clone()]), scalar: false };
-        let Some((_, mapping)) = self.exact_mapping(&refs, env) else { self.normal = false; return; };
-        let epoch = env.iterations.get(&node.start_byte()).map_or(0, |prior| prior.epoch + 1);
-        if epoch >= 64 { self.cutoff("dictionary-iteration-budget"); self.normal = false; return; }
-        env.iterations.insert(node.start_byte(), Iteration {
-            view, keys: mapping.keys.unwrap(), revision: mapping.revision, epoch, cursor: 0, uncertain: false,
-        });
+        let refs = References {
+            ids: BTreeSet::from([view.mapping.clone()]),
+            scalar: false,
+        };
+        let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
+            self.normal = false;
+            return;
+        };
+        let epoch = env
+            .iterations
+            .get(&node.start_byte())
+            .map_or(0, |prior| prior.epoch + 1);
+        if epoch >= 64 {
+            self.cutoff("dictionary-iteration-budget");
+            self.normal = false;
+            return;
+        }
+        env.iterations.insert(
+            node.start_byte(),
+            Iteration {
+                view,
+                keys: mapping.keys.unwrap(),
+                revision: mapping.revision,
+                epoch,
+                cursor: 0,
+                uncertain: false,
+            },
+        );
     }
 
     pub(super) fn next_mapping_iteration(&mut self, node: Node<'t>, env: &mut Environment) -> bool {
         let Some(iteration) = env.iterations.get(&node.start_byte()).cloned() else {
-            self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return false;
+            self.cutoff("dictionary-iteration-unchecked");
+            self.normal = false;
+            return false;
         };
-        let refs = References { ids: BTreeSet::from([iteration.view.mapping.clone()]), scalar: false };
-        let Some((_, mapping)) = self.exact_mapping(&refs, env) else { self.normal = false; return false; };
-        if iteration.uncertain { self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return false; }
+        let refs = References {
+            ids: BTreeSet::from([iteration.view.mapping.clone()]),
+            scalar: false,
+        };
+        let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
+            self.normal = false;
+            return false;
+        };
+        if iteration.uncertain {
+            self.cutoff("dictionary-iteration-unchecked");
+            self.normal = false;
+            return false;
+        }
         if mapping.items.len() != iteration.keys.len() {
-            self.sequence_error(node, env, "RuntimeError"); return false;
+            self.sequence_error(node, env, "RuntimeError");
+            return false;
         }
         if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
-            self.cutoff("dictionary-iteration-keys-changed"); self.normal = false; return false;
+            self.cutoff("dictionary-iteration-keys-changed");
+            self.normal = false;
+            return false;
         }
-        if iteration.cursor == iteration.keys.len() { return false; }
-        let value = self.view_item(node, &iteration.view, &iteration.keys[iteration.cursor], mapping.items[iteration.cursor].clone(), env);
+        if iteration.cursor == iteration.keys.len() {
+            return false;
+        }
+        let value = self.view_item(
+            node,
+            &iteration.view,
+            &iteration.keys[iteration.cursor],
+            mapping.items[iteration.cursor].clone(),
+            env,
+        );
         env.iterations.get_mut(&node.start_byte()).unwrap().cursor += 1;
-        let Some(target) = node.child_by_field_name("left") else { self.cutoff("dictionary-iteration-target"); return false; };
-        if assignments::target_names(target).is_none() { self.cutoff("dictionary-iteration-target"); self.normal = false; return false; }
+        let Some(target) = node.child_by_field_name("left") else {
+            self.cutoff("dictionary-iteration-target");
+            return false;
+        };
+        if assignments::target_names(target).is_none() {
+            self.cutoff("dictionary-iteration-target");
+            self.normal = false;
+            return false;
+        }
         self.unpack_target(target, &value, env, 0, &mut 128);
-        if !self.normal { self.raised_assignment = Some(env.clone()); }
+        if !self.normal {
+            self.raised_assignment = Some(env.clone());
+        }
         true
     }
 }

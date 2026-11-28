@@ -10,7 +10,11 @@ pub(super) enum Key {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum ViewKind { Keys, Values, Items }
+pub(super) enum ViewKind {
+    Keys,
+    Values,
+    Items,
+}
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct View {
@@ -87,19 +91,45 @@ fn put(keys: &mut Vec<Key>, values: &mut Vec<Element>, key: Key, value: Element)
 }
 
 impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
-    pub(super) fn mapping_key(&mut self, node: Node<'t>, value: &Element, env: &Environment) -> Option<Key> {
-        fn resolve(value: &Element, heap: &lists::Lists, depth: usize, budget: &mut usize) -> Result<Key, &'static str> {
-            if depth > 16 || *budget == 0 { return Err("dictionary-key-budget"); }
+    pub(super) fn mapping_key(
+        &mut self,
+        node: Node<'t>,
+        value: &Element,
+        env: &Environment,
+    ) -> Option<Key> {
+        fn resolve(
+            value: &Element,
+            heap: &lists::Lists,
+            depth: usize,
+            budget: &mut usize,
+        ) -> Result<Key, &'static str> {
+            if depth > 16 || *budget == 0 {
+                return Err("dictionary-key-budget");
+            }
             *budget -= 1;
-            if let Some(key) = &value.facts.key { return Ok(key.clone()); }
+            if let Some(key) = &value.facts.key {
+                return Ok(key.clone());
+            }
             if !value.references.scalar && value.references.ids.len() == 1 {
                 if let Some(tuple) = heap.objects.get(value.references.ids.first().unwrap()) {
-                    if tuple.uncertain_shape { return Err("dictionary-key-unchecked"); }
-                    if tuple.view.is_some() { return Err("dictionary-key-unchecked"); }
-                    if !tuple.tuple { return Err("TypeError"); }
-                    if tuple.minimum != tuple.items.len() { return Err("dictionary-key-unchecked"); }
-                    return tuple.items.iter().map(|item| resolve(item, heap, depth + 1, budget))
-                        .collect::<Result<Vec<_>, _>>().map(Key::Tuple);
+                    if tuple.uncertain_shape {
+                        return Err("dictionary-key-unchecked");
+                    }
+                    if tuple.view.is_some() {
+                        return Err("dictionary-key-unchecked");
+                    }
+                    if !tuple.tuple {
+                        return Err("TypeError");
+                    }
+                    if tuple.minimum != tuple.items.len() {
+                        return Err("dictionary-key-unchecked");
+                    }
+                    return tuple
+                        .items
+                        .iter()
+                        .map(|item| resolve(item, heap, depth + 1, budget))
+                        .collect::<Result<Vec<_>, _>>()
+                        .map(Key::Tuple);
                 }
             }
             Err("dictionary-key-unchecked")
@@ -107,8 +137,14 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         let result = resolve(value, &env.lists.borrow(), 0, &mut 64);
         match result {
             Ok(key) => Some(key),
-            Err("TypeError") => { self.sequence_error(node, env, "TypeError"); None }
-            Err(reason) => { self.cutoff(reason); None }
+            Err("TypeError") => {
+                self.sequence_error(node, env, "TypeError");
+                None
+            }
+            Err(reason) => {
+                self.cutoff(reason);
+                None
+            }
         }
     }
 
@@ -278,15 +314,26 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             let flow = self.allocate_mapping(node, value.keys.unwrap(), value.items, env);
             return lists::through_alias(flow, &receiver);
         } else if matches!(method.as_str(), "keys" | "values" | "items") && count == 0 {
-            let kind = match method.as_str() { "values" => ViewKind::Values, "items" => ViewKind::Items, _ => ViewKind::Keys };
+            let kind = match method.as_str() {
+                "values" => ViewKind::Values,
+                "items" => ViewKind::Items,
+                _ => ViewKind::Keys,
+            };
             self.allocate_list(node, Vec::new(), env);
             let refs = self.list_references(node, env);
             if let Some(view_id) = refs.ids.first() {
-                env.lists.borrow_mut().objects.get_mut(view_id).unwrap().view = Some(View { mapping: id, kind });
+                env.lists
+                    .borrow_mut()
+                    .objects
+                    .get_mut(view_id)
+                    .unwrap()
+                    .view = Some(View { mapping: id, kind });
             }
             return lists::through_alias(env.lists.borrow().contents(&refs.ids), &receiver);
         } else if method == "clear" && count == 0 {
-            if !value.items.is_empty() { value.revision = value.revision.saturating_add(1); }
+            if !value.items.is_empty() {
+                value.revision = value.revision.saturating_add(1);
+            }
             value.keys.as_mut().unwrap().clear();
             value.items.clear();
         } else if matches!(method.as_str(), "get" | "pop" | "setdefault")
@@ -334,7 +381,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 "dictionary-item",
             );
         } else {
-            if matches!(method.as_str(), "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "setdefault") {
+            if matches!(
+                method.as_str(),
+                "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "setdefault"
+            ) {
                 self.sequence_error(node, env, "TypeError");
             } else {
                 self.cutoff("dictionary-method-unchecked");
@@ -399,7 +449,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.cutoff("dictionary-item-budget");
             return None;
         }
-        if !keys.contains(&entry.0) { mapping.revision = mapping.revision.saturating_add(1); }
+        if !keys.contains(&entry.0) {
+            mapping.revision = mapping.revision.saturating_add(1);
+        }
         put(keys, &mut mapping.items, entry.0, entry.1);
         mapping.minimum = mapping.items.len();
         if let Some(id) = target {
@@ -448,7 +500,13 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
 
     fn mapping_operand(&mut self, node: Node<'t>, env: &Environment) -> Option<List> {
         let value = self.list_element(node, Flow::new(), env);
-        if value.references.ids.iter().any(|id| env.lists.borrow().objects.get(id).is_some_and(|value| value.view.is_some())) {
+        if value.references.ids.iter().any(|id| {
+            env.lists
+                .borrow()
+                .objects
+                .get(id)
+                .is_some_and(|value| value.view.is_some())
+        }) {
             self.cutoff("dictionary-union-view-unchecked");
             return None;
         }
@@ -530,11 +588,15 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
         let target = if left.kind() == "subscript" {
             let Some(target) = self.subscript_target(left, env) else {
-                if self.normal { self.cutoff("dictionary-update-target-unchecked"); }
+                if self.normal {
+                    self.cutoff("dictionary-update-target-unchecked");
+                }
                 return true;
             };
             Some(target)
-        } else { None };
+        } else {
+            None
+        };
         let value = if let Some(target) = &target {
             let selected = self.select_subscript(left, target, env, false);
             self.indexed_element(&selected, env)
@@ -554,21 +616,32 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return true;
         };
         let source = self.list_element(right, flow, env);
-        if self.mapping_merge(node, &mut mapping, &source, env, Some(&id)).is_none() {
+        if self
+            .mapping_merge(node, &mut mapping, &source, env, Some(&id))
+            .is_none()
+        {
             return true;
         }
         if self.normal {
             if let Some(target) = &target {
                 let selected = self.select_subscript(left, target, env, true);
-                if !self.normal { return true; }
-                if selected.slots.len() != 1 || selected.slots.values().any(|slots| slots.len() != 1) {
+                if !self.normal {
+                    return true;
+                }
+                if selected.slots.len() != 1
+                    || selected.slots.values().any(|slots| slots.len() != 1)
+                {
                     self.cutoff("dictionary-update-target-unchecked");
                     return true;
                 }
                 let (id, slots) = selected.slots.into_iter().next().unwrap();
                 let tuple = env.lists.borrow().objects[&id].tuple;
-                if tuple { self.sequence_error(left, env, "TypeError"); return true; }
-                env.lists.borrow_mut().objects.get_mut(&id).unwrap().items[*slots.first().unwrap()] = value;
+                if tuple {
+                    self.sequence_error(left, env, "TypeError");
+                    return true;
+                }
+                env.lists.borrow_mut().objects.get_mut(&id).unwrap().items
+                    [*slots.first().unwrap()] = value;
             } else {
                 self.bind_element(left, &value, env);
             }

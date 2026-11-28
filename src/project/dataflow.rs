@@ -55,10 +55,10 @@ mod text_values;
 
 #[path = "flow_lists.rs"]
 mod lists;
-#[path = "flow_mappings.rs"]
-mod mappings;
 #[path = "flow_mapping_iteration.rs"]
 mod mapping_iteration;
+#[path = "flow_mappings.rs"]
+mod mappings;
 
 #[path = "flow_sequences.rs"]
 mod sequences;
@@ -628,12 +628,17 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         if let Some(standard) = self.standard_call_name(function, env) {
             if matches!(standard.as_str(), "builtins.list" | "builtins.tuple") {
                 if evaluated.names.iter().any(Option::is_some) || evaluated.elements.len() > 1 {
-                    self.sequence_error(node, env, "TypeError"); return Flow::new();
+                    self.sequence_error(node, env, "TypeError");
+                    return Flow::new();
                 }
                 let items = if let Some(value) = evaluated.elements.first() {
-                    let Some(items) = self.sequence_items(node, value, env) else { return Flow::new(); };
+                    let Some(items) = self.sequence_items(node, value, env) else {
+                        return Flow::new();
+                    };
                     items
-                } else { Vec::new() };
+                } else {
+                    Vec::new()
+                };
                 return self.allocate_sequence(node, items, env, standard == "builtins.tuple");
             }
             if standard == "builtins.dict" {
@@ -977,7 +982,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             }
             self.current_block = Some((name.to_owned(), id));
             let allocation_context = self.list_sites.len();
-            if !position.1.is_empty() { self.list_sites.push(format!("iteration:{:?}", position.1)); }
+            if !position.1.is_empty() {
+                self.list_sites.push(format!("iteration:{:?}", position.1));
+            }
             let mut iterate = false;
             if let Some(node) = block.syntax {
                 if !self.tick(node, "control") {
@@ -990,7 +997,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     }
                     Operation::Statement => self.statement(node, &mut state),
                     Operation::ForStart => self.start_mapping_iteration(node, &mut state),
-                    Operation::ForNext => { iterate = self.next_mapping_iteration(node, &mut state); }
+                    Operation::ForNext => {
+                        iterate = self.next_mapping_iteration(node, &mut state);
+                    }
                     Operation::Return | Operation::Raise => {
                         if block.operation == Operation::Raise && node.named_child_count() > 1 {
                             self.cutoff("raise-contract-unchecked");
@@ -1087,7 +1096,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 }
             } else if !self.solver.enabled || self.normal {
                 for (successor, edge) in &block.successors {
-                    if block.operation == Operation::ForNext && ((*edge == "iteration") != iterate) { continue; }
+                    if block.operation == Operation::ForNext && ((*edge == "iteration") != iterate)
+                    {
+                        continue;
+                    }
                     let mut outgoing = state.clone();
                     if *successor == 0 && *edge != "return" {
                         outgoing.pending_returns.insert(
