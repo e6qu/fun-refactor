@@ -129,9 +129,10 @@ The Rust kernel alone used about 219–221 MiB on macOS; source elaboration and 
 the larger costs. These results do not qualify a complete compiler replacement or memory reduction.
 The user approved a separate [1 GiB hosted experiment](tests/agent-eval/product-validation/memory/gruszka-1g-protocol.json).
 It tests complete workflow execution with the same tools and other limits, preserving the original measurements.
-The [Linux result](tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md)
-completed both full checks at 806–809 MiB and rejected unfinished and incorrect proofs.
-The ARM macOS job remains queued. Completion within the new ceiling does not establish memory reduction.
+The [completed results](tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md)
+show both full checks passing at 806–809 MiB on Linux and about 641 MiB on ARM macOS.
+Both platforms rejected unfinished and incorrect proofs. PR #654 merged with the Linux evidence;
+the follow-up retains the completed macOS artifact. Completion within the new ceiling does not establish memory reduction.
 PR 5 and the original M3 timing gate remain open.
 
 | PR | Complete outcome | Completion gate |
