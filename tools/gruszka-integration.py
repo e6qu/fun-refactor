@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Qualify exported declarations and real fr delivery with the pinned Gruszka bundle."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -59,28 +60,42 @@ def listing(stream):
     return rows
 
 
-def compare_exporters(tools, lean, project):
+def prepare_export(tools, lean, project):
     env = checker.environment(lean, project)
     export = project / 'proof.susz'
     checker.run([lean / 'bin/lake', 'build', '--wfail'], project, env)
     checker.run([tools / 'bin/susz-olean', '-L', project / '.lake/build/lib/lean', '-L', lean / 'lib/lean',
                  'FrSpecs', '-o', export, '--jobs', '1', '--threads', '1', '--no-index'], project, env)
+
+
+def compare_exporters(tools, lean, project):
+    env = checker.environment(lean, project)
+    export = project / 'proof.susz'
     with subprocess.Popen([str(tools / 'bin/susz'), 'digest', str(export), '--kernel', '--each'],
                           cwd=project, env=env, stdout=subprocess.PIPE) as process:
         actual = listing(process.stdout)
         checker.require(process.wait() == 0, 'Rust export digest failed')
+    # The preceding case already checked this complete export with the kernel.
+    # Release it before retaining the compressed reference export in scratch space.
+    export.unlink()
     manifest = checker.load(tools / 'bin/provenance.json')
     reference = manifest['reference_exporter']
     checker.require({k: reference[k] for k in ('repository', 'commit')} == checker.policy()['reference_exporter']
                     and checker.digest(tools / 'bin/lean4export') == reference['sha256'], 'reference exporter differs')
     with subprocess.Popen([str(tools / 'bin/lean4export'), 'FrSpecs'], cwd=project, env=env,
                           stdout=subprocess.PIPE) as exporter:
+        with gzip.open(project / 'reference.ndjson.gz', 'wb', compresslevel=1) as compressed:
+            shutil.copyfileobj(exporter.stdout, compressed, length=65536)
+        checker.require(exporter.wait() == 0, 'Lean reference exporter failed')
+    # Neither the reference exporter nor the Rust export reader overlaps this reader.
+    with subprocess.Popen(['gzip', '-dc', str(project / 'reference.ndjson.gz')],
+                          cwd=project, env=env, stdout=subprocess.PIPE) as decompressor:
         with subprocess.Popen([str(tools / 'bin/susz'), 'digest', '-', '--kernel', '--each'],
-                              cwd=project, env=env, stdin=exporter.stdout, stdout=subprocess.PIPE) as reader:
-            exporter.stdout.close()
+                              cwd=project, env=env, stdin=decompressor.stdout, stdout=subprocess.PIPE) as reader:
+            decompressor.stdout.close()
             expected = listing(reader.stdout)
             checker.require(reader.wait() == 0, 'Lean export digest failed')
-        checker.require(exporter.wait() == 0, 'Lean reference exporter failed')
+        checker.require(decompressor.wait() == 0, 'reference decompression failed')
     differences = sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))
     checker.require(not differences, 'exporters disagree: ' + repr(differences[:12]))
     print(json.dumps({'declarations': len(actual), 'declarations_sha256': checker.fingerprint(actual),
@@ -128,11 +143,13 @@ class Qualification:
         (project / 'lakefile.toml').write_text(checker.LAKEFILE)
         (project / 'lean-toolchain').write_text('leanprover/lean4:v4.28.0\n')
         (project / 'FrSpecs.lean').write_text(FIXTURE)
+        self.run('fixture-build-export', [sys.executable, '-B', __file__, '_prepare',
+                 self.args.tools, self.args.lean_prefix, project], project)
+        verdict = self.run('fixture-kernel', [self.args.tools / 'bin/gruszka', project / 'proof.susz', '1'], project)
+        checker.require(verdict.splitlines() == ['accepted'], 'fixture needs full kernel acceptance')
         output = self.run('independent-exporters', [sys.executable, '-B', __file__, '_compare',
                           self.args.tools, self.args.lean_prefix, project], project)
         self.report['export_comparison'] = json.loads(output)
-        verdict = self.run('fixture-kernel', [self.args.tools / 'bin/gruszka', project / 'proof.susz', '1'], project)
-        checker.require(verdict.splitlines() == ['accepted'], 'fixture needs full kernel acceptance')
         for name, wrong, axiom_root in (('valid-assumption', False, False), ('incorrect-proof', True, False),
                                         ('axiom-root', False, True)):
             ndjson = self.work / (name + '.ndjson')
@@ -220,6 +237,9 @@ class Qualification:
 
 
 def main():
+    if sys.argv[1:2] == ['_prepare']:
+        prepare_export(*(Path(p) for p in sys.argv[2:5]))
+        return
     if sys.argv[1:2] == ['_compare']:
         compare_exporters(*(Path(p) for p in sys.argv[2:5]))
         return
