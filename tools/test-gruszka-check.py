@@ -77,6 +77,19 @@ class CheckerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     checker.snapshot(root)
 
+    def test_unreadable_module_directory_cannot_disappear_from_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = package(Path(temporary) / 'specs')
+            hidden = root / 'Hidden'
+            hidden.mkdir()
+            (hidden / 'Orphan.lean').write_text('theorem invalid : False := by trivial\n')
+            hidden.chmod(0)
+            try:
+                with self.assertRaises(PermissionError):
+                    checker.snapshot(root)
+            finally:
+                hidden.chmod(0o700)
+
     def test_environment_excludes_search_path_and_loader_overrides(self):
         with patch.dict(checker.os.environ, {'PATH': '/bin', 'LEAN_PATH': '/wrong', 'LEAN_SYSROOT': '/wrong',
                         'ELAN_TOOLCHAIN': 'nightly', 'MIMALLOC_PURGE_DELAY': '0', 'LD_PRELOAD': '/bad',

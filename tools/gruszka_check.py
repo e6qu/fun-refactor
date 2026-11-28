@@ -45,7 +45,10 @@ def policy():
 def snapshot(package):
     require(package.is_dir() and not package.is_symlink(), 'package must be a regular directory')
     files, total, entries = {}, 0, 0
-    for directory, folders, names in os.walk(package, followlinks=False):
+    def unreadable(error):
+        raise error
+
+    for directory, folders, names in os.walk(package, followlinks=False, onerror=unreadable):
         folders[:] = sorted(n for n in folders if n not in {'.lake', '.git'})
         entries += len(folders) + len(names)
         require(entries <= 512, 'package exceeds 512 entries')
