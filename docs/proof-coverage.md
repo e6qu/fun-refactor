@@ -3,6 +3,12 @@
 The [roadmap](../PLAN.md#pr-3-complete-proofs-and-implementation-connections) keeps proof authoring and source connections in one work package.
 This guide separates current product checks from historical agent outcomes.
 
+The [Gruszka qualification](../tests/gruszka/qualification/README.md) passed nine
+checker tests and 31 cases on each of Linux and ARM macOS, including exporter
+agreement, forged-axiom rejection, full-environment kernel acceptance and checked delivery under 1 GiB.
+Its reference-export comparison covers generated-package imports; full-Std
+reference export remains unqualified after exceeding the ceiling on Linux.
+
 | Workflow | Checks and boundary |
 | --- | --- |
 | Select a function and state a property | [Typed language cases](../tests/formal_kernel.rs) cover Rust, Python, Go, Java, TypeScript, TSX, Zig and Lean |
@@ -12,6 +18,7 @@ This guide separates current product checks from historical agent outcomes.
 | Detect stale inputs | [Proof CLI](../tests/proof_cli.rs) checks receipts; [scalar connections](../tests/rust_scalar_model.rs) check source and dependency changes |
 | Connect integer behavior to a model | [Rust scalar connections](agent-formalization.md#rust-scalar-connections) add quantified arithmetic obligations for page counting and window bounds |
 | Deliver a patch | [Supplied-proof delivery](../tests/agent-eval/proof-delivery/README.md) separates delivery mechanics from proof discovery |
+| Require an independent kernel before delivery | [Gruszka package checks](gruszka-checks.md) rebuild every module and require full-environment acceptance with approved axiom dependencies |
 
 The [focused hosted run](https://github.com/e6qu/fun-refactor/actions/runs/44271887240) passed all 31 tests:
 8 scalar connections, 8 proof CLI checks, 2 proof-state checks and 13 formal-kernel checks.

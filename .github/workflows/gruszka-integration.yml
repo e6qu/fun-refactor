@@ -1,0 +1,142 @@
+name: Gruszka proof delivery
+on:
+  workflow_call:
+    inputs:
+      validate:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      validate:
+        description: Build pinned tools and run export and delivery qualification
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/gruszka-integration.yml'
+      - 'tools/gruszka_check.py'
+      - 'tools/gruszka-toolchain.json'
+      - 'tools/build-gruszka-tools.py'
+      - 'tools/gruszka-integration.py'
+      - 'tools/test-gruszka-check.py'
+      - 'tools/agent_eval/bounded_host.py'
+      - 'tools/agent_eval/study.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: gruszka-integration-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.10'
+      - run: python3 -B tools/test-gruszka-check.py
+  qualify:
+    if: inputs.validate || github.event_name == 'pull_request'
+    needs: audit
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux
+            sha256: ceb3a3f844f7aebf63245e2b51c28d5b0ed38942c19f93cf3febd520302160bd
+          - runner: macos-15
+            platform: darwin_aarch64
+            sha256: 61942f9d1907db918020154a517c87fb64841e48cebb0032fc0909df8d189a05
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      RUSTUP_TOOLCHAIN: '1.99.1'
+      LEAN_NUM_THREADS: '1'
+      FR_LEAN_JOBS: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.10'
+      - name: Install the pinned Lean distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCHIVE_SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          archive="lean-4.28.0-${PLATFORM}.tar.zst"
+          gh release download v4.28.0 --repo leanprover/lean4 --pattern "$archive" --dir "$RUNNER_TEMP"
+          LEAN_ARCHIVE="$RUNNER_TEMP/$archive" python3 -B - <<'PY'
+          import hashlib, os
+          with open(os.environ['LEAN_ARCHIVE'], 'rb') as stream:
+              assert hashlib.file_digest(stream, 'sha256').hexdigest() == os.environ['ARCHIVE_SHA256']
+          PY
+          mkdir "$RUNNER_TEMP/gruszka-lean"
+          zstd -dc "$RUNNER_TEMP/$archive" | tar -xf - -C "$RUNNER_TEMP/gruszka-lean" --strip-components=1
+          rm "$RUNNER_TEMP/$archive"
+          echo "$RUNNER_TEMP/gruszka-lean/bin" >> "$GITHUB_PATH"
+      - name: Build and test the pinned checker bundle and reference exporter
+        run: |
+          python3 -B tools/build-gruszka-tools.py --output "$RUNNER_TEMP/gruszka-bundle" \
+            --sources "$RUNNER_TEMP/gruszka-sources" --lean-prefix "$RUNNER_TEMP/gruszka-lean" \
+            --reference-exporter
+      - name: Compare independent exports and reject bad proofs and malformed files
+        run: |
+          python3 -B tools/gruszka-integration.py --phase exports \
+            --tools "$RUNNER_TEMP/gruszka-bundle" --lean-prefix "$RUNNER_TEMP/gruszka-lean" \
+            --output "$RUNNER_TEMP/gruszka-qualification"
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: default
+      - run: cargo build --locked --bin fr
+      - name: Check proof authoring and patch delivery with Gruszka
+        run: |
+          python3 -B tools/gruszka-integration.py --phase delivery --fr "$GITHUB_WORKSPACE/target/debug/fr" \
+            --tools "$RUNNER_TEMP/gruszka-bundle" --lean-prefix "$RUNNER_TEMP/gruszka-lean" \
+            --output "$RUNNER_TEMP/gruszka-qualification"
+      - name: Package the qualified checker bundle
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          tar -czf "$RUNNER_TEMP/gruszka-tools-${PLATFORM}.tar.gz" \
+            --exclude=./bin/lean4export -C "$RUNNER_TEMP/gruszka-bundle" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gruszka-tools-${{ matrix.platform }}
+          path: ${{ runner.temp }}/gruszka-tools-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gruszka-delivery-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/gruszka-qualification/summary.json
+            ${{ runner.temp }}/gruszka-qualification/*/stdout
+            ${{ runner.temp }}/gruszka-qualification/*/stderr
+            ${{ runner.temp }}/gruszka-bundle/bin/provenance.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -132,7 +132,14 @@ It tests complete workflow execution with the same tools and other limits, prese
 The [completed results](tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md)
 show both full checks passing at 806–809 MiB on Linux and about 641 MiB on ARM macOS.
 Both platforms rejected unfinished and incorrect proofs. PR #654 merged with the Linux evidence;
-the follow-up retains the completed macOS artifact. Completion within the new ceiling does not establish memory reduction.
+PR #656 merged the completed macOS artifact. Completion within the new ceiling does not establish memory reduction.
+The [Gruszka delivery integration](docs/gruszka-checks.md) adds a pinned package check
+through the existing checked-delivery interface, with hosted exporter and rejection controls.
+Its [qualification](tests/gruszka/qualification/README.md) passed 31 cases on each platform
+under 1 GiB, including rejection of forged approved axiom names and verification of
+their trusted declaration dependencies. Full-Std reference export remains unqualified;
+generated-package comparison passed.
+Lean remains the source frontend; the integration does not change proof-check receipts.
 PR 5 and the original M3 timing gate remain open.
 
 | PR | Complete outcome | Completion gate |
