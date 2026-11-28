@@ -6,7 +6,7 @@ on:
         description: Choose the frozen checker-only experiment
         type: choice
         default: imports
-        options: [imports, allocator, toolchain, gruszka, gruszka-audit]
+        options: [imports, allocator, toolchain, gruszka, gruszka-audit, gruszka-integration, gruszka-integration-audit]
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -28,10 +28,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   gruszka:
-    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.experiment, 'gruszka')
+    if: github.event_name == 'workflow_dispatch' && (inputs.experiment == 'gruszka' || inputs.experiment == 'gruszka-audit')
     uses: ./.github/workflows/gruszka-evaluation.yml
     with:
       measure: ${{ inputs.experiment == 'gruszka' }}
+  gruszka-integration:
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.experiment, 'gruszka-integration')
+    uses: ./.github/workflows/gruszka-integration.yml
+    with:
+      validate: ${{ inputs.experiment == 'gruszka-integration' }}
   audit:
     name: Audit retained proof memory without new measurements
     runs-on: ubuntu-latest
