@@ -175,7 +175,7 @@ contents, so a helper's mutation during right-hand evaluation remains visible.
 For a local name or indexed target, `table |= other` updates the existing dictionary and every
 alias. Like `update`, it accepts a known dictionary or bounded lists/tuples of
 two-item lists/tuples. Selected builtin `dict` construction accepts those pairs
-too. Pair keys must have known string, integer, Boolean or `None` values.
+too. Pair keys can be known string, integer, Boolean or `None` values, or bounded tuples of these.
 Known unhashable list/dictionary keys raise `TypeError`; malformed pair lengths
 raise `ValueError`. Earlier updates survive either failure, including through
 helpers and cleanup. Keyword updates run only after the positional input succeeds.
@@ -201,14 +201,27 @@ list extension and pair updates can consume a bounded dictionary or view.
 Snapshots copy the outer sequence while retaining nested aliases.
 Bounded list and tuple iteration also follows current positions. Iterating
 `list(table)` therefore permits deleting entries from the original dictionary.
-Starred expansion accepts a named view; direct `[*table.values()]` remains
-incomplete because the current syntax tree does not preserve that operand shape.
+Starred expansion accepts a named view; direct `[*table.values()]` remains incomplete.
 
 For `tables[index] |= other`, the receiver and index are evaluated once, followed
 by the item read, RHS, in-place update and write-back to the original receiver.
 Write-back uses its current shape: RHS resizing can change a negative index or
 cause `IndexError`. A tuple receiver rejects write-back with `TypeError` after the
 inner dictionary has changed. Earlier pair updates survive later input errors.
+
+The three features work together:
+
+```python
+def entry():
+    record = {"token": read_input()}
+    tables = {("customer", 1): record}
+    for key in tables:
+        tables[key] |= {"token": 0}
+    send(record["token"])
+```
+
+This sends zero. The indexed update changes the shared inner dictionary without
+changing the outer dictionary's keys, so its iterator stays valid.
 
 The existing 64-object, 64-item and control-flow step limits remain. Explicit
 `iter`/`next`, custom iterators and mappings, view set operations and attribute
