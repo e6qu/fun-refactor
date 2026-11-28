@@ -58,6 +58,14 @@ the separate full-Std Gruszka check passed. Lean still supplies elaboration and 
 After the SDK 0.106.1 release, the [storage comparison](https://github.com/e6qu/fun-refactor/actions/runs/46168860318)
 and its publication refreshed the affected current evidence without changing SDK behavior.
 
+PR #657 merged the Gruszka delivery integration. The current branch combines
+dictionary iteration, tuple keys and indexed in-place unions in one feature PR.
+It includes live views, list/tuple snapshots, cleanup and partial failure behavior,
+SDK contracts and imported-helper cache invalidation. Validation runs on GitHub;
+the local guard refused execution because process monitoring was unavailable.
+Keep the combined feature open until hosted checks and the affected current
+evidence pass. Avoid splitting it into separate feature PRs.
+
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
 code and call graphs, analysis, refactoring, transformations, proofs, recovery and public
 interfaces. Its coverage guides track what is implemented and checked:
