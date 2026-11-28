@@ -151,7 +151,8 @@ The [focused hosted gate](https://github.com/e6qu/fun-refactor/actions/runs/4619
 passed 1,388 existing Python tests, 180 new dictionary tests, native regressions and Clippy.
 [Python qualification](https://github.com/e6qu/fun-refactor/actions/runs/46196216134)
 passed 615 programs, 1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete
-cases and 18 refusals. Current evidence publication and final PR checks remain required.
+cases and 18 refusals. The affected current evidence, independent publication audits,
+complete-session comparisons and familiar package/project replays passed.
 
 | PR | Complete outcome | Completion gate |
 | --- | --- | --- |

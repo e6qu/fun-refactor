@@ -66,7 +66,8 @@ the local guard refused execution because process monitoring was unavailable.
 The focused gate passed 1,388 existing Python tests, 180 new dictionary tests,
 native regressions and Clippy. Qualification passed 615 programs, 1,230 paired
 cases and 2,701 SDK checks, retaining 352 incomplete cases and 18 refusals.
-Current evidence publication and final PR checks remain required.
+Affected current evidence, independent publication audits, complete-session comparisons
+and familiar package/project replays passed.
 Keep the feature in one PR through completion.
 
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
