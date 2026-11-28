@@ -147,7 +147,11 @@ in-place unions in one PR. It includes live views, bounded snapshots, mutation
 and error ordering, nested aliases, SDK decoding and cache invalidation.
 The [coverage guide](docs/analysis-coverage.md#trace-dictionaries-and-variadic-calls) and
 [runtime comparisons](sdk/python/tests/test_mapping_iteration.py) define its bounds.
-Hosted validation and current evidence refresh must pass before this milestone closes.
+The [focused hosted gate](https://github.com/e6qu/fun-refactor/actions/runs/46194859983)
+passed 1,388 existing Python tests, 180 new dictionary tests, native regressions and Clippy.
+[Python qualification](https://github.com/e6qu/fun-refactor/actions/runs/46196216134)
+passed 615 programs, 1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete
+cases and 18 refusals. Current evidence publication and final PR checks remain required.
 
 | PR | Complete outcome | Completion gate |
 | --- | --- | --- |

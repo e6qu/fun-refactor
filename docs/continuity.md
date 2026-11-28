@@ -63,8 +63,11 @@ dictionary iteration, tuple keys and indexed in-place unions in one feature PR.
 It includes live views, list/tuple snapshots, cleanup and partial failure behavior,
 SDK contracts and imported-helper cache invalidation. Validation runs on GitHub;
 the local guard refused execution because process monitoring was unavailable.
-Keep the combined feature open until hosted checks and the affected current
-evidence pass. Avoid splitting it into separate feature PRs.
+The focused gate passed 1,388 existing Python tests, 180 new dictionary tests,
+native regressions and Clippy. Qualification passed 615 programs, 1,230 paired
+cases and 2,701 SDK checks, retaining 352 incomplete cases and 18 refusals.
+Current evidence publication and final PR checks remain required.
+Keep the feature in one PR through completion.
 
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
 code and call graphs, analysis, refactoring, transformations, proofs, recovery and public
