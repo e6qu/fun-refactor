@@ -199,6 +199,10 @@ differences for [changes during dictionary iteration](https://docs.python.org/3/
 Selected builtin `list` and `tuple` construction, unpacking, argument expansion,
 list extension and pair updates can consume a bounded dictionary or view.
 Snapshots copy the outer sequence while retaining nested aliases.
+Bounded list and tuple iteration also follows current positions. Iterating
+`list(table)` therefore permits deleting entries from the original dictionary.
+Starred expansion accepts a named view; direct `[*table.values()]` remains
+incomplete because the current syntax tree does not preserve that operand shape.
 
 For `tables[index] |= other`, the receiver and index are evaluated once, followed
 by the item read, RHS, in-place update and write-back to the original receiver.
@@ -206,8 +210,9 @@ Write-back uses its current shape: RHS resizing can change a negative index or
 cause `IndexError`. A tuple receiver rejects write-back with `TypeError` after the
 inner dictionary has changed. Earlier pair updates survive later input errors.
 
-The existing 64-object, 64-item and control-flow step limits remain. Custom
-iterators and mappings, view set operations and attribute targets for `|=` remain incomplete.
+The existing 64-object, 64-item and control-flow step limits remain. Explicit
+`iter`/`next`, custom iterators and mappings, view set operations and attribute
+targets for `|=` remain incomplete.
 Binary `|` requires dictionaries; it does not accept a list of pairs.
 [Runtime comparisons](../sdk/python/tests/test_mapping_operations.py) cover copying,
 aliases, evaluation order and partial updates. The [combined dictionary checks](../sdk/python/tests/test_mapping_iteration.py)

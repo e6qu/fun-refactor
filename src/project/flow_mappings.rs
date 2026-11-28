@@ -339,11 +339,20 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         } else if matches!(method.as_str(), "get" | "pop" | "setdefault")
             && (1..=2).contains(&count)
         {
-            let Some(key) = self.mapping_key(node, &items[0], env) else {
-                return Flow::new();
+            let slot = if method == "pop" && value.items.is_empty() {
+                None
+            } else {
+                let Some(key) = self.mapping_key(node, &items[0], env) else {
+                    return Flow::new();
+                };
+                value
+                    .keys
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .position(|prior| *prior == key)
             };
             let keys = value.keys.as_mut().unwrap();
-            let slot = keys.iter().position(|prior| *prior == key);
             let result = if let Some(slot) = slot {
                 if method == "pop" {
                     value.revision = value.revision.saturating_add(1);
@@ -362,6 +371,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         self.cutoff("dictionary-item-budget");
                         return Flow::new();
                     }
+                    let Some(key) = self.mapping_key(node, &items[0], env) else {
+                        return Flow::new();
+                    };
                     keys.push(key);
                     value.revision = value.revision.saturating_add(1);
                     value.items.push(result.clone());

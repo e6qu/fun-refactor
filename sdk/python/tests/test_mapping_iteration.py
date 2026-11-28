@@ -7,6 +7,8 @@ from test_list_sequences import program
 
 def compare(tmp_path, body, expected, prelude='', renamed=False):
     source = program(body, prelude, renamed=renamed)
+    if renamed:
+        source = source.replace('.customers()', '.values()')
     assert execute(source, 'Customer') == expected
     report = analyze(tmp_path, source)
     assert report['complete'], report['cutoffs']
@@ -53,7 +55,7 @@ def test_mapping_loops_match_python(tmp_path, body, expected, renamed):
     ('values = {"a": read()}\nalias = []\nalias.extend(values)\nsend(alias[0])', ['a']),
     ('values = {"a": read()}\nsend(tuple(values))', ["('a',)"]),
     ('values = {"a": read()}\n(key, value), = values.items()\nsend(value)', ['Customer']),
-    ('values = {"a": read()}\nsend([*values.values()][0])', ['Customer']),
+    ('values = {"a": read()}\nview = values.values()\nsend([*view][0])', ['Customer']),
     ('values = {"a": read()}\nalias = {"b": 0}\nalias.update(values.items())\nsend(alias["a"])', ['Customer']),
     ('values = {"a": read()}\nsend(values.keys())', ["dict_keys(['a'])"]),
     ('values = {"a": read()}\nalias = values.values()\nvalues.clear()\nsend(alias)', ['dict_values([])']),
@@ -94,9 +96,17 @@ def test_tuple_key_identity_and_iteration(tmp_path, body, expected):
     'values = {key: read()}', 'del values[key]', 'values[key]',
 ])
 def test_unhashable_keys_follow_handlers(tmp_path, key, operation):
-    body = 'values = {}\ntry:\n    ' + operation.replace('key', key) + '\n    send(read())\nexcept TypeError:\n    send(0)'
+    body = 'values = {"present": 0}\ntry:\n    ' + operation.replace('key', key) + '\n    send(read())\nexcept TypeError:\n    send(0)'
     report = compare(tmp_path, body, ['0'])
     assert not report['completion']['may_raise']
+
+
+@pytest.mark.parametrize('key', ['[]', '{}', '(1, [])', '((), (1, {}))'])
+@pytest.mark.parametrize('default', [False, True])
+def test_empty_pop_checks_size_before_hashing(tmp_path, key, default):
+    operation = f'send(values.pop({key}, read()))' if default else f'values.pop({key})'
+    body = 'values = {}\ntry:\n    ' + operation + '\nexcept KeyError:\n    send(0)'
+    compare(tmp_path, body, ['Customer'] if default else ['0'])
 
 
 @pytest.mark.parametrize('renamed', [False, True])
@@ -191,6 +201,7 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
     ('values = {(read(),): 0}', 'dictionary-key-unchecked'),
     ('for key in arbitrary():\n    send(key)', 'dictionary-iteration-unchecked'),
     ('values = {"a": read()}\nsend(values.keys() | {"b"})', 'list-operator-unchecked'),
+    ('values = {"a": read()}\nsend([*values.values()][0])', 'unsupported-expression:list_splat'),
 ])
 def test_unmodeled_protocols_and_key_replacement_stay_incomplete(tmp_path, body, cutoff):
     report = analyze(tmp_path, program(body))
@@ -227,3 +238,23 @@ def test_tuple_key_expansion_and_partial_loop_binding(tmp_path):
 def test_reflected_view_set_operations_remain_incomplete(tmp_path, expression):
     report = analyze(tmp_path, program(f'values = {{"a": read()}}\nsend({expression})'))
     assert not report['complete'] and 'dictionary-union-view-unchecked' in report['cutoffs']
+
+
+@pytest.mark.parametrize('expression', ['list(values)', 'tuple(values)', 'list(values.keys())', 'tuple(values.keys())'])
+def test_snapshot_iteration_allows_dictionary_deletion(tmp_path, expression):
+    compare(tmp_path, f'values = {{"a": read(), "b": 0}}\nfor key in {expression}:\n    del values[key]\nsend(values)', ['{}'])
+
+
+@pytest.mark.parametrize('expression', ['list(values.items())', 'tuple(values.items())'])
+def test_snapshot_pairs_keep_shared_values(tmp_path, expression):
+    compare(tmp_path, f'inner = [read()]\nvalues = {{("a", 1): inner}}\nfor key, value in {expression}:\n    values.clear()\n    value[0] = 0\nsend(inner[0])', ['0'])
+
+
+@pytest.mark.parametrize('body,expected', [
+    ('values = [0, read()]\nfor value in values:\n    values[1] = 0\nsend(value)', ['0']),
+    ('values = [read()]\nfor value in values:\n    values.clear()\nsend(value)', ['Customer']),
+    ('values = [0, read(), 0]\nfor value in values:\n    values.pop(0)\nsend(value)', ['0']),
+    ('values = (read(), 0)\nfor value in values:\n    pass\nsend(value)', ['0']),
+])
+def test_bounded_sequence_iteration_uses_current_positions(tmp_path, body, expected):
+    compare(tmp_path, body, expected)

@@ -4,7 +4,8 @@ use mappings::{Key, View, ViewKind};
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct Iteration {
-    view: View,
+    view: Option<View>,
+    object: String,
     keys: Vec<Key>,
     revision: usize,
     epoch: usize,
@@ -137,16 +138,21 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.sequence_error(node, env, "TypeError");
             return;
         }
-        let Some(view) = self.mapping_view(&self.list_references(right, env), env) else {
+        let view = self.mapping_view(&value.references, env);
+        let source = if let Some(view) = &view {
+            self.exact_mapping(
+                &References {
+                    ids: BTreeSet::from([view.mapping.clone()]),
+                    scalar: false,
+                },
+                env,
+            )
+        } else {
+            self.exact_list(&value.references, env)
+                .map(|list| (value.references.ids.first().unwrap().clone(), list))
+        };
+        let Some((object, collection)) = source else {
             self.cutoff("dictionary-iteration-unchecked");
-            self.normal = false;
-            return;
-        };
-        let refs = References {
-            ids: BTreeSet::from([view.mapping.clone()]),
-            scalar: false,
-        };
-        let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
             self.normal = false;
             return;
         };
@@ -154,17 +160,13 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             .iterations
             .get(&node.start_byte())
             .map_or(0, |prior| prior.epoch + 1);
-        if epoch >= 64 {
-            self.cutoff("dictionary-iteration-budget");
-            self.normal = false;
-            return;
-        }
         env.iterations.insert(
             node.start_byte(),
             Iteration {
                 view,
-                keys: mapping.keys.unwrap(),
-                revision: mapping.revision,
+                object,
+                keys: collection.keys.unwrap_or_default(),
+                revision: collection.revision,
                 epoch,
                 cursor: 0,
                 uncertain: false,
@@ -179,37 +181,48 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return false;
         };
         let refs = References {
-            ids: BTreeSet::from([iteration.view.mapping.clone()]),
+            ids: BTreeSet::from([iteration.object.clone()]),
             scalar: false,
-        };
-        let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
-            self.normal = false;
-            return false;
         };
         if iteration.uncertain {
             self.cutoff("dictionary-iteration-unchecked");
             self.normal = false;
             return false;
         }
-        if mapping.items.len() != iteration.keys.len() {
-            self.sequence_error(node, env, "RuntimeError");
-            return false;
-        }
-        if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
-            self.cutoff("dictionary-iteration-keys-changed");
-            self.normal = false;
-            return false;
-        }
-        if iteration.cursor == iteration.keys.len() {
-            return false;
-        }
-        let value = self.view_item(
-            node,
-            &iteration.view,
-            &iteration.keys[iteration.cursor],
-            mapping.items[iteration.cursor].clone(),
-            env,
-        );
+        let value = if let Some(view) = &iteration.view {
+            let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
+                self.normal = false;
+                return false;
+            };
+            if mapping.items.len() != iteration.keys.len() {
+                self.sequence_error(node, env, "RuntimeError");
+                return false;
+            }
+            if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
+                self.cutoff("dictionary-iteration-keys-changed");
+                self.normal = false;
+                return false;
+            }
+            if iteration.cursor == iteration.keys.len() {
+                return false;
+            }
+            self.view_item(
+                node,
+                view,
+                &iteration.keys[iteration.cursor],
+                mapping.items[iteration.cursor].clone(),
+                env,
+            )
+        } else {
+            let Some(sequence) = self.exact_list(&refs, env) else {
+                self.normal = false;
+                return false;
+            };
+            let Some(value) = sequence.items.get(iteration.cursor) else {
+                return false;
+            };
+            value.clone()
+        };
         env.iterations.get_mut(&node.start_byte()).unwrap().cursor += 1;
         let Some(target) = node.child_by_field_name("left") else {
             self.cutoff("dictionary-iteration-target");
