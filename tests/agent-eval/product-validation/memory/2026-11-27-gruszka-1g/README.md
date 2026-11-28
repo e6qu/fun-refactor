@@ -27,7 +27,8 @@ Both Linux and ARM macOS completed all six cases under the approved ceiling.
 Each platform completed both full proof checks and rejected the unfinished and incorrect source proofs.
 Gruszka accepted the complete export, and the target theorem used only `Quot.sound`
 and `propext`. No case stopped or remained unstarted on either platform.
-Maximum candidate RSS was about 215 MiB below the ceiling on Linux and 383 MiB below on ARM macOS.
+The successful proof checks peaked about 215 MiB below the ceiling on Linux and 383 MiB below on ARM macOS.
+The macOS incorrect-proof control peaked slightly higher at 644.5 MiB, still within the ceiling.
 Raising the ceiling resolved the earlier Linux memory stop; it did not reduce memory consumption.
 
 The decision now reports `completed-within-limits` separately from
