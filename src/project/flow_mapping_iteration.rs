@@ -88,8 +88,12 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return;
         }
         let Some(right) = node.child_by_field_name("right") else { self.cutoff("dictionary-iteration-unchecked"); return; };
-        self.expression(right, env);
+        let flow = self.expression(right, env);
         if !self.normal { return; }
+        let value = self.list_element(right, flow, env);
+        if value.references.ids.is_empty() && value.facts.noniterable {
+            self.sequence_error(node, env, "TypeError"); return;
+        }
         let Some(view) = self.mapping_view(&self.list_references(right, env), env) else {
             self.cutoff("dictionary-iteration-unchecked"); self.normal = false; return;
         };
@@ -112,8 +116,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         if mapping.items.len() != iteration.keys.len() {
             self.sequence_error(node, env, "RuntimeError"); return false;
         }
-        // Python deliberately leaves equal-size key replacement during iteration
-        // unspecified. Never claim a complete answer for that implementation detail.
         if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
             self.cutoff("dictionary-iteration-keys-changed"); self.normal = false; return false;
         }
@@ -123,6 +125,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         let Some(target) = node.child_by_field_name("left") else { self.cutoff("dictionary-iteration-target"); return false; };
         if assignments::target_names(target).is_none() { self.cutoff("dictionary-iteration-target"); self.normal = false; return false; }
         self.unpack_target(target, &value, env, 0, &mut 128);
+        if !self.normal { self.raised_assignment = Some(env.clone()); }
         true
     }
 }

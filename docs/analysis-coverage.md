@@ -163,7 +163,7 @@ these values. Duplicate keyword merges and invalid binding preserve Python's eva
 order and raise `TypeError`. Builtin `dict` construction requires the selected builtin model.
 
 The same limits apply across collections: 64 objects, 64 items and 64 expanded arguments.
-Unknown keys, ambiguous dictionary shapes, custom mappings, mapping iteration and recursive
+Unknown keys, ambiguous dictionary shapes, custom mappings and recursive
 collection helpers remain incomplete. [Independent checks](../sdk/python/tests/test_mapping_calls.py)
 compare runtime behavior, imported-helper cache invalidation and limit boundaries.
 
@@ -172,7 +172,7 @@ Right-hand values replace equal keys without moving their insertion positions.
 Nested objects remain shared. Both operands run before the model reads their
 contents, so a helper's mutation during right-hand evaluation remains visible.
 
-For a local name, `table |= other` updates the existing dictionary and every
+For a local name or indexed target, `table |= other` updates the existing dictionary and every
 alias. Like `update`, it accepts a known dictionary or bounded lists/tuples of
 two-item lists/tuples. Selected builtin `dict` construction accepts those pairs
 too. Pair keys must have known string, integer, Boolean or `None` values.
@@ -180,11 +180,38 @@ Known unhashable list/dictionary keys raise `TypeError`; malformed pair lengths
 raise `ValueError`. Earlier updates survive either failure, including through
 helpers and cleanup. Keyword updates run only after the positional input succeeds.
 
-The existing 64-object and 64-item limits remain. Tuple keys, arbitrary iterators,
-custom protocols and indexed or attribute targets for `|=` remain incomplete.
+Tuple keys can contain known string, integer, Boolean, `None` and nested tuple
+values. Reads, writes, deletion, methods, unions and pair updates use the same key
+comparison, including integer/Boolean equality within tuples. A tuple containing
+a list or dictionary raises `TypeError`. Key traversal is bounded to 64 components
+and depth 16; unknown components remain incomplete.
+
+`for key in table`, `.keys()`, `.values()` and `.items()` follow insertion order.
+Views remain attached to the original dictionary through aliases and helpers.
+Each iteration reads current values, so replacing a value affects later iterations
+and nested values remain shared. Nested loops, unpacking, `break`, `continue`,
+loop `else`, returns, handlers and cleanup use the same control-flow model.
+A size change raises `RuntimeError` on the next iteration, including after the
+last yielded item. Equal-size key replacement during an active iteration remains
+incomplete, even if the original keys are restored. Python permits implementation
+differences for [changes during dictionary iteration](https://docs.python.org/3/library/stdtypes.html#dictionary-view-objects).
+
+Selected builtin `list` and `tuple` construction, unpacking, argument expansion,
+list extension and pair updates can consume a bounded dictionary or view.
+Snapshots copy the outer sequence while retaining nested aliases.
+
+For `tables[index] |= other`, the receiver and index are evaluated once, followed
+by the item read, RHS, in-place update and write-back to the original receiver.
+Write-back uses its current shape: RHS resizing can change a negative index or
+cause `IndexError`. A tuple receiver rejects write-back with `TypeError` after the
+inner dictionary has changed. Earlier pair updates survive later input errors.
+
+The existing 64-object, 64-item and control-flow step limits remain. Custom
+iterators and mappings, view set operations and attribute targets for `|=` remain incomplete.
 Binary `|` requires dictionaries; it does not accept a list of pairs.
 [Runtime comparisons](../sdk/python/tests/test_mapping_operations.py) cover copying,
-aliases, evaluation order, partial updates and these boundaries.
+aliases, evaluation order and partial updates. The [combined dictionary checks](../sdk/python/tests/test_mapping_iteration.py)
+cover live iteration, tuple keys, indexed updates, their interactions and cache invalidation.
 
 ## Follow a failed list operation
 

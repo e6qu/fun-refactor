@@ -392,7 +392,7 @@ impl<'t> Graph<'t> {
                         | Operation::Return
                         | Operation::Raise
                 ) && block.raised.node != 1
-                    && block.syntax.is_some_and(contains_call)
+                    && (block.operation == Operation::ForNext || block.syntax.is_some_and(contains_call))
                 {
                     let rule = if self.blocks[block.raised.node].operation == Operation::Except {
                         "call-handler"

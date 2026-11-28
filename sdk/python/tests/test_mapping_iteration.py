@@ -72,7 +72,6 @@ def test_live_views_and_snapshots(tmp_path, body, expected):
     'values = {{key: read()}}\ndel values[key]\nsend(values.get(key, 0))',
 ])
 def test_tuple_keys_across_mapping_operations(tmp_path, key, operation):
-    # Replace only the placeholder; braces in literal dictionaries are intentional.
     body = operation.replace('{{', '{').replace('}}', '}').replace('key', key)
     compare(tmp_path, body, ['0'] if 'del values' in body else ['Customer'])
 
@@ -139,6 +138,53 @@ def test_helper_views_keys_and_cleanup_preserve_aliases(tmp_path):
             ['0'], 'def relay(table):\n    try:\n        for key in table:\n            table.clear()\n    finally:\n        table["a"] = 0\n')
 
 
+def test_receiver_and_index_are_each_evaluated_once(tmp_path):
+    compare(tmp_path, 'values = {"a": read()}\nouter = [values]\nticks = [0]\nindices = [0]\nrelay(outer, ticks)[indices.pop()] |= {"a": 0}\nsend(values["a"])',
+            ['0'], 'def relay(outer, ticks):\n    ticks.pop()\n    return outer\n')
+
+
+def test_dictionary_writeback_reinserts_a_key_deleted_by_rhs(tmp_path):
+    compare(tmp_path, 'values = {"a": read()}\nouter = {"slot": values}\nouter["slot"] |= relay(outer)\nsend(outer["slot"]["a"])',
+            ['0'], 'def relay(outer):\n    del outer["slot"]\n    return {"a": 0}\n')
+
+
+def test_missing_index_does_not_evaluate_rhs(tmp_path):
+    compare(tmp_path, 'values = {"a": read()}\nouter = {}\ntry:\n    outer["missing"] |= relay(values)\nexcept KeyError:\n    send(values["a"])',
+            ['Customer'], 'def relay(values):\n    values["a"] = 0\n    return values\n')
+
+
+def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
+    from fr_ir.context import MemoryObjectStore
+    from fr_ir.flow import FlowCache
+    from fr_ir.runtime import FrClient
+    from test_graph_analysis import ROOT
+
+    helper = tmp_path / 'helpers.py'
+    helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {}\n    return table.values()\n')
+    source = program('values = {("a", 1): {"token": read()}}\nfor item in relay(values):\n    send(item["token"])',
+                     'from helpers import relay\n')
+    analyze(tmp_path, source)
+    client = FrClient(tmp_path, executable=str(ROOT / 'target/debug/fr'), max_output_bytes=1048576)
+    cache = FlowCache(MemoryObjectStore())
+
+    def query(selected):
+        handle = client.project('find', 'entry').definition_target().handle
+        return selected.analyze(client, handle, standard_library=('builtins',),
+            rules=tmp_path / 'rules.json', context='html', steps=4096, depth=8,
+            max_bytes=1048576, summaries=True, imports=True)
+
+    cold = query(cache)
+    assert cold.report.at('/complete') and cold.witnesses
+    assert any(node.operation == 'for-next' for graph in cold.graphs for node in graph.nodes)
+    assert query(cache).reused
+    helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {"token": 0}\n    return table.values()\n')
+    changed = query(cache)
+    assert not changed.reused and changed.report.at('/complete') and not changed.witnesses
+    fresh = query(FlowCache(MemoryObjectStore()))
+    for pointer in ('/input_digest', '/completion', '/cutoffs', '/events'):
+        assert changed.report.at(pointer) == fresh.report.at(pointer)
+
+
 @pytest.mark.parametrize('body,cutoff', [
     ('values = {"a": read()}\nfor key in values:\n    del values[key]\n    values["b"] = 0', 'dictionary-iteration-keys-changed'),
     ('values = {"a": read()}\nfor key in values:\n    values.clear()\n    values["a"] = 0', 'dictionary-iteration-keys-changed'),
@@ -165,3 +211,19 @@ def test_tuple_key_depth_is_bounded(tmp_path):
         key = '(' + key + ',)'
     report = analyze(tmp_path, program(f'values = {{{key}: read()}}'))
     assert not report['complete'] and 'dictionary-key-budget' in report['cutoffs']
+
+
+@pytest.mark.parametrize('method', ['keys', 'values', 'items'])
+def test_view_arguments_preserve_effects_before_typeerror(tmp_path, method):
+    compare(tmp_path, f'values = {{"a": read()}}\ntry:\n    values.{method}(values.clear())\nexcept TypeError:\n    send(values)', ['{}'])
+
+
+def test_tuple_key_expansion_and_partial_loop_binding(tmp_path):
+    compare(tmp_path, 'key = ("a", 1)\nvalues = {key: read()}\nsend(values.get(*[key]))', ['Customer'])
+    compare(tmp_path, 'values = {"a": (0,)}\nkey = read()\ntry:\n    for key, (left, right) in values.items():\n        pass\nexcept ValueError:\n    send(key)', ['a'])
+
+
+@pytest.mark.parametrize('expression', ['values | values.keys()', 'values.keys() | values', 'values | values.items()'])
+def test_reflected_view_set_operations_remain_incomplete(tmp_path, expression):
+    report = analyze(tmp_path, program(f'values = {{"a": read()}}\nsend({expression})'))
+    assert not report['complete'] and 'dictionary-union-view-unchecked' in report['cutoffs']

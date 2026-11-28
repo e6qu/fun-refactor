@@ -271,8 +271,8 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         if method == "update" {
             self.mapping_arguments(node, &evaluated, env, Some((id, value)));
             return Flow::new();
-        } else if evaluated.names.iter().any(Option::is_some) || evaluated.expanded {
-            self.cutoff("dictionary-method-arguments");
+        } else if evaluated.names.iter().any(Option::is_some) {
+            self.sequence_error(node, env, "TypeError");
             return Flow::new();
         } else if method == "copy" && count == 0 {
             let flow = self.allocate_mapping(node, value.keys.unwrap(), value.items, env);
@@ -334,7 +334,11 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 "dictionary-item",
             );
         } else {
-            self.cutoff("dictionary-method-unchecked");
+            if matches!(method.as_str(), "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "setdefault") {
+                self.sequence_error(node, env, "TypeError");
+            } else {
+                self.cutoff("dictionary-method-unchecked");
+            }
             return Flow::new();
         }
         value.minimum = value.items.len();
@@ -435,9 +439,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     self.sequence_error(node, env, "ValueError");
                     return None;
                 }
-                let Some(key) = self.mapping_key(node, &pair[0], env) else {
-                    return None;
-                };
+                let key = self.mapping_key(node, &pair[0], env)?;
                 self.mapping_put(mapping, (key, pair[1].clone()), env, target)?;
             }
         }
@@ -446,6 +448,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
 
     fn mapping_operand(&mut self, node: Node<'t>, env: &Environment) -> Option<List> {
         let value = self.list_element(node, Flow::new(), env);
+        if value.references.ids.iter().any(|id| env.lists.borrow().objects.get(id).is_some_and(|value| value.view.is_some())) {
+            self.cutoff("dictionary-union-view-unchecked");
+            return None;
+        }
         let known_other = value.references.ids.is_empty()
             && (value.facts.noniterable || value.facts.plain_string)
             || !value.references.scalar
@@ -553,8 +559,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
         if self.normal {
             if let Some(target) = &target {
-                // Python writes back through the original receiver and evaluated index,
-                // using its current shape after the RHS and in-place mutation.
                 let selected = self.select_subscript(left, target, env, true);
                 if !self.normal { return true; }
                 if selected.slots.len() != 1 || selected.slots.values().any(|slots| slots.len() != 1) {

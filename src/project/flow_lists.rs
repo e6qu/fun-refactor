@@ -148,7 +148,6 @@ impl Lists {
                         || target.tuple != list.tuple;
                     changed |= uncertain != target.uncertain_shape;
                     target.uncertain_shape = uncertain;
-                    // A branch that may change keys invalidates an active iterator too.
                     if target.revision != list.revision {
                         changed |= target.revision != usize::MAX;
                         target.revision = usize::MAX;
@@ -796,7 +795,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         env: &Environment,
         inserting: bool,
     ) -> Option<IndexedList> {
-        let target = self.subscript_target(node, env)?;
+        let Some(target) = self.subscript_target(node, env) else {
+            return (!self.normal).then(|| IndexedList { slots: BTreeMap::new(), receiver: Flow::new() });
+        };
         Some(self.select_subscript(node, &target, env, inserting))
     }
 

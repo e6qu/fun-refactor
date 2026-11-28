@@ -834,8 +834,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 lexical.extend(node.named_children(&mut node.walk()));
             }
         }
-        // Keep concrete bounded iteration positions separate. Joining a later
-        // iteration into an earlier one would retain values overwritten by the loop.
         let entry = (graph.entry, mapping_iteration::context(&initial));
         let mut incoming = BTreeMap::from([(entry.clone(), initial.clone())]);
         let mut queue = VecDeque::from([entry.clone()]);
