@@ -167,7 +167,7 @@ class GruszkaEvaluationTests(unittest.TestCase):
                 candidate.audit(archive)
         for directory, experiment, platforms in (
                 ('2026-11-27-gruszka', 'original', {'linux', 'darwin_aarch64'}),
-                ('2026-11-27-gruszka-1g', '1g', {'linux'})):
+                ('2026-11-27-gruszka-1g', '1g', {'linux', 'darwin_aarch64'})):
             archives = sorted((candidate.PROTOCOL.parent / directory).glob('*.zip'))
             self.assertEqual({p.stem for p in archives}, platforms)
             for archive in archives:

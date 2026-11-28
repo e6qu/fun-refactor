@@ -11,8 +11,7 @@ measured source `301d3e93aa4646318a29929631e84ad3a5e4ce82`.
 The candidate includes Lean compilation, complete export, Gruszka verification,
 axiom inspection and the Python driver under one aggregate resource guard.
 Tool builds and their Cargo tests run separately during hosted setup.
-Linux has completed. The new ARM macOS job remains queued for a hosted runner;
-its earlier successful 768 MiB results do not stand in for a new measurement.
+Both Linux and ARM macOS completed all six cases under the approved ceiling.
 
 | Platform and condition | Sampled aggregate RSS | Wall time | Outcome |
 | --- | ---: | ---: | --- |
@@ -20,21 +19,25 @@ its earlier successful 768 MiB results do not stand in for a new measurement.
 | Linux complete candidate, first | 809.2 MiB | 12.94 s | Passed |
 | Linux complete candidate, reverse | 805.9 MiB | 13.02 s | Passed |
 | Linux baseline, reverse | 740.7 MiB | 0.74 s | Passed |
+| ARM macOS baseline, first | 605.9 MiB | 8.64 s | Passed |
+| ARM macOS complete candidate, first | 640.5 MiB | 20.64 s | Passed |
+| ARM macOS complete candidate, reverse | 640.6 MiB | 22.96 s | Passed |
+| ARM macOS baseline, reverse | 589.7 MiB | 1.69 s | Passed |
 
-Linux completed both full proof checks and rejected the unfinished and incorrect source proofs.
+Each platform completed both full proof checks and rejected the unfinished and incorrect source proofs.
 Gruszka accepted the complete export, and the target theorem used only `Quot.sound`
-and `propext`. No Linux case stopped or remained unstarted.
-The maximum candidate RSS was about 215 MiB below the new ceiling.
+and `propext`. No case stopped or remained unstarted on either platform.
+Maximum candidate RSS was about 215 MiB below the ceiling on Linux and 383 MiB below on ARM macOS.
 Raising the ceiling resolved the earlier Linux memory stop; it did not reduce memory consumption.
 
 The decision now reports `completed-within-limits` separately from
-`original_reduction_outcome`. The latter still reports `no-usable-reduction` for Linux:
+`original_reduction_outcome`. The latter still reports `no-usable-reduction` on both platforms:
 the original 436 MiB target and 10% reduction did not occur.
 That historical target does not reject completion under the newly approved ceiling.
 Gruszka remains an independent kernel after Lean elaboration; this does not qualify
 a complete compiler migration or native-agent admission.
 
-The ZIP retains the original Linux GitHub artifact. Its adjacent JSON file binds its artifact ID,
-hashes, run and source commit. Replay checks both protocol versions and rejects
+The ZIPs retain the original GitHub artifacts. Adjacent JSON files bind their artifact IDs,
+hashes, run and source commit. Replay requires both platforms under each protocol and rejects
 attempts to reinterpret earlier records under the new ceiling.
 Run `product-memory.yml` with `experiment=gruszka-audit` for replay without new measurements.
