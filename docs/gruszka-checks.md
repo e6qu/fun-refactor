@@ -88,7 +88,8 @@ Missing roots, axiom-only roots and additional assumptions fail.
 This first integration accepts the exact package configuration produced by
 `fr spec init`, pinned to Lean 4.28.0, without external Lake dependencies or an
 executable Lake configuration. Module and theorem names must use ASCII Lean
-identifiers. Inputs are limited to 128 files, 512 directory entries, 4 MiB total
+identifiers, with namespace components represented by directories. Inputs are
+limited to 128 files, 512 directory entries, 4 MiB total
 and 16 selected theorem roots. Symlinks and precompiled package inputs are refused.
 
 The worker and its descendants share a 60-second deadline, 25 sampled CPU seconds,

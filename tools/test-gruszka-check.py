@@ -62,7 +62,7 @@ class CheckerTests(unittest.TestCase):
                 checker.snapshot(root)
 
     def test_snapshot_rejects_executable_configuration_dependencies_and_symlinks(self):
-        for kind in ('lakefile', 'dependency', 'symlink', 'large'):
+        for kind in ('lakefile', 'dependency', 'symlink', 'large', 'module-collision'):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temporary:
                 root = package(Path(temporary) / 'specs')
                 if kind == 'lakefile':
@@ -71,6 +71,10 @@ class CheckerTests(unittest.TestCase):
                     (root / 'lake-manifest.json').write_text('{"packages":[{"name":"other"}]}')
                 elif kind == 'symlink':
                     (root / 'alias.lean').symlink_to(root / 'FrSpecs.lean')
+                elif kind == 'module-collision':
+                    (root / 'Nested').mkdir()
+                    (root / 'Nested/Orphan.lean').write_text('theorem valid : True := by trivial\n')
+                    (root / 'Nested.Orphan.lean').write_text('theorem invalid : False := by trivial\n')
                 else:
                     with (root / 'large.txt').open('wb') as stream:
                         stream.truncate(4 * 1024**2 + 1)

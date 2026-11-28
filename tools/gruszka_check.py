@@ -76,6 +76,8 @@ def snapshot(package):
         if name.endswith('.lean'):
             module = name[:-5].replace('/', '.')
             require(NAME.fullmatch(module) is not None, 'module names must be ASCII Lean identifiers')
+            require(module.replace('.', '/') + '.lean' == name,
+                    'module paths must use directories for namespace components')
             modules.append(module)
         require(not name.endswith(('.olean', '.ilean', '.susz', '.so', '.dylib', '.dll')),
                 'precompiled package inputs are not accepted')
