@@ -53,6 +53,8 @@ delivery through pinned tool bundles. [Hosted qualification](../tests/gruszka/qu
 passed all 28 cases on both platforms and compared 11,581 declarations from
 generated-package imports. Full-Std reference export remains unqualified at 1 GiB;
 the separate full-Std Gruszka check passed. Lean still supplies elaboration and tactics.
+After the SDK 0.106.1 release, the [storage comparison](https://github.com/e6qu/fun-refactor/actions/runs/46168860318)
+and its publication refreshed the affected current evidence without changing SDK behavior.
 
 The [six-PR plan](../PLAN.md#proposed-pr-sequence) covers the full product, including
 code and call graphs, analysis, refactoring, transformations, proofs, recovery and public

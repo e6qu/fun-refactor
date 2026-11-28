@@ -4,7 +4,26 @@ These records exercise the opt-in package checker, its pinned exporters and real
 `fr proof save --deliver` integration. They are implementation qualification, not
 new agent attempts or a repetition of the historical memory comparison.
 
-## Completed generated-package qualification
+## Current checker qualification
+
+[Run 46168510256](https://github.com/e6qu/fun-refactor/actions/runs/46168510256)
+passed all eight checker tests and all 28 cases on each platform after adding the
+ambiguous-module-path regression. It tested PR head
+`7275bbfc1b4102d5046ef4fdbbde128124c69bf8` through merge commit
+`5c0e70062aebb9f27e4f6586a985a922e1845550`, including the SDK release on main.
+Exporter agreement remained identical across all 11,581 declarations. Every case
+kept the 1 GiB ceiling. The earlier successful checkpoint and both original failures
+remain below; this is implementation regression testing, not a memory-reduction claim.
+
+| Retained artifact | GitHub artifact | Original archive SHA-256 |
+| --- | --- | --- |
+| [Linux report](46168510256-linux.json) and [archive](46168510256-linux.zip) | [15272564347](https://github.com/e6qu/fun-refactor/actions/runs/46168510256/artifacts/15272564347) | `c931679aa3cf40d3fd18d84f7c7769bb185aa5289cdbc0ee7f636f7310000d68` |
+| [ARM macOS report](46168510256-darwin_aarch64.json) and [archive](46168510256-darwin_aarch64.zip) | [15272583529](https://github.com/e6qu/fun-refactor/actions/runs/46168510256/artifacts/15272583529) | `73f5caff10503781259346c550c14e258fd0909400dbc2389f7d96710163c1e2` |
+
+Use the installable `gruszka-tools-linux` or `gruszka-tools-darwin_aarch64` artifact
+from this run, or qualify the current revision again after the artifacts expire.
+
+## Initial successful generated-package qualification
 
 [Run 46167124148](https://github.com/e6qu/fun-refactor/actions/runs/46167124148)
 passed all eight checker tests and all 28 qualification cases on each platform.
@@ -21,7 +40,7 @@ on Linux and ARM macOS. The full Std export passed Gruszka separately.
 | Independent exporter comparison | 487.5 MiB / 2.89 s | 684.6 MiB / 3.51 s |
 | Full Std build and Rust export | 761.6 MiB / 6.45 s | 625.5 MiB / 10.02 s |
 
-These are qualification fixtures, not the frozen page-count workload. They do not
+These are qualification fixtures, not the frozen clamp-proof workload. They do not
 establish memory reduction against that workload or reopen native admission.
 Sampling can miss very short processes; zero samples in small rejection cases
 do not mean zero resource use. Every case kept the 1 GiB ceiling and other limits.
@@ -36,10 +55,9 @@ module despite stale build output. Both successful jobs uploaded installable bun
 | [Linux report](46167124148-linux.json) and [archive](46167124148-linux.zip) | [15272193444](https://github.com/e6qu/fun-refactor/actions/runs/46167124148/artifacts/15272193444) | `a831d815898abc9c6f79522c45bbb5be58b3568e9307b21ea296e4c91c65cbe3` |
 | [ARM macOS report](46167124148-darwin_aarch64.json) and [archive](46167124148-darwin_aarch64.zip) | [15272338143](https://github.com/e6qu/fun-refactor/actions/runs/46167124148/artifacts/15272338143) | `177b83b525f9a7032c75bda1c9dc889654fba5a1d9244f8c90dedcf08cf64789` |
 
-The archives retain all case output and tool provenance. Installable artifacts
-`gruszka-tools-linux` and `gruszka-tools-darwin_aarch64` are available from the same
-run for its retention period. Rebuild them with the documented hosted workflow
-after expiry; no tool binaries are committed here.
+The archives retain all case output and tool provenance. The initial bundles are
+historical; install the current checker identified above. Rebuild it with the
+documented hosted workflow after artifact expiry. No tool binaries are committed here.
 
 ## Original overlapping exporter comparison
 
@@ -68,6 +86,7 @@ standalone package check and complete proof delivery are each measured as one ca
 source `dba2fa04e1007e943a3484274555110ec4a308fc`, passed the full `Std` build,
 Rust export and Gruszka kernel check. The sequential reference comparison still
 stopped at 1,075,150,848 bytes sampled RSS while running Lean's reference exporter.
+That is aggregate RSS including the comparison controller, not standalone exporter RSS.
 Delivery did not run; the obsolete queued macOS job was canceled.
 
 The [report](46165755023-linux/summary.json), output and provenance come from
