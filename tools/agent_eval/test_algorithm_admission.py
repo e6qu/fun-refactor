@@ -1,8 +1,10 @@
 """Initial-goal spot checks cannot stand in for complete native admission."""
 import copy
 import json
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +12,34 @@ from agent_eval import algorithm_admission as admission
 
 
 class AlgorithmAdmissionChecks(unittest.TestCase):
+    def test_product_client_state_counts_toward_disk_and_clears_inherited_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            for task, profile in [('utils-rename', None), ('clamp-proof', 'proof-1536-mib-v1')]:
+                with self.subTest(task=task):
+                    directory = Path(temporary) / task
+                    inputs, output = directory / 'inputs', directory / 'output'
+                    inputs.mkdir(parents=True)
+                    output.mkdir()
+                    (inputs / 'seed.json').write_text(json.dumps({'task': task}))
+                    args = SimpleNamespace(study='P5-initial', inputs=inputs, output=output)
+                    with patch.dict(os.environ, HOME='/outside', CODEX_HOME='/outside/codex',
+                                    OPENAI_API_KEY='do-not-copy', FR_LOCAL_PROOF_PROFILE='inherited'):
+                        env = admission.admission_environment(args)
+                    home = Path(env['CODEX_HOME'])
+                    self.assertTrue(home.is_relative_to(output))
+                    self.assertTrue(home.is_dir())
+                    self.assertTrue(Path(env['HOME']).is_relative_to(output))
+                    self.assertNotIn('OPENAI_API_KEY', env)
+                    self.assertEqual(env.get('FR_LOCAL_PROOF_PROFILE'), profile)
+                    before = admission.host.disk_size(output)
+                    (home / 'client-state').write_bytes(b'x' * 8192)
+                    self.assertGreaterEqual(admission.host.disk_size(output) - before, 8192)
+
+    def test_historical_non_product_environment_is_preserved(self):
+        args = SimpleNamespace(study='M3-algorithm-facts')
+        with patch.dict(os.environ, HOME='/historical-control-home'):
+            self.assertEqual(admission.admission_environment(args)['HOME'], '/historical-control-home')
+
     def test_complete_script_checks_rejection_both_proofs_package_and_delivery(self):
         script = admission.script(Path('/pinned-lean'), '/pinned-tools:/usr/bin:/bin', 'M3-algorithm-facts', 'workflow')
         self.assertIn('export PATH=/pinned-tools:/usr/bin:/bin', script)

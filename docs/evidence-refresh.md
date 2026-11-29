@@ -55,6 +55,9 @@ Resume can adopt a publisher that finished after its coordinator stopped.
 Two failed attempts require a hypothesis review. Missing or expired artifacts, rerun child jobs,
 changed sources, ambiguous dispatch identities and unauthenticated publications refuse reuse.
 If a publisher failed after changing the branch, inspect its diff and audits before starting a new plan.
+If a collector needs a source fix, the old checkpoint cannot resume on the changed branch.
+Account for every dispatched child, then retain compatible successful collections through the existing manual publishers and their independent source audits.
+Start a new plan after those serialized publications. Preserve the stopped checkpoint and failed run; never mark them successful or edit their recorded source.
 Do not edit a checkpoint to mark work successful. Do not cancel or rerun children to erase their first outcomes.
 Stopping a coordinator does not cancel children already submitted; account for those runs before retrying.
 

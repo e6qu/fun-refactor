@@ -321,7 +321,14 @@ def child(args):
 
 def admission_environment(args):
     from .selected_guarded import workload_environment
-    return workload_environment(control_limits(args))
+    selected = workload_environment(control_limits(args))
+    if args.study in PRODUCT_STUDIES:
+        from .product_admission import native_environment
+        env = native_environment(args.output)
+        if 'FR_LOCAL_PROOF_PROFILE' in selected:
+            env['FR_LOCAL_PROOF_PROFILE'] = selected['FR_LOCAL_PROOF_PROFILE']
+        return env
+    return selected
 
 
 def observe(args):
