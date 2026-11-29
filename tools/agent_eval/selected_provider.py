@@ -10,9 +10,18 @@ CAP = 1024**2
 COMPLETE = 'M1 scripted tool exchange completed.'
 
 
-def responses(model, command, first):
-    """Emit native Responses WebSocket events, including the code-mode tool call."""
+def responses(model, command, first, *, complete_command=False):
+    """Emit native Responses events, including the code-mode tool call."""
     script = 'const result = await tools.exec_command(' + json.dumps({'cmd': command, 'max_output_tokens': 2048}) + '); text(result);'
+    if complete_command:
+        # Tool yields are not completion. The existing outer workload deadline
+        # still bounds this wait and terminates the entire client process tree.
+        script = ('// @exec: {"yield_time_ms": 45000, "max_output_tokens": 2048}\n'
+                  'let result = await tools.exec_command(' +
+                  json.dumps({'cmd': command, 'max_output_tokens': 2048, 'yield_time_ms': 1000}) +
+                  '); text(result); while (result.session_id) { '
+                  'result = await tools.write_stdin({session_id: result.session_id, chars: "", '
+                  'yield_time_ms: 1000, max_output_tokens: 2048}); text(result); }')
     item = ({'type': 'custom_tool_call', 'id': 'ctc_m1', 'call_id': 'call_m1', 'name': 'exec', 'namespace': 'functions',
              'input': script, 'status': 'completed'} if first else
             {'type': 'message', 'id': 'msg_m1', 'role': 'assistant', 'status': 'completed', 'phase': 'final_answer',
@@ -46,8 +55,14 @@ def chat(model, command, first):
     return b''.join(b'data: ' + json.dumps(chunk).encode() + b'\n\n' for chunk in chunks) + b'data: [DONE]\n\n'
 
 
-def codex_settings(profile, path, value):
-    require(path == '/v1/responses' and value['type'] == 'response.create', 'expected a native Responses WebSocket request')
+def codex_settings(profile, path, value, transport='websocket'):
+    require(transport in ('websocket', 'http'), 'unknown scripted Responses transport')
+    require(path == '/v1/responses', 'expected a native Responses request')
+    if transport == 'websocket':
+        require(value['type'] == 'response.create', 'expected a native Responses WebSocket request')
+    else:
+        require(value.get('type') is None and value.get('stream') is True,
+                'expected a streaming native Responses HTTP request')
     require(value['model'] == profile['model'], 'Codex changed model')
     require(value['reasoning']['effort'] == profile['reasoning_effort'], 'Codex reasoning differs from its profile')
     require(value['service_tier'] == profile['request_service_tier'], 'Codex Fast did not reach the provider request')
@@ -62,14 +77,14 @@ def warmup(profile, path, value):
             {'type': 'response.completed', 'sequence_number': 1, 'response': response}]
 
 
-def validate(profile, path, value, index, expected, initial):
+def validate(profile, path, value, index, expected, initial, transport='websocket'):
     require(index in (0, 1), 'scripted exchange admits exactly two requests; no hidden helper or retry')
     codex = profile['client'] == 'codex'
     model = profile['model'] if codex else profile['model']['id']
     require(path == ('/v1/responses' if codex else '/v1/chat/completions'), 'unexpected scripted provider route')
     require(value['model'] == model, 'client changed model')
     if codex:
-        codex_settings(profile, path, value)
+        codex_settings(profile, path, value, transport)
         names = {tool['name'] for item in initial['input'] if item.get('type') == 'additional_tools'
                  for namespace in item['tools'] if namespace['type'] == 'namespace' and namespace['name'] == 'functions'
                  for tool in namespace['tools']}
@@ -141,7 +156,8 @@ def websocket_provider(profile, command, expected, output):
 
 
 @contextmanager
-def chat_provider(profile, command, expected, output):
+def http_provider(profile, command, expected, output):
+    """Serve native Responses or Chat Completions streams without upstream access."""
     requests, errors = [], []
     gate = threading.Lock()
 
@@ -160,8 +176,13 @@ def chat_provider(profile, command, expected, output):
                     require(sum(len(json.dumps(row).encode()) for row in requests) + length <= 4 * CAP,
                             'scripted transcript exceeds its byte limit')
                     requests.append({'path': self.path, 'body': value})
-                    validate(profile, self.path, value, index, expected, requests[0]['body'])
-                    payload = chat(profile['model']['id'], command, index == 0)
+                    validate(profile, self.path, value, index, expected, requests[0]['body'], transport='http')
+                    if profile['client'] == 'codex':
+                        payload = b''.join(b'event: ' + event['type'].encode() + b'\ndata: ' +
+                            json.dumps(event).encode() + b'\n\n'
+                            for event in responses(profile['model'], command, index == 0, complete_command=True))
+                    else:
+                        payload = chat(profile['model']['id'], command, index == 0)
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/event-stream')
                 self.send_header('Content-Length', str(len(payload)))
@@ -181,4 +202,10 @@ def chat_provider(profile, command, expected, output):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
-        (output / 'provider.json').write_text(json.dumps({'requests': requests, 'errors': errors}, indent=2) + '\n')
+        (output / 'provider.json').write_text(json.dumps({
+            'transport': 'responses-http' if profile['client'] == 'codex' else 'chat-completions-http',
+            'requests': requests, 'errors': errors}, indent=2) + '\n')
+
+
+# Preserve existing Chat Completions callers and historical WebSocket controls.
+chat_provider = http_provider

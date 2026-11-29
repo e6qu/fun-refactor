@@ -6,6 +6,10 @@ on:
         description: Run all 24 hosted native rehearsals after independent task qualification
         type: boolean
         default: false
+      build_local_candidate:
+        description: Build the macOS candidate; disable only when reusing a source-matching hosted artifact
+        type: boolean
+        default: true
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -49,6 +53,7 @@ jobs:
           python3 -B -m unittest agent_eval.test_product_plan agent_eval.test_product_report
           agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_product_admission agent_eval.test_selected_plan agent_eval.test_selected_grading
           agent_eval.test_selected_local agent_eval.test_algorithm_admission agent_eval.test_selected_guarded
+          agent_eval.test_selected_provider
       - name: Check public task-checker syntax
         run: python3 -B -c 'import ast; from pathlib import Path; ast.parse(Path("tools/agent_eval/product_public.py").read_text())'
       - name: Dogfood fr on resource selection and admission boundaries
@@ -236,7 +241,7 @@ jobs:
           retention-days: 30
 
   local-candidate:
-    if: github.event_name == 'workflow_dispatch' && inputs.native_admission
+    if: github.event_name == 'workflow_dispatch' && inputs.native_admission && inputs.build_local_candidate
     needs: protocol
     name: Build the exact candidate for guarded local admission
     runs-on: macos-15

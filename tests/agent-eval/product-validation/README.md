@@ -134,10 +134,14 @@ A guard or process-monitor refusal stops local work; use hosted qualification wi
 
 The existing `Unfamiliar product tasks` workflow accepts `native_admission=true` on explicit dispatch.
 It first qualifies the task archives and independent checker, then runs the 24 native scripted workflows serially.
+It also builds the macOS candidate. Set `build_local_candidate=false` only when reusing a hosted artifact
+whose recorded native source inputs still match; the local build verifier enforces that identity.
 Each uses a fresh client state, fixed reference patch, public checks, patch replay and session accounting.
 It retains sampled resource attribution and stops at the first failure, preserving every unstarted combination.
 Hosted receipts identify their source and binaries and explicitly report `local_admission=false`.
 They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
-The first hosted run [stopped during client initialization](memory/hosted-setup-stop.json):
-its isolated Codex home was missing. This setup failure retains 23 unstarted cases and establishes no proof-resource result.
+Hosted adapter failures retain the [missing client home](memory/hosted-setup-stop.json) and
+[HTTP transport mismatch](memory/hosted-transport-stop.json), each with 23 unstarted cases.
+The corrected HTTP adapter passed bounded native exchanges, including a yielded command.
+Those probes do not replace complete task admission.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

@@ -274,7 +274,8 @@ def child(args):
         require('"' not in str(project) and '\\' not in str(project), 'unsupported scripted directory')
         return original_chat(model, command, first).replace(b'/workspace', str(project).encode())
     provider.chat = local_chat
-    transport = provider.websocket_provider if profile['client'] == 'codex' else provider.chat_provider
+    transport = (provider.websocket_provider if profile['client'] == 'codex' and spec['kind'] != 'product'
+                 else provider.http_provider)
     command = shlex.join(['/bin/bash', str(control_script)])
     expected_output = [MARKER] if spec['by_condition'] else ['not-checked', 'euclid a b', MARKER]
     with transport(profile, command, expected_output, args.output) as (endpoint, requests, errors, warmups):
