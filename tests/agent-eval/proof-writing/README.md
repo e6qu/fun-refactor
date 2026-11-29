@@ -16,11 +16,11 @@ The later [seventh page-count study](../proof-page-count/local-results/summary.j
 Keep that follow-up separate from this original 150-second comparison.
 The [command and timing review](behavior-review.md) distinguishes searching, checking a draft and delivering a proof.
 None of the four OpenCode2 fr page-count attempts opened the arithmetic lesson.
-The updated root skill links it directly and starts by checking a small unfinished draft.
-Those instructions belong to this comparison; later changes and outcomes appear in the [roadmap](../../../PLAN.md#evidence-behind-the-sequence).
+The root skill used for that comparison linked it directly and started by checking a small unfinished draft.
+Those instructions belong to this comparison; later changes and outcomes appear in the [evaluation index](../../../docs/evaluations.md#historical-agent-milestones).
 The next full comparison is paused under the [improvement method](../../../docs/agent-improvement.md).
 The subsequent [argument-repair diagnostic](../proof-argument-repair/README.md) retained eight timeouts without a delivered patch.
-Current work follows the [full-product PR sequence](../../../PLAN.md#proposed-pr-sequence).
+Current work follows the [completion roadmap](../../../PLAN.md#completion-roadmap).
 Earlier feedback alone cannot establish better final results.
 Native and hosted regression checks can continue while new agent calls stay paused.
 
@@ -30,7 +30,7 @@ The previous [low-setting](low-reasoning-results/README.md) and [high-setting](i
 comparisons remain unchanged, including the earlier sleep-affected timing and deleted-check failure.
 
 Scripted controls and real agent results are separate. Complete implementation, examples, checked attempts
-and tracking belong in one milestone PR. The [roadmap](../../../PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs)
+and tracking belong in one milestone PR. The [original roadmap](https://github.com/e6qu/fun-refactor/blob/f4d12b61ed140542c9f012dd97aebdcd92ef46fd/PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs)
 owns its completion conditions.
 
 ## The three requests

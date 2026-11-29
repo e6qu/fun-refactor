@@ -1,6 +1,6 @@
 # Construct a small multiplication proof and finish delivery
 
-This is the next development check in [PLAN.md](../../../PLAN.md#next-work).
+This records an earlier development check. The [current roadmap](../../../PLAN.md#next-work) owns active priorities.
 All four attempts ran once after hosted qualification passed. [Independent grading](local-results/README.md) accepted three patches; Kimi timed out once without a patch.
 
 The [Rust function](fixtures/scaled.rs) multiplies two signed-64 integers.

@@ -1,7 +1,7 @@
 # Rehearse an agent comparison before a larger study
 
 This page retains the earlier pinned OpenCode rehearsal.
-The [active roadmap](../PLAN.md#target-agents) now selects OpenCode2 and still requires its new adapter and model-free controls.
+The [active roadmap](../PLAN.md#target-agents) selects OpenCode2; the [product protocol](../tests/agent-eval/product-validation/README.md) requires fresh native admission on the candidate.
 The recorded clients and observations below keep their original scope.
 
 A small rehearsal checks whether the task launcher, tool access and grading work.

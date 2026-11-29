@@ -9,7 +9,7 @@ correct diff written outside the project. It remains a failed attempt.
 This diagnostic asks a narrower question: **when both correct proofs are supplied,
 can the agent save and deliver them within the complete attempt limit?** It does
 not test the ability to discover a proof. It cannot close the missing page-count
-proofs in [M3](../../../PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs).
+proofs in [M3](https://github.com/e6qu/fun-refactor/blob/f4d12b61ed140542c9f012dd97aebdcd92ef46fd/PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs).
 
 Euclid's algorithm computes the greatest common divisor: for example, `gcd(48, 18)`
 returns `6`. The existing task asks Lean to check two claims: every recursive call

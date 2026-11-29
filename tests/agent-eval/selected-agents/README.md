@@ -73,5 +73,5 @@ Count setup, skill instructions, fr indexing, tool calls, checks, retries and sh
 An offered but unused fr command establishes no benefit.
 Unavailable billing information stays unknown; a model catalog's zero price is not proof that a run is free.
 
-[M1 in PLAN.md](../../../PLAN.md#m1-run-the-selected-agents-on-three-complete-tasks) owns completion.
+[M1 in PLAN.md](https://github.com/e6qu/fun-refactor/blob/f4d12b61ed140542c9f012dd97aebdcd92ef46fd/PLAN.md#m1-run-the-selected-agents-on-three-complete-tasks) owns completion.
 Its implementation, all required live attempts, results and tracking belong in one PR.

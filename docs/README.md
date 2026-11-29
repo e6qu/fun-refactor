@@ -1,7 +1,7 @@
 # Analyze code, inspect graphs, refactor and check changes
 
-Start with the [README](../README.md) to install the tool. The [plan](../PLAN.md) explains what
-works today and the exact tasks planned for the selected smaller agents.
+Start with the [README](../README.md) to install the tool. The [coverage guides](#find-supporting-details) describe supported behavior.
+The [plan](../PLAN.md) owns remaining development work.
 If a result is unclear, read [what you can conclude](understanding-results.md).
 
 ## Start with one of the three jobs
@@ -12,13 +12,7 @@ If a result is unclear, read [what you can conclude](understanding-results.md).
 | Repair a bug or add a feature | [Write a targeted function change](body-authoring.md) | [Check the requested behavior](checked-outcomes.md) |
 | Write or repair a Lean proof | [First Lean proof](first-lean-proof.md) | [Goal, tactics and checker workflow](agent-formalization.md) |
 
-The [roadmap](../PLAN.md#next-work) names concrete refactoring, code-change and proof tasks.
-Its [proposed PR sequence](../PLAN.md#proposed-pr-sequence) covers the full product:
-code and call graphs, analysis, transformations, proof connections, recovery and public interfaces.
-The agent milestones test that scope rather than replacing it.
-It targets Codex with Luna Fast and OpenCode2 with GLM-5.3-Flash or non-Pro Kimi K3.
-The first [36-attempt comparison](../tests/agent-eval/selected-agents/local-results/README.md) records actual patches, failures and observed overhead.
-Prefer preserving surrounding source. Keep refactoring behavior checks and deliberate behavior changes separate.
+Preserve surrounding source where the operation promises it. Check refactoring preservation and deliberate behavior changes separately.
 
 ## Find supporting details
 
@@ -36,6 +30,7 @@ Prefer preserving surrounding source. Keep refactoring behavior checks and delib
 | Trace a Python call that replaces a stored default | [Default replacement example](replace-python-defaults.md) |
 | Fix one function | [Change its implementation](body-authoring.md), then [test the requested behavior](checked-outcomes.md) |
 | Rename a function or change its arguments | [Find affected callers](change-scopes.md) and [review the related changes](structural-changes.md) |
+| Review simplification and redesign decisions | [Critical completion review](completion-review.md) |
 | Pick the next development task | [Concrete roadmap and completion checks](../PLAN.md#next-work) |
 | Undo a mistake or continue interrupted work | [Recovery](host-recovery.md) and [correcting a failed edit](source-repair.md) |
 | Move a route to another framework | [Route migration](feature-migration.md) |

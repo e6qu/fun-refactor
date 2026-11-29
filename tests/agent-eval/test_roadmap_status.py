@@ -56,22 +56,19 @@ class RoadmapStatusTests(unittest.TestCase):
                               ('A.exact', 'B.scalar', 'C.repository-mutations', 'D.structural')):
             gate['id'] = name
         page = status.markdown(self.compute())
-        self.assertIn('[M1](../PLAN.md#', page)
-        self.assertIn('[M2](../PLAN.md#', page)
-        self.assertIn('[M3](../PLAN.md#', page)
+        self.assertIn('[completion roadmap](../PLAN.md#completion-roadmap)', page)
         self.assertIn('its counts do not measure full-product completion', page)
-        self.assertIn('[M3 task guide](../tests/agent-eval/proof-writing/README.md)', page)
-        self.assertIn('43 finished with correct patches and five timed out.', page)
+        self.assertIn('[Historical agent milestones](evaluations.md#historical-agent-milestones)', page)
         for name in ('C.repository-mutations', 'D.structural'):
             with self.subTest(missing=name):
                 gate = next(gate for gate in self.catalog['obligations'] if gate['id'] == name)
                 requirements = gate['requires']
                 gate['requires'] = []
                 page = status.markdown(self.compute())
-                self.assertIn('[M1](../PLAN.md#', page)
+                self.assertIn('[completion roadmap](../PLAN.md#completion-roadmap)', page)
                 self.assertIn('its counts do not measure full-product completion', page)
-                self.assertIn('[M3 task guide](../tests/agent-eval/proof-writing/README.md)', page)
-                self.assertIn('Every selected agent has an accepted result per task using fr.', page)
+                self.assertIn('[Historical agent milestones](evaluations.md#historical-agent-milestones)', page)
+                self.assertIn('[product comparison](../tests/agent-eval/product-validation/README.md)', page)
                 gate['requires'] = requirements
 
     def test_demonstrated_gates_do_not_hide_unfinished_engineering(self):
@@ -92,12 +89,12 @@ class RoadmapStatusTests(unittest.TestCase):
         self.catalog['obligations'].append(gate)
         page = status.markdown(self.compute())
         self.assertIn('Complete session costs are recorded', page)
-        self.assertIn('[M1](../PLAN.md#', page)
+        self.assertIn('[completion roadmap](../PLAN.md#completion-roadmap)', page)
         gate['requires'] = []
         page = status.markdown(self.compute())
         self.assertIn('Measure the cost of resuming work at project scale', page)
         self.assertNotIn('Complete session costs are recorded', page)
-        self.assertIn('[M1](../PLAN.md#', page)
+        self.assertIn('[completion roadmap](../PLAN.md#completion-roadmap)', page)
 
     def test_missing_report_opens_all_dependents(self):
         (self.root / 'result.json').unlink()

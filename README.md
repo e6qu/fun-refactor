@@ -8,18 +8,11 @@ Suppose you ask an agent to fix a rounding error in checkout. It can use `fr` to
 inspect its callers, prepare a patch and run the test that catches the error. You can review the diff
 and reverse a saved change if it is wrong.
 
-The current roadmap targets Codex with Luna Fast and OpenCode2 with GLM-5.3-Flash or non-Pro Kimi K3.
-The aim is more correct results within explicit time and spending limits.
-The first [36-attempt comparison](tests/agent-eval/selected-agents/local-results/README.md) records rename, Unicode repair and proof outcomes,
-including failures and the extra time observed with `fr`. The [plan](PLAN.md) names the next complete milestone.
-The [four-change comparison](tests/agent-eval/project-edits/README.md) records completed Rust, TypeScript, regex and Python changes,
-including every failed attempt. Every selected agent now has an accepted result per task using `fr`.
-The [retained results](docs/roadmap-status.md) keep earlier checks and unfinished claims visible.
-The [proposed six-PR sequence](PLAN.md#proposed-pr-sequence) targets the full feature set,
-including analysis, graphs, transformations, recovery and public interfaces.
-The coverage guides track [analysis](docs/analysis-coverage.md), [refactoring](docs/refactoring-coverage.md),
-[proofs](docs/proof-coverage.md) and [interfaces and recovery](docs/interface-coverage.md).
-The [measurement guide](docs/benchmarks.md) explains what we compare, the extra work introduced by `fr`, and what remains unmeasured.
+The [coverage guides](docs/README.md#find-supporting-details) describe supported forms and their checks.
+The [completion roadmap](PLAN.md) owns remaining work; the [critical review](docs/completion-review.md)
+identifies opportunities to simplify or replace costly parts.
+[Agent comparisons](docs/evaluations.md#historical-agent-milestones) retain successes, failures and observed overhead.
+General time and cost savings remain unproven. The [measurement guide](docs/benchmarks.md) explains each comparison and its limits.
 
 | Your task | Start here |
 | --- | --- |

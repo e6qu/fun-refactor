@@ -13,10 +13,27 @@ For example, fewer reply bytes cannot establish a cheaper complete bug fix.
 | How much overhead does calling fr through Python add? | [Same-question CLI and Python comparison](project-session-cost.md) | Whether an agent completes unfamiliar tasks more cheaply |
 | Does saving work help after edits? | [Saved-work results](saved-work-cost-results.md) and [follow-up](saved-answer-improvement.md) | General savings beyond the tested projects and questions |
 | Does fr improve whole agent tasks? | [Selected-agent baseline](../tests/agent-eval/selected-agents/local-results/README.md) and [four code changes](../tests/agent-eval/project-edits/local-results/README.md) | General success rates and savings beyond these tasks; fr added time on matching successes |
-| Does a proof cover the code users run? | [Proof guide](lean-specs.md) and [proof-writing milestone](../PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs) | Model proofs and source-implementation claims have separate completion conditions |
+| Does a proof cover the code users run? | [Proof guide](lean-specs.md) and [proof-writing milestone](../PLAN.md#r4-complete-missing-workflows) | Model proofs and source-implementation claims have separate completion conditions |
 
 The [measurement guide](benchmarks.md) explains each baseline, included work, units and missing costs.
 It separates generated-program runtime, tool runtime, text sent to agents and complete-task cost.
+
+## Historical agent milestones
+
+| Study | Outcome | Interpretation |
+| --- | --- | --- |
+| [M1: three familiar tasks](../tests/agent-eval/selected-agents/local-results/README.md) | 27 of 36 attempts passed | Baseline outcomes, including failures; no general savings claim |
+| [M2: multi-file changes](../tests/agent-eval/project-edits/local-results/README.md) | All 48 patches passed behavior checks; 43 attempts finished within 150 seconds | Matched successful attempts took longer with fr; earlier iterations remain in the task reports |
+| [M3: proof writing](../tests/agent-eval/proof-writing/local-results/README.md) | 28 of 36 accepted deliveries | GLM and Kimi did not deliver page-count proofs within the original 150 seconds; the gate remains unmet |
+| [Later page-count study](../tests/agent-eval/proof-page-count/local-results/summary.json) | Four accepted proofs within 300 seconds | A separate protocol; it does not close the original M3 gate |
+| [Euclid study](../tests/agent-eval/proof-algorithms/README.md) | Eight of twenty deliveries accepted | No general proof-diagram advantage; list reversal remains reserved |
+| [Argument repair](../tests/agent-eval/proof-argument-repair/README.md) | No patch in eight attempts | Negative diagnostic result; no automatic retry |
+
+The [original plan](https://github.com/e6qu/fun-refactor/blob/f4d12b61ed140542c9f012dd97aebdcd92ef46fd/PLAN.md)
+retains exact milestone conditions and the merged implementation chronology.
+The [proof coverage guide](proof-coverage.md) distinguishes current product checks from these agent outcomes.
+The [product comparison](../tests/agent-eval/product-validation/README.md) owns the separately reserved 96-slot study.
+Stopped CodeGraph and earlier broad studies stay stopped. Updating this index does not change their acceptance conditions or authorize calls.
 
 ## Evidence classes
 
@@ -40,7 +57,7 @@ Preserve missing billing as unknown. Do not remove unsuccessful attempts to impr
 ## Current records and historical observations
 
 [The acceptance catalog](../tests/agent-eval/roadmap.json) retains the earlier completion requirements.
-The [focused roadmap](../PLAN.md) owns the active M1, M2 and M3 tasks.
+The [completion roadmap](../PLAN.md#completion-roadmap) owns active priorities; earlier studies remain separate records.
 [The scalar-report map](../tests/agent-eval/current-scalar-reports.json) selects active Python and workflow records.
 [The status report](roadmap-status.md) checks their recorded inputs and states what those records establish.
 Installed support comes from `fr audit`, `fr capabilities` and command schemas.

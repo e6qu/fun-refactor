@@ -5,37 +5,21 @@ proofs, recovery and public interfaces. Smaller-agent tasks measure whether thos
 The [roadmap](../PLAN.md) names concrete tasks, completion checks and the three selected model/application profiles.
 This page owns comparison rules. It does not authorize model spending.
 
-The [proposed PR sequence](../PLAN.md#proposed-pr-sequence) owns full-product completion.
+The [completion roadmap](../PLAN.md#completion-roadmap) owns full-product completion.
 Its coverage matrix must retain every advertised feature and its language/interface obligations.
 A completed familiar-task comparison cannot establish feature completeness or general agent savings.
 
-## What the user should get
+## What the comparison checks
 
-| Request | Useful result | Required check |
-| --- | --- | --- |
-| Inspect code and call graphs | Source-linked declarations, references, callers and dependencies | Resolution, confidence and omissions agree with independent examples |
-| Explain a value or effect | A trace through the declared language semantics | Runtime/compiler checks support the answer; incomplete analysis stays visible |
-| Rename a function | A reviewed change covering its declared callers and imports | Behavior stays the same; unrelated same-named functions stay intact |
-| Repair a bug or add a feature | A patch meeting the requested behavior | Independent checks reject the old mistake and incomplete repairs |
-| Prove a property | Agent-written Lean tactics for the unchanged claim | Lean accepts the proof; assumptions and the source/model connection remain visible |
-
-Prefer retaining surrounding source, comments and formatting.
-A deliberate wider rewrite needs a complete diff and explicit checks.
-Syntax validity, behavior preservation and proof acceptance are separate results.
-
-The existing tools can find declarations and callers, prepare changes, run declared checks, undo and export patches.
-The proof tools expose Lean goals and check supplied tactics for supported models.
-A scripted repair or a supplied proof establishes that path works.
-A live attempt must show whether the selected agent can choose the right changes or write the proof itself.
+The [completion contract](../PLAN.md#completion-contract) defines the user jobs and required results.
+A scripted repair or supplied proof establishes that a known path works.
+A live attempt tests whether the selected agent can choose the changes or write the proof itself.
 
 ## Compare the selected agents
 
-Use Codex with GPT-6 Luna in Fast mode, OpenCode2 with GLM-5.3-Flash, and OpenCode2 with non-Pro Kimi K3.
-The [target table](../PLAN.md#target-agents) owns exact model IDs.
-The selected client releases pass scripted native checks for both tool setups, including command output and effective settings.
-The [M1 report](../tests/agent-eval/selected-agents/local-results/README.md) records the separate live comparison:
-all thirty-six local CLI attempts, independently checked patches, timeouts and observed overhead against ordinary tools.
-Scripted replies check the client integration; the actual submitted patches establish task outcomes.
+The [target table](../PLAN.md#target-agents) owns exact models and required settings.
+Require fresh native admission for the candidate under the [product protocol](../tests/agent-eval/product-validation/README.md).
+Earlier scripted checks establish their recorded client integration only; delivered patches establish task outcomes.
 
 For each profile, compare ordinary read/search/edit/check tools with those tools plus fr.
 Use the same request, source revision, checking commands and limits within that pair.
@@ -43,11 +27,8 @@ The model receives no repair, proof tactic or edit location supplied by the eval
 Freeze independent task checks before extending support.
 Use the exact requested theorem and definitions in both proof attempts.
 
-M1 used a Boltons rename, the recorded Unicode repair and a Rust access-rule proof.
-Three profiles, three tasks and two tool setups give eighteen first attempts.
-One unchanged repetition gives thirty-six attempts.
-Rotate setup order and keep all outcomes.
-These familiar tasks measure development progress; they are not new unread-project qualifications.
+Rotate setup order and keep all outcomes. The [evaluation index](evaluations.md#historical-agent-milestones)
+links the familiar-task comparisons and their original protocols. New product validation uses separately reserved tasks.
 
 The user selected the installed local CLIs with their existing account stores; credentials stay local.
 Freeze exact client releases, model IDs, reasoning, speed, providers and enforced attempt limits before live calls.
@@ -94,7 +75,8 @@ For example, repeated reconstruction of a workflow manifest is different from ch
 A smaller report helps only when the agent still receives what it needs for the decision.
 
 Reproduce tool errors with deterministic checks.
-Fix the actual cause without increasing deadlines or discarding the failing example.
+Fix the cause while preserving the failing example and frozen comparison limits.
+A new resource profile requires an explicit decision and a separate protocol before new measurements.
 Improve the existing task route and its focused instructions.
 Add analysis support when a named refactoring, code-change or proof task requires it.
 Then prepare a new matched comparison and preserve the earlier batch.
@@ -106,7 +88,7 @@ A model is a description of admitted source behavior in Lean.
 Source hashes identify reviewed bytes; signature maps identify the declared arguments and result.
 Neither establishes that the model computes the same result as the original program.
 
-[M3](../PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs) names the Boolean language cases and numeric properties.
+The [proof coverage guide](proof-coverage.md) names the checked language cases, numeric properties and historical M3 results.
 Keep theorem text and assumptions fixed while an agent repairs tactics.
 Reject admitted gaps, unapproved axioms and a weaker replacement claim.
 Changes to a source function, model, property or relevant dependency must expire the affected result.
@@ -131,6 +113,6 @@ These prescribed questions do not measure an agent discovering a repair or writi
 
 The [CodeGraph preparation](agent-comparison-preparation.md), [broader study](agent-study.md)
 and [candidate reviews](candidate-review-status.md) retain their original plans and outcomes.
-They are separate from M1–M3 and the current full-product PR sequence.
+They are separate from M1–M3 and the current completion roadmap.
 Keep stopped studies stopped unless the user explicitly restarts them.
 The [earlier checklist](earlier-roadmap-checklist.md) records their unfinished obligations.

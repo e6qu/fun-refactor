@@ -1,0 +1,117 @@
+# Decide what to keep, simplify or replace
+
+This review supports the [completion roadmap](../PLAN.md#completion-roadmap).
+It evaluates the repository after [#659](https://github.com/e6qu/fun-refactor/pull/659).
+The findings below distinguish measured results from engineering hypotheses.
+They identify work to investigate; they do not remove public functionality or change frozen study limits.
+
+## Keep the product centered on complete jobs
+
+Fr's useful unit is a checked investigation, change or proof that a user can finish and deliver.
+Language counts, command counts, model theorems and passing fixtures each describe only part of that result.
+Keep source-linked analysis, precise edits, explicit uncertainty, transactions, independent checks and replay as the core.
+Keep the existing package qualification and native/browser separation.
+
+The broad product contract remains in scope: analysis, graphs, refactoring, translation,
+framework and configuration changes, proofs, recovery and public interfaces.
+Choose implementation order by blocked tasks and advertised gaps.
+Record a scope decision and consumer migration before retiring any advertised behavior.
+
+## Decisions and opportunities
+
+| Area | Evidence or observation | Decision and next gate |
+| --- | --- | --- |
+| Planning and historical studies | PLAN, the handoff and the generated A–D report repeated different work sequences | Keep active priorities only in PLAN. Preserve original results and acceptance separately. Remove stopped-study restart instructions from current routing |
+| Language breadth versus depth | The capability registry lists 24 families; drivers exercise chosen forms. Python's detailed contract has much deeper semantic coverage | Extend the existing inventory with supported forms and complete task checks. Pick a language expansion from a blocked task, not parser coverage or example counts. R1/R4 |
+| Agent instructions and command routes | The skill entry repeated the proof reference; the installation guide also repeated editing and delivery procedures | Keep the skill as a task router and the installation guide as installation guidance. Retain commands and refusal details in their owning references. Measure complete-task effects before adding another route. R3/R4 |
+| Saved answers and SDK process overhead | In the recorded three-project sessions, direct CLI calls were fastest; saved answers added time and storage | Keep recovery correctness. Stop treating persistence as a default performance improvement. Require a workload with enough reuse to repay validation, startup and storage costs before optimizing further. R3/R4 |
+| Python semantic implementation | Collection effects span `flow_lists`, `flow_sequences`, `flow_mappings`, `flow_mapping_iteration`, calls, exceptions and summaries | Investigate shared effect/error/alias representations when a new task exposes duplicated rules. First retain independent behavior cases; replace one coherent semantic boundary at a time. R4 |
+| Proof backend | Gruszka's standalone kernel is smaller, but the complete Lean/export/kernel pipeline did not reduce memory | Keep independent kernel checking for its trust value. Stop treating it as a complete Lean frontend replacement. Require allocation or mapping evidence before another compiler experiment. R1 |
+| Source-proof claims | Rust scalar connections have quantified obligations but trust parsing, extraction and semantic rules | Show achieved model connections explicitly. Separate extraction correctness from theorem acceptance; do not erase the remaining source-proof obligation. R1/R4 |
+| Qualification orchestration | Preflight exists, but collection and publication span many workflows and report selectors | Consolidate dependency selection and orchestration around existing collectors. Preserve independent audits. Require safe resume, exact input identities and measured reduction in duplicated runner work. R2 |
+| Historical evidence maintenance | Historical attempts and current-candidate replays answer different questions | Keep immutable original records and integrity checks. Refresh only affected current reports. Retire redundant collectors only after mapping every acceptance assertion to a replacement. R2 |
+| Packaging and public interfaces | Native, WASM/browser and Python consumers already have package and delivery qualification | Reuse that system. Focus on gaps in installed workflows and truthful interface differences; avoid another release or compatibility layer. R5 |
+
+Evidence: [capability registry](../src/capabilities.rs), [drivers](../tests/capability_claims.rs),
+[Python contract](python-contract.md), [session costs](project-session-cost.md),
+[Gruszka measurements](../tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md),
+[proof trust boundary](agent-formalization.md#rust-scalar-connections),
+[evidence refresh](evidence-refresh.md) and [installed qualification](product-qualification.md).
+
+## Where a redesign could earn its cost
+
+### One task route through the existing engine
+
+The source exposes goal guides, task plans, authoring, semantic intents and workflows.
+That breadth can serve different users, but it may also make agents spend time choosing and constructing requests.
+This is a hypothesis; the historical agent timings do not isolate its cause.
+
+Use initial comparison transcripts to find repeated route selection, manifest reconstruction or redundant queries.
+Prefer improving the existing discovery-to-edit-to-check path over introducing another wrapper or command family.
+Keep direct commands available for known tasks. A default should earn its place through correctness,
+complete task time and instruction cost, including unsuccessful attempts.
+
+Before merging or removing routes, identify actual consumers, distinct semantics and refusal behavior.
+Require parity in previews, stale-state handling, diagnostics, recovery and delivered patches.
+Do not use fewer command names as the success metric.
+
+### Semantic consolidation instead of another special case
+
+The Python implementation already separates several semantic concerns into modules.
+A large file or many modules alone does not justify a rewrite.
+Review the paths in [dataflow](../src/project/dataflow.rs), [summaries](../src/project/flow_summaries.rs)
+and [collection iteration](../src/project/flow_mapping_iteration.rs) when a concrete inconsistency appears.
+
+A replacement should express evaluation order, object identity, partial mutation and exceptional exits once
+where their contracts are shared. Preserve language-specific distinctions and conservative cutoffs.
+Compare old and new behavior against independent Python execution, including renamed/moved examples and unsupported forms.
+Keep cache invalidation and SDK results in the same capability change.
+Do not introduce a universal language engine before a second concrete profile demonstrates the shared contract.
+
+### Proof work that targets the limiting stage
+
+The hosted 1 GiB experiment resolved a ceiling failure by changing the ceiling.
+It did not establish memory reduction or native-agent admission.
+The next decision concerns the complete workflow budget and reserve, followed by admission on the candidate.
+The [memory record](../tests/agent-eval/product-validation/memory/README.md) owns the measurements.
+
+If that workflow still fails, attribute peak memory across frontend imports, export, kernel and orchestration.
+Choose a replacement only if it addresses the dominant stage without weakening the fixed proof or package checks.
+Keep trust improvement and performance improvement as separate acceptance criteria.
+A complete Rust frontend migration remains unsupported by the existing evidence.
+
+## Work to stop adding without new evidence
+
+- More syntax increments without a named blocked workflow or uncovered promise.
+- Cache layers, daemons or persistent stores justified only by smaller inner-operation timings.
+- Proof diagrams or a proof-search engine without an observed obstacle they address.
+- Compiler and allocator comparisons without a new measured hypothesis.
+- Study retries whose purpose is to obtain a favorable outcome under changed conditions.
+- Separate publication machinery for each feature, copied command tutorials and duplicated backlog pages.
+
+These are prioritization decisions. Preserve existing supported behavior, deterministic regressions and original evidence.
+After two failed diagnostic cycles on one obstacle, review the premise and record a stop, redesign or scope proposal.
+A negative result is a completed experiment, not permission to keep retrying it.
+
+## Documentation ownership
+
+| Reader need | Owner | Other pages should contain |
+| --- | --- | --- |
+| Install and choose a first task | [README](../README.md), [guide index](README.md) | A short introduction and links |
+| Select development work | [PLAN](../PLAN.md) | A link to the active milestone, not another backlog |
+| Resume repository work | [Continuity](continuity.md) | Current starting state and operational blockers |
+| Use an exact operation | [CLI](../CLI.md), [API contracts](../API_CONTRACTS.md), task guides | Examples appropriate to the reader and links to the contract |
+| Give an agent instructions | [Portable skill](../skills/fr/SKILL.md) | Installation or validation instructions; references stay inside the portable bundle |
+| Understand support and trust | Coverage guides and [result meanings](understanding-results.md) | The relevant limitation and its source |
+| Interpret an experiment | [Evaluation index](evaluations.md), original report and protocol | A bounded conclusion and a link, not copied timelines |
+
+Remove a duplicate page only after updating its inbound links and checking whether it serves a distinct audience or portable installation.
+Keep tutorials self-contained enough to run. Consolidation must not turn every needed step into another lookup.
+Keep original study artifacts unchanged; update current descriptions and generated-page renderers together.
+
+## Release decision
+
+R3 may show that fr helps only particular workflows, or that some layers cost more than they save.
+Use that result to improve the core, change defaults or propose retiring unhelpful surfaces with a migration path.
+R4 still owns the remaining advertised capabilities unless an explicit scope decision changes them.
+Publish measured benefits and limits. Neither a larger test suite nor successful packaging substitutes for this decision.

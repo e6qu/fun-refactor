@@ -14,7 +14,7 @@ now also has passing original records for saved answers after edits and complete
 The [saved-work comparison](saved-work-cost-results.md) measures continued work against fresh questions on the same files.
 The [matched follow-up](saved-answer-improvement.md) checks the fix for repeated hashing while saving and reopening answers.
 These records describe the earlier package-analysis work.
-The [active roadmap](../PLAN.md#next-work) now prioritizes named refactorings, targeted changes and Lean proof writing for the selected agents.
+The [active roadmap](../PLAN.md#next-work) owns current completion work; this page retains the earlier package milestones.
 
 Here, a freeze means recording the code used for the check, then keeping it
 unchanged while examining unfamiliar projects.
