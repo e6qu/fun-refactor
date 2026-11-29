@@ -48,9 +48,9 @@ See [Arithmetic](lean-arithmetic.md) and [Algorithms](lean-algorithms.md).
 
 For a missing fact, read `library_facts` in the `fr proof start` result. It
 lists library theorems about the model's operations with exact names and
-statements. When those mention a product, the first two bound it for `omega`.
-For any other step, try `exact?` (see Arithmetic). Searching Lean's
-own source is slower; check a draft instead.
+statements. Select facts that match the operations and hypotheses in the goal;
+copy their names and check the resulting draft. For a missing step, try `exact?`
+(see [Arithmetic](lean-arithmetic.md)); use [Division](lean-division.md) for integer division rules.
 
 ## Check, save, deliver
 
@@ -64,8 +64,9 @@ A rejected check exits 1 with `passed: false` and diagnostics. Inspect
 A rejected `save` returns the same report and writes nothing.
 `save` checks and writes; `--deliver` then runs `.fr/checks.json` and writes all
 saved proofs as one patch. `delivery.delivered: true` means done. A failing check
-exits 1 and writes no patch; fix it and save again. `already-present` creates no edit.
+exits 1 and writes no patch, but the proof may already be saved. Inspect delivery diagnostics
+before retrying. `already-present` creates no edit.
 Without checks, omit `--deliver`, run the package check, then
 `fr history patch '<EDIT_ID>' --output change.patch` with the `transaction` ID.
-Preserve `.fr/checks.json`.
+Preserve `.fr/checks.json`, including any independent kernel check. Lean still supplies elaboration and tactics.
 For claims, read [Create a claim](lean-claims.md).

@@ -4,7 +4,7 @@ Start with the declaration and its consumers, preview the complete change, run t
 then deliver a patch that another checkout can apply. A refactoring preserves behavior;
 a translation or interface change must state the behavior and runtime contract it preserves.
 
-The [roadmap](../PLAN.md#pr-2-complete-refactoring-and-transformations) keeps all advertised operation families in scope.
+The [roadmap](../PLAN.md#r4-complete-missing-workflows) keeps all advertised operation families in scope.
 This inventory records their existing checks and the repairs delivered in PR #623.
 It does not treat a refused example as evidence that a promised operation is complete.
 

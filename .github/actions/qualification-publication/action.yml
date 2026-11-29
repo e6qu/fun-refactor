@@ -1,0 +1,23 @@
+name: Record qualification publication
+description: Bind one branch publication to the exact dispatched qualification stage.
+inputs:
+  request:
+    description: Qualification dispatch identity
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Record the published commit
+      shell: bash
+      env:
+        QUALIFICATION_REQUEST: ${{ inputs.request }}
+      run: >-
+        python3 -B tools/qualify-evidence.py publication
+        --request "$QUALIFICATION_REQUEST"
+        --output "$RUNNER_TEMP/qualification-publication/publication.json"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: qualification-publication
+        path: ${{ runner.temp }}/qualification-publication/publication.json
+        if-no-files-found: error
+        retention-days: 30

@@ -103,4 +103,4 @@ Missing evidence stays unknown. A guessed zero can create a false speedup.
 The [argument-repair study](../tests/agent-eval/proof-argument-repair/README.md) retained eight timeouts without a delivered patch.
 The [division-fact study](../tests/agent-eval/proof-division-facts/README.md) and later
 [page-count results](../tests/agent-eval/proof-page-count/local-results/summary.json) record the subsequent work.
-Their reports own the original protocols and outcomes. Use the [roadmap](../PLAN.md#proposed-pr-sequence) for current work.
+Their reports own the original protocols and outcomes. Use the [roadmap](../PLAN.md#completion-roadmap) for current work.

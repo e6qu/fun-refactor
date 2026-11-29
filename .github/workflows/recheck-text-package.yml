@@ -1,9 +1,14 @@
 name: Recheck the four familiar Python packages
+run-name: ${{ inputs.qualification_id || github.workflow }}
 on:
   push:
     branches: [ci/cleanup-text-package]
   workflow_dispatch:
     inputs:
+      qualification_id:
+        description: Optional identity supplied by the qualification coordinator
+        type: string
+        default: ''
       prefix:
         description: New dated directory prefix for the retained maintenance results
         required: true
@@ -102,6 +107,10 @@ jobs:
           git add tests/agent-eval/roadmap.json docs/roadmap-status.json docs/roadmap-status.md
           git commit -m 'test: retain current package answers beside original unread provenance'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

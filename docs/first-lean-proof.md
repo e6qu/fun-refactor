@@ -241,4 +241,4 @@ make an old proof appear current. Regenerating supported definitions preserves b
 regions and the separate handwritten extension region.
 
 See [proof results and limits](lean-specs.md), [agent proof authoring](agent-formalization.md), and
-the [concrete milestone](../PLAN.md#m3-help-the-agents-write-repair-and-maintain-lean-proofs).
+the [concrete milestone](../PLAN.md#r4-complete-missing-workflows).

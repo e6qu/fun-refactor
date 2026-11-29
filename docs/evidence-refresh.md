@@ -1,30 +1,86 @@
-# Refresh evidence after changing behavior
+# Qualify affected evidence before full CI
 
-Freeze the implementation and its tests before collecting reports. Reports often bind the entire
-native source tree; some also bind shared test files, Python client code or collector workflows.
-Changing one of those files after collection can invalidate several otherwise successful reports.
+Freeze implementation and tests before collecting reports. Reports can bind native sources,
+shared tests, Python client code and collector workflows. Later edits can invalidate a successful collection.
+The [completion plan](../PLAN.md#r2-repeatable-qualification) owns the outcome;
+this guide owns the operating procedure.
 
-Run the **Evidence preflight** workflow on the working branch. It lists every stale report selected
-by the current scalar manifest, active acceptance tests and current roadmap records, with the changed
-inputs for each. It reads report JSON from the sparse checkout's Git objects without extracting archives.
-The JSON artifact preserves the complete list even when the job fails.
+## Preview and execute
 
-Use the existing **Refresh refinement evidence** groups to collect the affected families on GitHub.
-Keep the complete scalar family together when its common inputs change. Retain successful collections
-through their existing retention jobs, then refresh project replay and session-cost records as required.
-For the current SDK storage comparison, run **Find and reduce saved answer costs** with `phase=measure`.
-Publish the successful run with `phase=publish` and its `collection_run` ID.
-Run publishing jobs sequentially so branch updates do not race. Run preflight again before full CI.
+Use **Qualify current evidence** on the working branch. Its default `operation=plan` reads the current
+selectors and reports which families need collection. It does not dispatch collectors or publish commits.
+The `qualification-state` artifact contains the complete plan, reasons and dependency order.
 
-CI requires this preflight before native tests, static checks and current project/session/package replays.
-Focused graph and analysis checks can run while reports are stale, so implementation failures remain
-easy to diagnose before collection. A green preflight establishes recorded input freshness only:
-the existing behavior, corruption, archive and replay checks still have to pass.
+```sh
+gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=plan
+gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=execute
+```
 
-Historical studies retain their original sources and outcomes. They do not need recollection merely
-because current code changes. Reports without source bindings are labelled `not-source-bound`; the
-preflight does not turn them into current evidence. Adding a new current report family requires adding
-its selector and a test here as well as its existing behavior gate.
+Before this workflow reaches the default branch, use **Refresh refinement evidence** with
+`group=qualification-plan` or `group=qualification-execute` and a unique `prefix`.
+Both entry points call the same implementation.
 
-On an admitted workstation the command is `python3 -B tools/evidence-preflight.py` through the local guard.
-When the guard refuses, use GitHub; do not raise resource limits or run the check outside it.
+Execution freezes the plan and source commit, collects at most four families concurrently,
+then publishes sequentially through the existing independent auditors.
+The scalar family remains atomic. Related reports share existing collector builds;
+the coordinator does not introduce a second collector or cache system.
+Current reports stay selected without recollection. Unknown selectors and corrupt records stop planning.
+
+Each publication returns an authenticated receipt binding its request, run, source and resulting commit.
+Unexpected branch changes stop execution. Keep the branch idle until qualification finishes.
+The final documentation refresh follows publication, then preflight checks the resulting commit.
+The coordinator runs on GitHub; local execution of publication is disabled.
+
+Keep `run_ci=false` when opening the PR will start its full gate.
+For deliberate revalidation without opening a PR, `run_ci=true` requests full CI once after freshness passes.
+The checkpoint records its run identity. A successful qualification does not establish full CI success.
+
+## Resume and diagnose
+
+Download `qualification-state` and read `qualification-summary` after a stopped run.
+Resume the completed run on the same branch:
+
+```sh
+gh workflow run qualify-evidence.yml --ref YOUR_BRANCH \
+  -f operation=execute -f resume_run=RUN_ID
+```
+
+For the refinement wrapper, pass the saved run ID as `collection_run`.
+Use a new dispatch with that checkpoint; GitHub's **Re-run jobs** cannot resume the coordinator.
+Successful stages retain their authenticated run IDs; pending work continues without recollection.
+A failed stage gets one further attempt only through explicit resume.
+The coordinator preserves dispatch intent before contacting GitHub, so a lost response cannot cause a blind duplicate.
+Resume can adopt a publisher that finished after its coordinator stopped.
+
+Two failed attempts require a hypothesis review. Missing or expired artifacts, rerun child jobs,
+changed sources, ambiguous dispatch identities and unauthenticated publications refuse reuse.
+If a publisher failed after changing the branch, inspect its diff and audits before starting a new plan.
+Do not edit a checkpoint to mark work successful. Do not cancel or rerun children to erase their first outcomes.
+Stopping a coordinator does not cancel children already submitted; account for those runs before retrying.
+
+Checkpoints expire after 30 days. Final reports remain in the repository under their existing retention rules.
+The summary records observed child job duration, compressed artifact bytes, failed attempts and coordinator time.
+Job duration is not CPU work or billed cost. A waiting coordinator consumes a runner slot;
+compare complete runs before claiming reduced CI cost.
+
+## Scope and maintenance
+
+The [planner](../tools/qualification_plan.py) maps the preflight's active selectors to existing workflow families.
+[Regression controls](../tools/test-qualification.py) cover selection, failure, resume and publication boundaries.
+Adding a current report family requires its preflight selector, orchestration mapping and independent behavior gate.
+The workflow also [dogfoods fr](development.md#dogfood-fr-on-its-own-development) on its Python orchestration code.
+Its artifact retains the released binary identity, bounded answers and independent source checks.
+
+CI still requires evidence preflight before native tests, static checks and current project/session/package replays.
+Freshness proves recorded inputs match; behavior, corruption, archive and replay checks must still pass.
+Historical studies keep their original sources and outcomes. Unbound reports remain labelled `not-source-bound`.
+Native admission and live-agent studies remain separate protocols with their own budgets.
+
+For diagnosis, **Evidence preflight** provides the complete changed-input list even on failure.
+Manual **Refresh refinement evidence** groups remain available for reviewed recovery.
+For saved-answer storage, use **Find and reduce saved answer costs**, first `phase=measure`,
+then `phase=publish` with its successful `collection_run`. Serialize all publishers.
+Run preflight again before the full gate.
+
+On an admitted workstation, run `python3 -B tools/evidence-preflight.py` through the local guard.
+If the guard refuses, use GitHub. Do not raise limits or bypass it.

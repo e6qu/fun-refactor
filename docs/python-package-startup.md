@@ -136,5 +136,5 @@ Fix the cause before collecting again; keep unsuccessful attempts alongside corr
 
 The [measurement guide](benchmarks.md) explains how these costs differ from a complete agent-task comparison.
 The [earlier checklist](earlier-roadmap-checklist.md) retains the remaining original-import conditions.
-The [analysis PR](../PLAN.md#pr-1-complete-graphs-and-code-analysis) includes package initialization
+The [workflow completion milestone](../PLAN.md#r4-complete-missing-workflows) includes package initialization
 where the declared analysis profile requires it. Standalone optimization still needs a measured blocker.

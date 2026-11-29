@@ -1,7 +1,12 @@
 name: Refresh refinement evidence
+run-name: ${{ inputs.qualification_id || github.workflow }}
 on:
   workflow_dispatch:
     inputs:
+      qualification_id:
+        description: Optional identity supplied by the qualification coordinator
+        type: string
+        default: ''
       prefix:
         description: Dated name for new evidence directories
         required: true
@@ -67,6 +72,8 @@ on:
           - package-questions-held-out
           - retain-package-questions
           - docs-review
+          - qualification-plan
+          - qualification-execute
           - proof-feedback-prepare
           - proof-feedback-grade
           - proof-construction-prepare
@@ -91,6 +98,10 @@ on:
           - project-change-freeze
           - project-change-held-out
           - project-change-retain
+      run_ci:
+        description: Request full CI after successful qualification
+        type: boolean
+        default: false
       collection_run:
         description: Successful collection run ID for Python or workflow retention
         required: false
@@ -131,6 +142,17 @@ concurrency:
   group: refinement-evidence-${{ github.ref }}-${{ inputs.group }}
   cancel-in-progress: true
 jobs:
+  qualification:
+    if: inputs.group == 'qualification-plan' || inputs.group == 'qualification-execute'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/qualify-evidence.yml
+    with:
+      operation: ${{ inputs.group == 'qualification-execute' && 'execute' || 'plan' }}
+      prefix: ${{ inputs.prefix }}
+      resume_run: ${{ inputs.collection_run }}
+      run_ci: ${{ inputs.run_ci }}
   proof-algorithms:
     if: inputs.group == 'proof-algorithm-facts-grade' || inputs.group == 'proof-algorithm-presentation-grade'
     permissions:
@@ -476,6 +498,10 @@ jobs:
           git add "tests/agent-eval/results/$EVIDENCE_PREFIX-change-scope" tests/agent_acceptance.rs docs/change-scopes.md docs/evaluations.md
           git commit -m 'test: retain current consumer discovery and checked delivery'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
 
   record-project-change-freeze:
     if: inputs.group == 'project-change-freeze' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'
@@ -726,6 +752,10 @@ jobs:
           git add --sparse "tests/agent-eval/results/$EVIDENCE_PREFIX-"* tests/agent-eval/roadmap.json tests/retained_proofs.rs tests/agent_acceptance.rs tests/correspondence.rs tests/model_comparisons.rs tests/consumer_measurements.rs tests/completion_workflows.rs tests/structural_change.rs tests/python_sdk.rs tools/agent_eval/test_harness.py docs/roadmap-status.json docs/roadmap-status.md
           git commit -m 'test: retain fresh workflow and recovery reports'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
 
   fixed-arity-probes:
     if: inputs.group == 'fixed-arity-probes'
@@ -826,6 +856,10 @@ jobs:
             git commit -m 'test: retain current scalar summary evidence and delivery gates'
           fi
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -926,6 +960,10 @@ jobs:
             git commit -m 'docs: refresh generated reader guides and writing counts'
             git push origin "HEAD:refs/heads/$BRANCH"
           fi
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
 
   retain-language-behavior:
     if: inputs.group == 'retain-language-behavior' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'
@@ -1002,6 +1040,10 @@ jobs:
             tests/agent-eval/roadmap.json docs/roadmap-status.json docs/roadmap-status.md
           git commit -m 'test: retain checked translations and Python effect explanations'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -1594,6 +1636,10 @@ jobs:
             docs/roadmap-status.md docs/roadmap-status.json
           git commit -m 'test: retain validated Python boundary evidence'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
 
   retain-workflows:
     if: inputs.group == 'retain-workflows' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'
@@ -1635,6 +1681,10 @@ jobs:
             tools/test-recovery-delivery-context.py tools/test-source-repair-context.py
           git commit -m 'test: retain release-stable workflow evidence'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
 
   python-report-audit:
     if: inputs.group == 'python-report-audit'

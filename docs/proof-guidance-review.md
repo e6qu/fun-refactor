@@ -13,7 +13,7 @@ transfer. These small results establish no general graph advantage. Reversal sta
 reserved. Earlier interrupted cohorts remain unchanged.
 
 This review concerns proof-guidance presentation. Code and call graphs remain part of the
-[full-product roadmap](../PLAN.md#proposed-pr-sequence), regardless of this presentation result.
+[full-product roadmap](../PLAN.md#completion-roadmap), regardless of this presentation result.
 Later [page-count results](../tests/agent-eval/proof-page-count/local-results/summary.json) delivered four proofs under a separate 300-second limit.
 They do not establish a graph-presentation benefit.
 
@@ -117,7 +117,7 @@ No agent met its two-versus-zero success rule for transfer, so list reversal sta
 The [division-fact study](../tests/agent-eval/proof-division-facts/README.md) and later page-count studies tested different obstacles.
 They do not establish a benefit from graph presentation.
 
-Use the [current roadmap](../PLAN.md#proposed-pr-sequence) for implementation work.
+Use the [current roadmap](../PLAN.md#completion-roadmap) for implementation work.
 Test a new proof-search controller only if observed failures require it; no recorded state-loss failure currently does.
 Keep original outcomes and limits in their reports. The [November review](https://github.com/e6qu/fun-refactor/blob/7666442e9/docs/proof-guidance-review.md)
 retains the detailed experiment sequence.

@@ -1,9 +1,15 @@
 name: Complete CLI and Python session costs
+run-name: ${{ inputs.qualification_id || github.workflow }}
 on:
   push:
     branches: [feat/agent-first-use-cost-refresh]
     paths: [.github/workflows/project-session-cost.yml]
   workflow_dispatch:
+    inputs:
+      qualification_id:
+        description: Optional identity supplied by the qualification coordinator
+        type: string
+        default: ''
   pull_request:
     paths:
       - 'tools/project-session-*.py'
@@ -78,6 +84,10 @@ jobs:
           git add "tests/agent-eval/results/2026-10-22-project-sessions-$GITHUB_RUN_ID" tests/agent-eval/roadmap.json docs/project-session-cost.md docs/roadmap-status.json docs/roadmap-status.md
           git commit -m 'test: retain complete CLI and Python project session costs'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

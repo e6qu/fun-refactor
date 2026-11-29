@@ -1,6 +1,6 @@
 # Unfamiliar tasks and complete costs
 
-This is roadmap PR 5. The user authorized at most 96 new live attempts: 48 initial
+This is the product comparison, originally roadmap PR 5 and now [R3](../../../PLAN.md#r3-unfamiliar-task-evaluation). The user authorized at most 96 new live attempts: 48 initial
 attempts and 48 validation attempts on a separately reserved set. No attempt has run yet.
 
 Each round compares three selected agents on four tasks with ordinary tools and

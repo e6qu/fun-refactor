@@ -1,6 +1,6 @@
 # Write, check and deliver proofs
 
-The [roadmap](../PLAN.md#pr-3-complete-proofs-and-implementation-connections) keeps proof authoring and source connections in one work package.
+The [roadmap](../PLAN.md#r1-support-contract-and-proof-admission) separates proof admission from the remaining source-connection obligations.
 This guide separates current product checks from historical agent outcomes.
 
 The [Gruszka qualification](../tests/gruszka/qualification/README.md) passed nine

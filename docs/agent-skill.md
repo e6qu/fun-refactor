@@ -9,15 +9,9 @@ Installing the bundle makes instructions available; it does not run commands or 
 For a bug fix, the agent loads the editing reference when it reaches the edit, then the check reference before testing.
 Skill text counts toward what the agent reads; comparisons must count that text too.
 
-The [current target profiles](../PLAN.md#target-agents) are Codex with Luna Fast and OpenCode2 with GLM-5.3-Flash or non-Pro Kimi K3.
-Their live comparisons remain planned. The existing native controls cover their recorded client releases, including older OpenCode.
-OpenCode2's runner and effective-setting checks belong to M1.
-
-## Commands, results and limits
-
-The portable [`fr` skill](../skills/fr/SKILL.md) routes an agent to small references for exploration,
-authoring, checks, history, Git and Lean. Native release archives include the complete `skills/fr/`
-directory beside the binary.
+The portable [`fr` skill](../skills/fr/SKILL.md) routes to task-specific references.
+Native release archives include the complete `skills/fr/` directory beside the binary.
+Evaluation profiles and outcomes belong in the [roadmap](../PLAN.md#target-agents) and [evaluation index](evaluations.md).
 
 ## Install the handoff
 
@@ -72,56 +66,22 @@ The [introductory lesson check](https://github.com/e6qu/fun-refactor/actions/run
 
 Ordinary inspection and source history need only `fr`. Git actions need Git, and strict Lean verification needs the target project's Lean and Lake toolchain.
 
-## Use the bounded change loop
+## Choose the task reference
 
-1. Run `fr --json audit` to obtain current support, workflow and trust summaries.
-2. Express the task as an `fr-agent-goal-1` document or start with a focused `project` query.
-3. Run `fr --json guide --from goal.json` and follow the returned actions in order.
-4. Supply only requested scalar values, fragments, semantic IR, migration choices or proof tactics.
-5. Reveal source through a bounded query only when structured evidence cannot answer the question.
-6. Review the complete preview, revision and basis before any write.
-7. Save and apply the unchanged plan, run declared checks, then export a patch.
-8. Retain the transaction ID for exact undo, redo and recovery.
+The skill owns the concise agent instructions. Read only the relevant route:
 
-Known declarations can go directly to `project find`. Use a shallow `project map` when the hierarchy
-is unknown. A `project batch` can combine bounded lookup, relationship, call, test and gap queries
-against one revision.
+| Task | Reference |
+| --- | --- |
+| Find code, callers and exact source | [Explore](../skills/fr/references/explore.md) |
+| Rename or restructure | [Change](../skills/fr/references/change.md) |
+| Edit an implementation or coordinate a batch | [Author](../skills/fr/references/author.md) |
+| Apply a reviewed plan, check and deliver | [Workflow](../skills/fr/references/workflow.md) |
+| Write or repair a proof | [Lean](../skills/fr/references/lean.md) |
+| Recover an interrupted write | [Recovery](../skills/fr/references/recovery.md) |
 
-Targeted declaration rows and exact guide, disclosure and intent targets bind `location.name` and
-`location.definition` to both exact source byte ranges and 1-based, half-open line and column ranges.
-Request the `location` field explicitly on broad maps. Use the source byte range for source edits and the
-range for display or editor navigation; both belong to the report's project revision.
-
-```sh
-fr --json project find render --signature
-fr --json project show '<HANDLE>' --relations --limit 8
-fr --json project disclose '<HANDLE>' --view evidence --depth 3 --token-limit 4096
-```
-
-Use built-in refactors for supported mechanical changes. Use `author` for declaration bodies,
-signatures and coordinated batches. Use semantic bodies, deltas or intents when the agent can avoid
-source text. The [workflow guide](agent-workflow-guide.md) gives the exact goal and action schemas.
-
-## Review and execute
-
-A mutation previews a diff unless the command includes `--write`. Save an accepted preview and use
-its immutable transaction rather than reconstructing the command.
-
-```sh
-fr rename old_name new_name --save-plan
-fr history show '<TX>'
-fr history apply '<TX>' --write --no-diff
-fr checks
-fr checks --run '<CHECK_NAME>' --basis '<CHECK_BASIS>'
-fr history patch '<TX>' --output change.patch
-```
-
-Replace the check name and basis with values from the listing. Choose a check that reproduces
-the reported bug. `fr checks` by itself lists commands; it does not run them.
-If the selected check fails, inspect the applied transaction and correct or undo it before delivery.
-
-The request to inspect or export a patch does not grant permission to commit or publish. Keep source
-history, Git staging and worktree journals as separate review boundaries.
+For structured goal and action schemas, use the [workflow reference](agent-workflow-guide.md).
+The skill stays portable: its internal links resolve within the copied bundle.
+Repository maintenance follows [development instructions](development.md#working-on-a-shared-desktop), including the local guard and hosted checks.
 
 ## Use the Python runtime
 
@@ -147,5 +107,6 @@ python3 tools/check-agent-skill.py --fr target/debug/fr
 cargo test --test agent_skill
 ```
 
+Run the complete exercise on GitHub under the [development rules](development.md#working-on-a-shared-desktop).
 The test also enforces size limits for the entrypoint, references and task routes. Historical agent
 results and context measurements live in the [evaluation evidence guide](evaluations.md).

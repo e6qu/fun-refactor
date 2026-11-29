@@ -1,8 +1,8 @@
 # Qualify the files users install
 
-[PLAN.md](../PLAN.md#proposed-pr-sequence) owns product completion. This check covers packaging and installed workflows.
-It does not establish agent benefit or close missing feature obligations. PR 5 remains at 0 of 96 live attempts,
-and the original M3 150-second gate remains open. Reserved validation projects stay unopened.
+[PLAN.md](../PLAN.md#completion-roadmap) owns product completion. This check covers packaging and installed workflows.
+It does not establish agent benefit or close missing feature obligations.
+The [product protocol](../tests/agent-eval/product-validation/README.md) owns live-study admission and reserved validation tasks.
 
 The installed-consumer checks landed in [#629](https://github.com/e6qu/fun-refactor/pull/629).
 Its [full CI](https://github.com/e6qu/fun-refactor/actions/runs/44487429807) and
