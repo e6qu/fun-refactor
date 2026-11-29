@@ -1,4 +1,10 @@
-# Proof memory before live work
+# Proof memory and admission
+
+The current [proof profile](../README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB admission reserve.
+The [comparison protocol](../README.md#preparation-and-grading) owns current admission status.
+The measurements and decisions below retain their original ceilings; the revised profile does not turn them into passes or establish memory reduction.
+
+## Original 768 MiB experiment
 
 The [original native stop](native-stop.json) retains six passing Codex non-proof
 controls and the proof control that exceeded the 768 MiB ceiling. Lean accounted

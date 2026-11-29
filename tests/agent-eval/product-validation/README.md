@@ -159,4 +159,7 @@ The second diagnostic reached Ubuntu's AppArmor namespace refusal. Setup uses te
 Codex and Bubblewrap paths on disposable GitHub runners, leaving global sysctls unchanged.
 It removes those profiles after the run and requires sandbox canaries to accept workspace writes while refusing
 outside writes and connections to a listening host socket. This hosted setup does not change the workstation guard.
+The [sandbox canaries passed](memory/hosted-sandbox-qualified.json), including profile removal.
+The subsequent [debug-build run](memory/hosted-debug-cpu-stop.json) passed five workflows before stopping at the CPU limit.
+Hosted admission now builds an optimized release executable; that correction must pass the same limits before admission is claimed.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

@@ -239,6 +239,8 @@ jobs:
         run: |
           python3 -m pip install 'pytest==9.1.1'
           PYTHONPATH=sdk/python/src python3 -B -m pytest -q sdk/python/tests/test_structural_change.py -k qualification
+      - name: Build the optimized candidate for resource admission
+        run: cargo build --locked --release --bin fr
       - name: Install the pinned scripted provider
         run: python3 -m pip install --no-deps --require-hashes -r tests/agent-eval/selected-agents/native-requirements.txt
       - uses: actions/download-artifact@v8
@@ -261,7 +263,7 @@ jobs:
       - name: Complete all 24 scripted workflows or preserve the first stop
         run: >-
           python3 -B -m agent_eval.product_admission
-          --fr target/debug/fr --lean-root /opt/lean
+          --fr target/release/fr --lean-root /opt/lean
           --inputs "${{ runner.temp }}/product-controls"
           --controls "${{ runner.temp }}/product-private/controls.json"
           --output "${{ runner.temp }}/product-native"
