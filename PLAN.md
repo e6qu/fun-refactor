@@ -48,7 +48,7 @@ No live attempt in the 96-slot product comparison has run.
 
 Start with R1's support inventory and proof admission. Use the existing guides and capability registry;
 add missing task-level obligations without building another competing catalog.
-R2 can proceed independently while native admission is blocked.
+R2 is the next implementation package and can proceed while native admission is blocked.
 Run R3's initial comparison as soon as admission passes, before choosing another broad coverage expansion.
 Use its findings and advertised gaps to select R4. Freeze that implementation before R3's reserved validation round.
 R5 qualifies the integrated release after these decisions and checks.
@@ -63,7 +63,7 @@ Keep their evidence together and preserve the protocol order.
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
 | R1. Support contract and usable proof admission | Open; native admission blocked | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
-| R2. Repeatable qualification at controlled CI cost | Open; preflight exists | One affected-evidence workflow produces audited, fresh reports before the full gate |
+| R2. Repeatable qualification at controlled CI cost | In progress; preflight exists | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
@@ -183,7 +183,9 @@ Historical studies retain their original settings. [Comparison policy](docs/prod
 
 [Development](docs/development.md#working-on-a-shared-desktop) owns workstation limits and hosted checks.
 A guard refusal stops local workloads; full builds and large evidence collection belong on GitHub.
-Use fr where its supported workflow helps, without adding calls solely to demonstrate its use.
+[Dogfood fr](docs/development.md#dogfood-fr-on-its-own-development) on suitable development tasks.
+Record useful results, friction, fallbacks and independent checks in each capability PR.
+Feed those observations into R1's support inventory and R4's workflow choices; self-use remains familiar-project evidence.
 
 | Record | Owns |
 | --- | --- |

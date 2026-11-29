@@ -1,4 +1,5 @@
 name: Find and reduce saved answer costs
+run-name: ${{ inputs.qualification_id || github.workflow }}
 # Keep the project path identical across SDKs; project identities include it.
 on:
   push:
@@ -6,6 +7,10 @@ on:
     paths: [.github/workflows/saved-answer-improvement.yml]
   workflow_dispatch:
     inputs:
+      qualification_id:
+        description: Optional identity supplied by the qualification coordinator
+        type: string
+        default: ''
       phase:
         description: Measure both implementations or publish a completed comparison
         required: true
@@ -417,3 +422,7 @@ jobs:
             tests/agent-eval/roadmap.json docs/roadmap-status.json docs/roadmap-status.md tools/PROSE-DEBT
           git commit -m 'docs: publish saved answer costs and reconcile current evidence'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}

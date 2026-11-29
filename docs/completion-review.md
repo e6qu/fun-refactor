@@ -22,6 +22,7 @@ Record a scope decision and consumer migration before retiring any advertised be
 | Area | Evidence or observation | Decision and next gate |
 | --- | --- | --- |
 | Planning and historical studies | PLAN, the handoff and the generated A–D report repeated different work sequences | Keep active priorities only in PLAN. Preserve original results and acceptance separately. Remove stopped-study restart instructions from current routing |
+| Dogfooding | The repository itself exercises Rust, Python tooling, proofs, packaging and recovery | Use fr on suitable development tasks and retain friction, fallbacks and independent checks. Feed observed gaps into R1/R4; familiar self-use cannot replace reserved validation |
 | Language breadth versus depth | The capability registry lists 24 families; drivers exercise chosen forms. Python's detailed contract has much deeper semantic coverage | Extend the existing inventory with supported forms and complete task checks. Pick a language expansion from a blocked task, not parser coverage or example counts. R1/R4 |
 | Agent instructions and command routes | The skill entry repeated the proof reference; the installation guide also repeated editing and delivery procedures | Keep the skill as a task router and the installation guide as installation guidance. Retain commands and refusal details in their owning references. Measure complete-task effects before adding another route. R3/R4 |
 | Saved answers and SDK process overhead | In the recorded three-project sessions, direct CLI calls were fastest; saved answers added time and storage | Keep recovery correctness. Stop treating persistence as a default performance improvement. Require a workload with enough reuse to repay validation, startup and storage costs before optimizing further. R3/R4 |
@@ -37,6 +38,9 @@ Evidence: [capability registry](../src/capabilities.rs), [drivers](../tests/capa
 [Gruszka measurements](../tests/agent-eval/product-validation/memory/2026-11-27-gruszka-1g/README.md),
 [proof trust boundary](agent-formalization.md#rust-scalar-connections),
 [evidence refresh](evidence-refresh.md) and [installed qualification](product-qualification.md).
+
+Use the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) to collect concrete problems while doing normal work.
+Record the task and binary, compare against independent checks, and batch related improvements into complete capabilities.
 
 ## Where a redesign could earn its cost
 

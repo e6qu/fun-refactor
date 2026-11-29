@@ -1,7 +1,12 @@
 name: Recheck familiar project changes
+run-name: ${{ inputs.qualification_id || github.workflow }}
 on:
   workflow_dispatch:
     inputs:
+      qualification_id:
+        description: Optional identity supplied by the qualification coordinator
+        type: string
+        default: ''
       prefix:
         description: New directory prefix for the current replay
         required: true
@@ -98,6 +103,10 @@ jobs:
           git add --sparse "tests/agent-eval/results/$PREFIX-project-changes-recheck" tests/agent-eval/roadmap.json docs/roadmap-status.json docs/roadmap-status.md
           git commit -m 'test: recheck familiar project changes after release integration'
           git push origin "HEAD:refs/heads/$BRANCH"
+      - uses: ./.github/actions/qualification-publication
+        if: inputs.qualification_id != ''
+        with:
+          request: ${{ inputs.qualification_id }}
       - name: Check the exact branch containing the published replay
         if: inputs.run_ci
         env:

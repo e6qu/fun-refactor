@@ -35,6 +35,38 @@ Preserve source and the working executable during cache cleanup. Rebuild only wh
 a suitable runner. Use configured OpenCode access and the existing `gh` login; do not inspect,
 copy or upload credential files. Studies also have agreed task, cost and stop rules; meet those before starting a trial.
 
+## Dogfood fr on its own development
+
+Use fr on suitable real development work to find gaps in its usefulness, instructions and interfaces.
+Start with the installed, previously qualified binary and record its version or build identity.
+Choose a bounded task the tool supports: find a Rust declaration and callers, investigate an effect,
+preview a coordinated refactor, check a change, replay a patch or maintain a proof.
+The [portable skill](../skills/fr/SKILL.md) owns those command routes.
+
+Review the result against source and independent checks. Record misleading answers, missing relationships,
+unsafe or unnecessary refusals, excessive setup, repeated calls and hard-to-use diagnostics.
+For a candidate improvement, repeat the same task with the candidate binary and compare complete results and costs.
+Keep the task inputs and both binary identities so the comparison can be repeated.
+Do not use a candidate's own answer as its correctness oracle.
+
+For edits, use an isolated checkout when testing the tool being changed.
+Inspect the complete diff, preserve unrelated source and run the behavior check that establishes the requested result.
+Keep ordinary inspection/editing available when the operation is unsupported or the tool blocks progress.
+A documented fallback is useful feedback; extra calls made only to count tool usage are not a success criterion.
+
+Each complete capability PR records a short dogfooding outcome:
+
+- The development task, source revision and fr binary used.
+- What worked, what required a workaround, and what remained unsupported or unavailable.
+- The independent check and any complete-time or resource measurement collected.
+- A reproducer or linked issue for actionable friction, and the decision to fix, defer or simplify it.
+
+Use the same workstation guard for every local fr invocation. If it refuses, stop local execution,
+record the blocker and use an existing hosted runner for the exercise. Do not rebuild locally to satisfy this practice.
+Batch related improvements into the next complete feature rather than opening a PR for each rough edge.
+Self-use on this familiar repository complements independent projects and reserved validation; it cannot replace them.
+No new live-agent spending or automatic publication follows from dogfooding.
+
 ## Build and test on a dedicated runner
 
 Build the native CLI with the locked dependency graph:

@@ -32,7 +32,8 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-Read the active milestone and its acceptance gate before choosing implementation work.
+R2 qualification automation is the next implementation package while native admission remains blocked.
+Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
 Use the [portable skill](../skills/fr/SKILL.md) where fr supports the task.
 The [proof guide](agent-formalization.md), [checked workflow](agent-workflow-guide.md)
 and [recovery guide](host-recovery.md) own command behavior; keep examples there.

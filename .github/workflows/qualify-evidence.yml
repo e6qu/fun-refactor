@@ -1,0 +1,117 @@
+name: Qualify current evidence
+on:
+  workflow_call:
+    inputs:
+      operation:
+        type: string
+        default: plan
+      prefix:
+        type: string
+        default: ''
+      resume_run:
+        type: string
+        default: ''
+      run_ci:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Preview affected families or execute the complete qualification
+        type: choice
+        options: [plan, execute]
+        default: plan
+      prefix:
+        description: Optional new evidence prefix; execution otherwise uses the run ID
+        type: string
+        default: ''
+      resume_run:
+        description: Completed qualification run whose checkpoint should resume
+        type: string
+        default: ''
+      run_ci:
+        description: Dispatch full CI once final evidence freshness passes
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'tools/qualif*.py'
+      - 'tools/test-qualification.py'
+      - 'tools/evidence-preflight.py'
+      - 'tools/retain-*.py'
+      - '.github/actions/qualification-publication/**'
+      - '.github/workflows/qualify-evidence.yml'
+      - '.github/workflows/refinement-evidence.yml'
+      - '.github/workflows/saved-answer-improvement.yml'
+      - '.github/workflows/recheck-text-package.yml'
+      - '.github/workflows/project-changes-recheck.yml'
+      - '.github/workflows/project-session-cost.yml'
+permissions:
+  contents: read
+concurrency:
+  group: qualification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/*
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.8'
+      - run: python3 -B tools/test-qualification.py
+      - run: python3 -B tools/test-evidence-preflight.py
+  qualification:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    needs: controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/*
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.8'
+      - name: Plan or resume current evidence qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          PREFIX: ${{ inputs.prefix }}
+          RESUME_RUN: ${{ inputs.resume_run }}
+          RUN_CI: ${{ inputs.run_ci }}
+        run: |
+          set -euo pipefail
+          args=("$OPERATION" --output "$RUNNER_TEMP/qualification/state.json")
+          if [ -n "$PREFIX" ]; then args+=(--prefix "$PREFIX"); fi
+          if [ -n "$RESUME_RUN" ]; then args+=(--resume-run "$RESUME_RUN"); fi
+          if [ "$RUN_CI" = true ]; then args+=(--run-ci); fi
+          python3 -B tools/qualify-evidence.py "${args[@]}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: qualification-state
+          path: ${{ runner.temp }}/qualification/state.json
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: qualification-summary
+          path: ${{ runner.temp }}/qualification/summary.md
+          if-no-files-found: ignore
+          retention-days: 30
