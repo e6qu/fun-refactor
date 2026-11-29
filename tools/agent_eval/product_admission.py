@@ -4,6 +4,7 @@ These receipts qualify hosted integration. Local admission still binds local bin
 Python, the workstation guard and its independently measured resources.
 """
 import argparse
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -83,13 +84,15 @@ def run(fr, inputs, controls, lean_root, output):
                'checker_sha256': {name: common.digest(lean_root / 'bin' / name) for name in ('lean', 'lake', 'leanc')},
                'seed_sha256': receipt['seeds'], 'cases': rows}
     common.save(output / 'summary.json', summary)
+    sandbox = ExitStack()
     try:
         clients = {name: packages.install(entry, output / ('client-' + name))
                    for name, entry in schedule['clients'].items()}
         summary['client_sha256'] = {name: common.digest(path) for name, path in clients.items()}
         summary['client_component_sha256'] = {'codex-code-mode-host': common.digest(clients['codex'].parent / 'codex-code-mode-host')}
-        from .product_native_environment import install_sandbox, probe
+        from .product_native_environment import install_sandbox, probe, sandbox_policy
         summary['client_component_sha256']['bwrap'] = install_sandbox(clients['codex'], schedule['clients']['codex'])
+        summary['sandbox_policy'] = sandbox.enter_context(sandbox_policy(clients['codex'], output / 'sandbox-policy'))
         summary['sandbox_prerequisite'] = probe(clients['codex'], output / 'sandbox-prerequisite')
         for identity in rows:
             rows[identity] = {'status': 'running'}
@@ -126,7 +129,10 @@ def run(fr, inputs, controls, lean_root, output):
                 row['status'] = 'failed'
         raise
     finally:
-        common.save(output / 'summary.json', summary)
+        try:
+            sandbox.close()
+        finally:
+            common.save(output / 'summary.json', summary)
     return summary
 
 

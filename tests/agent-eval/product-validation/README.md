@@ -151,8 +151,12 @@ The corrected HTTP adapter passed bounded native exchanges, including a yielded 
 Those probes do not replace complete task admission.
 The later [command stop](memory/hosted-command-stop.json) reached HTTP tool-result validation but lacked the completion marker.
 Its matching macOS case passed; 23 local cases remained unstarted. That does not identify the Linux failure.
-Use `native_environment_only=true` to diagnose the pinned Linux sandbox with a fixed command and no provider requests.
-This single job skips builds, task preparation and grading. It records failures without changing host policy or granting admission.
+Use `native_environment_only=true` to diagnose the pinned Linux sandbox with fixed commands and no provider requests.
+This single job skips builds, task preparation and grading. It records failures without granting admission.
 The first diagnostic found the missing Bubblewrap resource. Hosted product setup now installs it from the same
 checksum-pinned Codex release and checks sandbox startup before any task rehearsal.
+The second diagnostic reached Ubuntu's AppArmor namespace refusal. Setup uses temporary profiles for the exact
+Codex and Bubblewrap paths on disposable GitHub runners, leaving global sysctls unchanged.
+It removes those profiles after the run and requires sandbox canaries to accept workspace writes while refusing
+outside writes and connections to a listening host socket. This hosted setup does not change the workstation guard.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

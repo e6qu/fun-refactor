@@ -19,13 +19,16 @@ class NativeEnvironmentTests(unittest.TestCase):
                 (binary.parent / 'codex-resources/bwrap').write_bytes(b'pinned sandbox resource')
                 def run(command, stdin, out, err, directory, *, env, **limits):
                     self.assertEqual(command[1:4], ['sandbox', '--permission-profile', ':workspace'])
-                    self.assertEqual(command[-2:], ['/bin/printf', 'FR_SANDBOX_READY\n'])
+                    self.assertEqual(command[-4:-2], ['-c', diagnostic.CHECK])
+                    self.assertEqual(command[-2], str(output / 'outside-canary'))
                     self.assertEqual(stdin, b'')
                     self.assertNotIn('OPENAI_API_KEY', env)
                     self.assertNotIn('GITHUB_TOKEN', env)
                     self.assertEqual(env['CODEX_HOME'], str(output / 'home/.codex'))
                     out.write(stdout)
                     err.write(b'fixed sandbox diagnostic')
+                    if stdout:
+                        (output / 'project/inside-canary').write_bytes(b'allowed')
                     return {'exit_code': exit_code, 'stop_reason': None}
                 with patch.dict(diagnostic.os.environ, GITHUB_ACTIONS='true', GITHUB_RUN_ID='123',
                                 GITHUB_SHA='a' * 40, OPENAI_API_KEY='never copy', GITHUB_TOKEN='never copy'), \
@@ -67,6 +70,39 @@ class NativeEnvironmentTests(unittest.TestCase):
                 installer.assert_not_called()
                 digest = diagnostic.install_sandbox(binary, {'version': '0.164.0'})
                 self.assertEqual(digest, diagnostic.common.digest(binary.parent / 'codex-resources/bwrap'))
+
+    def test_namespace_profile_is_scoped_and_removed_after_a_failed_probe(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            binary = root / 'codex'
+            binary.write_bytes(b'client')
+            (root / 'codex-resources').mkdir()
+            (root / 'codex-resources/bwrap').write_bytes(b'sandbox')
+            calls = []
+            def run(argv, **kwargs):
+                calls.append(argv)
+                self.assertEqual(set(kwargs['env']), {'PATH', 'LANG'})
+                return diagnostic.subprocess.CompletedProcess(argv, 0, b'', b'')
+            with patch.dict(diagnostic.os.environ, GITHUB_ACTIONS='true', RUNNER_ENVIRONMENT='github-hosted',
+                            RUNNER_TEMP=str(root)), patch.object(diagnostic.sys, 'platform', 'linux'), \
+                    patch.object(diagnostic.subprocess, 'run', side_effect=run):
+                with self.assertRaisesRegex(ValueError, 'original failure'):
+                    with diagnostic.sandbox_policy(binary, root / 'policy'):
+                        text = (root / 'policy/sandbox.apparmor').read_text()
+                        self.assertIn('"' + str(binary) + '" flags=(unconfined)', text)
+                        self.assertIn('"' + str(root / 'codex-resources/bwrap') + '"', text)
+                        self.assertEqual(text.count('userns,'), 2)
+                        self.assertNotIn('*', text)
+                        raise ValueError('original failure')
+                self.assertEqual([argv[3] for argv in calls], ['-r', '-R'])
+                record = json.loads((root / 'policy/policy.json').read_text())
+                self.assertTrue(record['loaded'] and record['removed'])
+                with patch.dict(diagnostic.os.environ, RUNNER_ENVIRONMENT='self-hosted'):
+                    with self.assertRaisesRegex(ValueError, 'disposable'):
+                        diagnostic.profile_text(binary)
+                with patch.dict(diagnostic.os.environ, RUNNER_TEMP=str(root / 'elsewhere')):
+                    with self.assertRaisesRegex(ValueError, 'exact installed paths'):
+                        diagnostic.profile_text(binary)
 
 
 if __name__ == '__main__':
