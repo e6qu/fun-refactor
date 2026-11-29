@@ -182,7 +182,7 @@ fn retained_correspondence_acceptance_matches_its_inputs() {
         .args([
             "tools/correspondence-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/2026-11-19-shared-lists-resumable-correspondence/result.json",
+            "tests/agent-eval/results/qualification-46273776829-resumable-correspondence/result.json",
         ])
         .output()
         .unwrap();
