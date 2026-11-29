@@ -239,6 +239,6 @@ fn consumer_scopes_retain_exact_discovery_and_replay_checked_delivery() {
     python(&[
         "tools/change-scope-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/2026-11-29-dictionary-coverage-change-scope",
+        "tests/agent-eval/results/qualification-46280983646-change-scope",
     ]);
 }
