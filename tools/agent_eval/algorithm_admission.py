@@ -23,6 +23,7 @@ from .selected_plan import ALGORITHM_STUDIES, ADMISSION_STUDIES, PRODUCT_STUDIES
 CONTROL_LIMITS = {'wall_seconds': 60, 'rss_bytes': 805306368, 'cpu_limit_seconds': 25,
                   'disk_bytes': 67108864, 'transcript_bytes': 131072}
 RESERVE_BYTES = 128 * 1024**2
+CLIENT_WALL_SECONDS = 45
 MARKER = 'COMPLETE_ALGORITHM_WORKFLOW'
 NATIVE_REQUIREMENTS = ROOT / 'tests/agent-eval/selected-agents/native-requirements.txt'
 FEATURES = ('recursive_loop_rejected', 'argument_type_rejection', 'interactive_goal', 'library_lookup',
@@ -272,7 +273,8 @@ def child(args):
     original_chat = provider.chat
     def local_chat(model, command, first):
         require('"' not in str(project) and '\\' not in str(project), 'unsupported scripted directory')
-        return original_chat(model, command, first).replace(b'/workspace', str(project).encode())
+        timeout_ms = CLIENT_WALL_SECONDS * 1000 if spec['kind'] == 'product' else 10000
+        return original_chat(model, command, first, timeout_ms=timeout_ms).replace(b'/workspace', str(project).encode())
     provider.chat = local_chat
     transport = (provider.websocket_provider if profile['client'] == 'codex' and spec['kind'] != 'product'
                  else provider.http_provider)
@@ -290,7 +292,7 @@ def child(args):
             argv += ['--config', 'openai_base_url=' + json.dumps(endpoint + '/v1')]
         with (args.output / 'native.stdout').open('xb') as stdout, (args.output / 'native.stderr').open('xb') as stderr:
             result = host.run(argv, stdin, stdout, stderr, project, env=env, cwd=project,
-                              **{**control_limits(args), 'wall_seconds': 45})
+                              **{**control_limits(args), 'wall_seconds': CLIENT_WALL_SECONDS})
         require(result['exit_code'] == 0 and result['stop_reason'] is None and not errors and len(requests) == 2
                 and provider.COMPLETE.encode() in (args.output / 'native.stdout').read_bytes(),
                 'complete native admission failed; inspect private records without raising limits')

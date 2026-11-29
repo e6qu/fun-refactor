@@ -42,12 +42,13 @@ def responses(model, command, first, *, complete_command=False):
     return [{'type': kind, 'sequence_number': index, **body} for index, (kind, body) in enumerate(events)]
 
 
-def chat(model, command, first):
+def chat(model, command, first, *, timeout_ms=10000):
+    require(type(timeout_ms) is int and timeout_ms in (10000, 45000), 'choose a declared scripted shell budget')
     message = {'role': 'assistant', 'content': None if first else COMPLETE}
     if first:
         message['tool_calls'] = [{'index': 0, 'id': 'call_m1', 'type': 'function',
                                  'function': {'name': 'shell', 'arguments': json.dumps({
-                                     'command': command, 'workdir': '/workspace', 'timeout': 10000, 'background': False})}}]
+                                     'command': command, 'workdir': '/workspace', 'timeout': timeout_ms, 'background': False})}}]
     common = {'id': 'chatcmpl_m1', 'object': 'chat.completion.chunk', 'created': 1, 'model': model}
     chunks = [{**common, 'choices': [{'index': 0, 'delta': message, 'finish_reason': None}]},
               {**common, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'tool_calls' if first else 'stop'}],

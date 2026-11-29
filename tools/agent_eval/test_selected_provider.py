@@ -10,13 +10,26 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent_eval.selected_plan import ROOT, DIRECTORY
-from agent_eval.selected_provider import http_provider, validate, warmup
+from agent_eval.selected_provider import chat, http_provider, validate, warmup
 
 PROFILES = json.loads((ROOT / DIRECTORY / 'profiles.json').read_text())
 EXPECTED = ['normalize_total', 'return value + 2']
 
 
 class SelectedProviderTests(unittest.TestCase):
+    def test_scripted_shell_preserves_the_old_default_and_bounds_product_waiting(self):
+        from agent_eval.algorithm_admission import CLIENT_WALL_SECONDS
+        for settings, expected in [({}, 10000), ({'timeout_ms': CLIENT_WALL_SECONDS * 1000}, 45000)]:
+            with self.subTest(settings=settings):
+                first = json.loads(chat('fixed-model', 'fixed-command', True, **settings).split(b'\n\n')[0][6:])
+                call, = first['choices'][0]['delta']['tool_calls']
+                self.assertEqual(call['function']['name'], 'shell')
+                self.assertEqual(json.loads(call['function']['arguments']), {
+                    'command': 'fixed-command', 'workdir': '/workspace', 'timeout': expected, 'background': False})
+        for value in (True, 10000.0, 0, 45001, 60000):
+            with self.subTest(timeout=value), self.assertRaisesRegex(ValueError, 'declared scripted shell budget'):
+                chat('fixed-model', 'fixed-command', True, timeout_ms=value)
+
     def codex(self):
         return {'type': 'response.create', 'model': 'gpt-6-luna', 'reasoning': {'effort': 'high'}, 'service_tier': 'priority',
                 'input': [{'type': 'additional_tools', 'tools': [{'type': 'namespace', 'name': 'functions',
