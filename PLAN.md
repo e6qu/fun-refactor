@@ -63,7 +63,7 @@ Keep their evidence together and preserve the protocol order.
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
 | R1. Support contract and usable proof admission | Open; native admission blocked | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
-| R2. Repeatable qualification at controlled CI cost | In progress; preflight exists | One affected-evidence workflow produces audited, fresh reports before the full gate |
+| R2. Repeatable qualification at controlled CI cost | Orchestration implemented; qualification in progress | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
@@ -96,6 +96,8 @@ and complete native admission passes under the reviewed profile. Historical fail
 ### R2. Repeatable qualification
 
 Build on the [evidence preflight](docs/evidence-refresh.md) and existing collectors.
+The affected-evidence coordinator now selects families, saves resumable execution state and authenticates publication receipts.
+Its hosted controls cover failed collection, interrupted dispatch and unexpected branch changes.
 Declare report dependencies once; include current reports outside the earlier A–D catalog.
 Orchestrate affected collection, independent audit, sequential publication and final freshness checks.
 Reuse compatible builds with exact source and toolchain identities. A skipped affected report must fail the gate.

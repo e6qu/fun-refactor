@@ -214,6 +214,31 @@ class Execution(unittest.TestCase):
             self.runner(state).execute()
         self.assertEqual(len(self.github.dispatches), 1)
 
+    def test_final_ci_lost_reply_and_repeated_resume_submit_only_once(self):
+        state = self.state()
+        self.github.fail_post = True
+        with self.assertRaisesRegex(OSError, 'connection lost'):
+            self.runner(state).request_ci()
+        runner = self.runner(json.loads(self.checkpoint.read_text()))
+        runner.request_ci()
+        runner.request_ci()
+        self.assertEqual(len(self.github.dispatches), 1)
+        self.assertEqual(runner.state['ci']['run_id'], 1)
+
+    def test_final_ci_invisible_dispatch_preserves_intent(self):
+        self.github.visibility = False
+        state = self.state()
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, 'CI dispatch is not visible'):
+                self.runner(state).request_ci()
+        self.assertEqual(len(self.github.dispatches), 1)
+
+    def test_final_ci_changed_branch_refuses_before_submission(self):
+        self.github.tip = 'b' * 40
+        with self.assertRaisesRegex(ValueError, 'branch changed'):
+            self.runner(self.state()).request_ci()
+        self.assertEqual(self.github.dispatches, [])
+
     def test_outside_branch_change_stops_before_any_dispatch(self):
         state = self.state('python-contract')
         self.github.tip = 'b' * 40

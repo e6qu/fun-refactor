@@ -1,9 +1,15 @@
 name: CI
+run-name: ${{ inputs.qualification_id || github.workflow }}
 
 # Pull requests and deliberate revalidation. Merges do not repeat the gate
 # automatically; workflow_dispatch can check a revision merged before CI finished.
 on:
   workflow_dispatch:
+    inputs:
+      qualification_id:
+        description: Optional qualification dispatch identity
+        type: string
+        default: ''
   pull_request:
     # Title edits have their own workflow. A description update must not cancel
     # the full suite that is already checking this commit.

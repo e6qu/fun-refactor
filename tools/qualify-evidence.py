@@ -59,7 +59,8 @@ def summary(state, output):
     if state.get('error'):
         lines += ['', 'Stopped: ' + state['error']]
     if state.get('ci'):
-        lines += ['', 'Full CI: ' + state['ci']]
+        lines += ['', 'Full CI request: ' + state['ci'].get('url', state['ci']['title']),
+                  'Qualification does not establish the outcome of the full CI gate.']
     lines += ['', plan['scope'], '']
     output.write_text('\n'.join(lines))
 
@@ -103,10 +104,7 @@ def execute(args):
         require(final['passed'], 'published evidence is still stale; preserve this run and review the remaining dependencies')
         state['status'] = 'qualified'
         if args.run_ci:
-            require(not state.get('ci'), 'full CI was already requested by this qualification')
-            require(github.head() == state['expected_head'], 'branch changed before CI dispatch')
-            github.dispatch('ci.yml', {})
-            state['ci'] = f'https://github.com/{repository}/actions/workflows/ci.yml?query=branch%3A{branch}'
+            runner.request_ci()
     except BaseException as error:
         state['status'] = 'stopped'
         state['error'] = str(error)

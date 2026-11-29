@@ -32,7 +32,9 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-R2 qualification automation is the next implementation package while native admission remains blocked.
+R2 qualification automation is the current implementation package while native admission remains blocked.
+The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
+Complete its hosted qualification before treating R2's cost and recovery gates as met.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
 Use the [portable skill](../skills/fr/SKILL.md) where fr supports the task.
 The [proof guide](agent-formalization.md), [checked workflow](agent-workflow-guide.md)

@@ -164,6 +164,29 @@ class Runner:
         return {key: row['attempts'][-1]['run_id'] for key, row in self.state['stages'].items()
                 if row['status'] == 'passed'}
 
+    def request_ci(self):
+        """Submit the final gate once, including across a lost dispatch response."""
+        self.check_head()
+        request = self.state.get('ci')
+        if request is None:
+            request = {'title': f'fr-qualification-{self.state["root_run"]}-ci-1',
+                       'revision': self.state['expected_head'], 'run_id': 0}
+            self.state['ci'] = request
+            self.persist()
+            self.github.dispatch('ci.yml', {'qualification_id': request['title']})
+        require(request['revision'] == self.state['expected_head'], 'CI request source changed')
+        for _ in range(8):
+            run = (self.github.run(request['run_id']) if request['run_id'] else
+                   self.github.find('ci.yml', request['title']))
+            if run:
+                verify_run(run, repository=self.plan['repository'], branch=self.plan['branch'],
+                           workflow='ci.yml', revision=request['revision'], title=request['title'])
+                request.update(run_id=run['id'], url=run['html_url'])
+                self.persist()
+                return
+            self.sleep(self.poll_seconds)
+        raise ValueError('CI dispatch is not visible; resume its saved identity without resubmitting')
+
     def verify(self, stage, attempt, run):
         verify_run(run, repository=self.plan['repository'], branch=self.plan['branch'],
                    workflow=stage['workflow'], revision=attempt['revision'], title=attempt['title'])
