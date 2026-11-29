@@ -1,7 +1,6 @@
 # Complete fr through useful, checked workflows
 
-Fr should help a person or coding agent find the right code, make a precise change,
-check the result and deliver it within explicit resource limits.
+Fr should help a person or coding agent find code, make precise changes and deliver checked results within explicit resource limits.
 Completion covers graphs, analysis, refactoring, targeted changes, translation, proofs,
 recovery and the public interfaces. Agent comparisons test usefulness across that scope.
 
@@ -54,9 +53,10 @@ Run R3's initial comparison as soon as admission passes, before choosing another
 Use its findings and advertised gaps to select R4. Freeze that implementation before R3's reserved validation round.
 R5 qualifies the integrated release after these decisions and checks.
 
-Deliver each complete capability in one PR with implementation, interface behavior, examples,
-independent checks, affected evidence and documentation. Avoid syntax-sized PRs and unrelated bundles.
-A milestone may need distinct initial-study, implementation and validation freezes; keep their evidence together and preserve the protocol order.
+Deliver each complete capability in one PR.
+Include implementation, interface behavior, examples, independent checks, affected evidence and documentation. Avoid syntax-sized PRs and unrelated bundles.
+A milestone may need distinct initial-study, implementation and validation freezes.
+Keep their evidence together and preserve the protocol order.
 
 ## Completion roadmap
 
@@ -71,8 +71,8 @@ A milestone may need distinct initial-study, implementation and validation freez
 ### R1. Support contract and proof admission
 
 Extend the existing [capability registry](src/capabilities.rs) and coverage guides with the missing qualification links.
-For each promised operation/language/interface, record admitted semantic forms, independent checks,
-remaining gaps and the milestone that owns them. Distinguish implementation, qualification, agent validation and release status.
+For each promised operation/language/interface, record admitted semantic forms and independent checks.
+Assign remaining gaps to a milestone. Distinguish implementation, qualification, agent validation and release status.
 A single capability-driver example cannot establish all forms of an operation.
 
 Keep three proof claims distinct: a theorem about a model, a checked operational-model connection,
@@ -104,8 +104,8 @@ Separate immutable historical replay from current-candidate qualification withou
 Measure runner work, elapsed time, artifact storage and failure recovery for a complete feature qualification.
 Keep full builds and large regeneration on GitHub. Do not add another publication workflow per small language feature.
 
-**Done:** one entry point qualifies a representative feature change, resumes safely after a failed collector,
-and reduces duplicated runner work with unchanged correctness and provenance checks.
+**Done:** one entry point qualifies a representative feature change and resumes safely after a failed collector.
+It reduces duplicated runner work with unchanged correctness and provenance checks.
 
 ### R3. Unfamiliar-task evaluation
 
@@ -124,7 +124,7 @@ Run the reserved validation round without tuning on it. Publish negative and inc
 An old timing failure stays an old timing failure; any prospective completion rule needs its own frozen protocol.
 
 **Done:** both rounds have complete accounting and independent grading, with a supported product decision.
-If no benefit emerges, state which audience or workflow remains justified and which complexity should be removed.
+If no benefit emerges, state which audience or workflow remains justified and which complexity to remove.
 Do not claim general savings from a successful familiar example or smaller replies.
 
 ### R4. Complete missing workflows
@@ -135,15 +135,15 @@ For another language, declare its intended operation and semantic profile before
 
 - **Analysis:** finish promised scope, import, call, alias, mutation, exception and initialization behavior.
   Retain uncertainty in graph export, impact analysis and downstream edits; invalidate dependent results after changes.
-- **Refactoring and translation:** cover consumer discovery, signatures, structural edits, recipes, configuration,
-  cross-language links and framework transformations under their explicit arithmetic and runtime contracts.
+- **Refactoring and translation:** cover consumer discovery, signatures, structural edits, recipes, configuration, cross-language links and framework transformations.
+  Preserve their arithmetic and runtime contracts.
 - **Proofs:** close the declared existing/new implementation obligations with checked correspondence,
   false-claim controls and invalidation. Model hashes and boundary examples alone cannot close them.
 - **Interfaces:** qualify CLI, SDK and browser workflows where promised, including stale-state refusal,
   recovery and native handoff. Keep intentional differences explicit.
 
-For each capability, include positive, negative, ambiguous and unsupported cases, independent execution or compiler checks,
-original imports, renamed/moved variants, error ordering, cache invalidation and fresh-checkout replay where relevant.
+For each capability, include positive, negative, ambiguous and unsupported cases with independent execution or compiler checks.
+Cover original imports, renamed/moved variants, error ordering, cache invalidation and fresh-checkout replay where relevant.
 Use the [critical review](docs/completion-review.md) to decide whether to extend, simplify or replace an implementation.
 
 **Done:** the R1 inventory has no missing promised workflow. Any scope change includes its rationale and consumer migration.
