@@ -7,13 +7,16 @@ Use the [coverage guides](README.md#find-supporting-details) for supported behav
 
 ## Starting state
 
-[PR #661](https://github.com/e6qu/fun-refactor/pull/661) merged affected-evidence orchestration and the completion roadmap.
-Its qualification refreshed four stale reports and retained 37 current reports. All 150 executed PR checks passed.
+The support inventory now links semantic boundaries, independent checks and remaining owners through CLI, SDK, browser and audit reports.
+Its [qualification view](../CLI.md#fr-capabilities) distinguishes declared checks from passing evidence and broader completion claims.
+All 41 source-bound reports passed freshness checks; six unbound reports retain that label.
+
+[PR #661](https://github.com/e6qu/fun-refactor/pull/661) introduced affected-evidence orchestration.
+The current qualification retained compatible collections after a source fix and completed the remaining families.
 The coordinator still occupies a runner while waiting; lower total CI cost remains unproven.
 
 [PR #659](https://github.com/e6qu/fun-refactor/pull/659) merged dictionary iteration and live views,
-tuple keys and indexed in-place updates as one feature. Its qualification passed 615 programs,
-1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete cases and 18 refusals.
+tuple keys and indexed in-place updates as one feature.
 The [analysis guide](analysis-coverage.md) and [Python contract](python-contract.md) own the current limits.
 Check the candidate's hosted release and deep-validation results before describing it as qualified for release.
 
@@ -24,20 +27,20 @@ Lean remains the frontend; full-Std reference export remains unqualified at that
 ## Operational blockers
 
 The [product comparison](../tests/agent-eval/product-validation/README.md) remains at 0 of 96 live attempts.
-The original run passed six native non-proof checks; its proof check stopped above the recorded 768 MiB ceiling,
-leaving 17 rehearsals unstarted. All 24 must pass on the candidate before calls.
+The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
+This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
 The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
-R1 still requires current local receipts. Hosted Gruszka or native integration checks do not admit local client binaries.
+R1 still requires all 24 current local receipts. The guard stopped input verification when free disk fell below 64 GiB.
+Restore capacity before resuming local admission. Hosted Gruszka or native integration checks do not admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
-The restricted shell denied process monitoring. Running the mandatory guard in an admitted environment restored it.
-Focused resource-policy checks passed under the guard. Keep that monitored execution path for local rehearsals.
+Use the mandatory guard with working process monitoring for local rehearsals.
 The [workstation rules](development.md#working-on-a-shared-desktop) own disk, CPU, memory and deadline limits.
 Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-R1 support qualification and usable proof admission are the current implementation package.
+Finish R1's local admission before freezing R3's initial live round.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.

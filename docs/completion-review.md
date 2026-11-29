@@ -33,6 +33,7 @@ Record a scope decision and consumer migration before retiring any advertised be
 | Scoped file plans | Dogfooding a literal documentation edit refused after edits outside its target file because the saved plan binds the whole project revision | Investigate narrower inputs for literal file operations while preserving changed-target and recovery refusals. R4 |
 | Recovery after a source fix | [The R1 collection stopped at the prose gate](https://github.com/e6qu/fun-refactor/actions/runs/46273776829); its checkpoint refuses changed branches | Retain compatible successful collections through existing audited publishers. Consider authenticated reuse across reviewed plans before adding automatic retries. R2 |
 | Native admission inputs | Admission binds every Python tool, including tests whose report selectors evidence publication rewrites | Publish evidence before final admission. Investigate a proven runtime dependency set before narrowing bindings; preserve stale-source, checker and client refusal tests. R2 |
+| Native qualification setup | Hosted controls exposed a missing sandbox resource, a namespace prerequisite and a debug-build CPU refusal | Use release builds for resource admission. Move prerequisite canaries before expensive builds and grading; retain each failed run. R2 |
 | Historical evidence maintenance | Historical attempts and current-candidate replays answer different questions | Keep immutable original records and integrity checks. Refresh only affected current reports. Retire redundant collectors only after mapping every acceptance assertion to a replacement. R2 |
 | Packaging and public interfaces | Native, WASM/browser and Python consumers already have package and delivery qualification | Reuse that system. Focus on gaps in installed workflows and truthful interface differences; avoid another release or compatibility layer. R5 |
 
@@ -80,7 +81,8 @@ Do not introduce a universal language engine before a second concrete profile de
 The hosted 1 GiB experiment resolved a ceiling failure by changing the ceiling.
 It did not establish memory reduction or native-agent admission.
 The approved 1.5 GiB proof profile retains a 128 MiB admission reserve.
-It still needs complete current admission; the higher ceiling does not establish a memory reduction.
+All 24 hosted release rehearsals passed. Local admission remains pending at the workstation disk floor.
+The higher ceiling does not establish a memory reduction.
 The [memory record](../tests/agent-eval/product-validation/memory/README.md) owns the measurements.
 
 If that workflow still fails, attribute peak memory across frontend imports, export, kernel and orchestration.

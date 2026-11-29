@@ -99,18 +99,11 @@ slot. The `Independently grade product comparisons` workflow restores the qualif
 private checker image and grades all 48 original patches. A valid patch delivered late
 remains a failed complete attempt. Neither exporter nor grader starts a model session.
 
-Local admission and attempts use the required workstation guard and cannot proceed
-below its 64 GiB disk floor. Cleanup restored that capacity on November 19. With
-[hosted controls](https://github.com/e6qu/fun-refactor/actions/runs/44540267464), six Codex
-non-proof checks passed before the proof check reached 807 MiB aggregate RSS and
-stopped at the unchanged 768 MiB ceiling. The remaining 17 checks were not started.
-Private process records retain the failure; further memory investigation belongs on
-hosted runners. All 24 current local checks still need to pass before calls. Full builds and
-independent grading stay on GitHub.
-
-The [hosted memory diagnostic](memory/README.md) retains the original stop, both
-platform measurements and a replay audit. ARM macOS checking alone takes 589–605 MiB;
-the final Linux run also retains a memory refusal. The native admission block remains.
+All 24 [hosted release rehearsals](memory/hosted-release-admission.json) passed on the recorded candidate.
+Local verification stopped when free disk fell below the required 64 GiB floor.
+Restore capacity and obtain all 24 current local receipts before calls; an earlier partial local result cannot substitute.
+The [memory record](memory/README.md) retains the original ceiling failures, platform diagnostics and current hosted qualification.
+Full builds and independent grading stay on GitHub.
 
 ## Proof resource profile
 
@@ -140,26 +133,17 @@ Each uses a fresh client state, fixed reference patch, public checks, patch repl
 It retains sampled resource attribution and stops at the first failure, preserving every unstarted combination.
 Hosted receipts identify their source and binaries and explicitly report `local_admission=false`.
 They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
-Hosted adapter failures retain the [missing client home](memory/hosted-setup-stop.json) and
-[HTTP transport mismatch](memory/hosted-transport-stop.json), each with 23 unstarted cases.
-The [Linux fallback stop](memory/hosted-http-fallback-stop.json) preserves the later handshake failure and its source-based protocol review.
-The scripted HTTP server now returns HTTP/1.1 status 426 for bounded WebSocket negotiation, as the pinned client requires for HTTP fallback.
-The separate [shell probes](memory/shell-completion-probes.json) preserve OpenCode's ten-second cutoff and the tested correction.
+
+Resource admission uses an optimized release executable. The scripted HTTP adapter handles bounded Codex
+WebSocket negotiation and follows yielded command sessions to completion.
 Product scripts use the existing 45-second native-client budget for shell completion; historical controls retain their ten-second argument.
-The observer, client, CPU, disk and output limits remain unchanged. These synthetic probes establish no task or proof admission.
-The corrected HTTP adapter passed bounded native exchanges, including a yielded command.
-Those probes do not replace complete task admission.
-The later [command stop](memory/hosted-command-stop.json) reached HTTP tool-result validation but lacked the completion marker.
-Its matching macOS case passed; 23 local cases remained unstarted. That does not identify the Linux failure.
+The observer, CPU, disk and output limits remain unchanged.
+
 Use `native_environment_only=true` to diagnose the pinned Linux sandbox with fixed commands and no provider requests.
 This single job skips builds, task preparation and grading. It records failures without granting admission.
-The first diagnostic found the missing Bubblewrap resource. Hosted product setup now installs it from the same
-checksum-pinned Codex release and checks sandbox startup before any task rehearsal.
-The second diagnostic reached Ubuntu's AppArmor namespace refusal. Setup uses temporary profiles for the exact
+Hosted setup installs Bubblewrap from the same checksum-pinned Codex release. It uses temporary AppArmor profiles for the exact
 Codex and Bubblewrap paths on disposable GitHub runners, leaving global sysctls unchanged.
 It removes those profiles after the run and requires sandbox canaries to accept workspace writes while refusing
 outside writes and connections to a listening host socket. This hosted setup does not change the workstation guard.
-The [sandbox canaries passed](memory/hosted-sandbox-qualified.json), including profile removal.
-The subsequent [debug-build run](memory/hosted-debug-cpu-stop.json) passed five workflows before stopping at the CPU limit.
-Hosted admission now builds an optimized release executable; that correction must pass the same limits before admission is claimed.
+The [qualification record](memory/README.md#native-workflow-qualification) retains every setup, transport and CPU stop alongside the passing release run.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

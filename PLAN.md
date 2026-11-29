@@ -45,13 +45,16 @@ Gruszka generated-package qualification passed under its recorded 1 GiB hosted c
 Lean still supplies elaboration and tactics. The complete pipeline did not reduce memory use.
 [Native admission](tests/agent-eval/product-validation/README.md#preparation-and-grading) now has an approved 1.5 GiB proof profile.
 Its original 768 MiB failure remains recorded. Current local admission still requires all 24 receipts.
+All 24 [hosted release rehearsals](tests/agent-eval/product-validation/memory/hosted-release-admission.json) passed.
+Local verification stopped at the workstation's 64 GiB free-disk floor; hosted receipts cannot replace that gate.
 No live attempt in the 96-slot product comparison has run.
 [Earlier results](docs/evaluations.md#historical-agent-milestones) establish no general agent time or cost savings.
 
 ## Next work
 
-Start with R1's support inventory and proof admission. Use the existing guides and capability registry;
-add missing task-level obligations without building another competing catalog.
+Finish R1's local proof admission after restoring workstation disk capacity.
+The support inventory links semantic boundaries, checks and remaining owners across the public interfaces.
+Retain its declared-check status: linked tests alone do not establish passing candidate evidence.
 R2 orchestration passed end-to-end qualification in [#661](https://github.com/e6qu/fun-refactor/pull/661).
 Its runner-cost and interrupted-collector recovery gates remain open.
 Run R3's initial comparison as soon as admission passes, before choosing another broad coverage expansion.
@@ -67,7 +70,7 @@ Keep their evidence together and preserve the protocol order.
 
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
-| R1. Support contract and usable proof admission | Inventory linked; revised proof admission pending | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
+| R1. Support contract and usable proof admission | Inventory linked; hosted rehearsals passed; local pending | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
@@ -75,9 +78,8 @@ Keep their evidence together and preserve the protocol order.
 
 ### R1. Support contract and proof admission
 
-Extend the existing [capability registry](src/capabilities.rs) and coverage guides with the missing qualification links.
-For each promised operation/language/interface, record admitted semantic forms and independent checks.
-Assign remaining gaps to a milestone. Distinguish implementation, qualification, agent validation and release status.
+The [capability registry](src/capabilities.rs) and coverage guides now link admitted forms, independent checks and remaining owners.
+The CLI, Python SDK, browser and audit surfaces distinguish implementation, qualification, agent validation and release status.
 A single capability-driver example cannot establish all forms of an operation.
 
 Keep three proof claims distinct: a theorem about a model, a checked operational-model connection,
@@ -91,6 +93,8 @@ The [profile revision](tests/agent-eval/product-validation/README.md#proof-resou
 Freeze it before measurement and retain the original failed 768 MiB results.
 Do not raise workstation limits or reinterpret an old result under a new protocol.
 All 24 native rehearsals must pass on the candidate before live calls.
+The hosted release run passed, including its six proof rehearsals. Complete all 24 local cases after the disk floor is restored;
+bind the current tools, source and fresh qualified archives. Earlier partial local receipts cannot substitute.
 
 Investigate another compiler or allocator only after allocation or mapping evidence identifies a plausible saving.
 Two failed diagnostic cycles require a hypothesis review. A repeated refusal keeps admission blocked;
