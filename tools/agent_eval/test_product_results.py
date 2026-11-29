@@ -17,6 +17,10 @@ class ProductResultsTests(unittest.TestCase):
             'elapsed_seconds': 100, 'sampled_aggregate_rss_bytes': 100000000,
             'sampled_cpu_seconds': 20, 'sampled_disk_growth_bytes': 10000, 'transcript_bytes': 1000}
         self.assertTrue(results.resource_pass(original))
+        proof = {**original, 'sampled_aggregate_rss_bytes': 1200 * 1024**2}
+        self.assertTrue(results.resource_pass(proof, 'clamp-proof'))
+        self.assertFalse(results.resource_pass(proof, 'utils-rename'))
+        self.assertFalse(results.resource_pass({**proof, 'sampled_aggregate_rss_bytes': 1536 * 1024**2 + 1}, 'clamp-proof'))
         for field in original:
             changed = dict(original)
             del changed[field]

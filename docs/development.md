@@ -29,6 +29,8 @@ The guard lowers priority, throttles sampled CPU toward half of one core and enf
 180-second deadline. It samples the combined resident memory of the command and its child processes.
 It stops at 1 GiB of that memory, 2 GiB of generated `target` data,
 or less than 64 GiB free disk. If it refuses, move the workload to CI; do not bypass or raise limits.
+The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) permits an explicit 1.5 GiB proof exception.
+It does not raise limits for builds or other work.
 One compiler worker alone does not control memory or disk growth. Sampling can miss brief peaks.
 
 Preserve source and the working executable during cache cleanup. Rebuild only when needed, on

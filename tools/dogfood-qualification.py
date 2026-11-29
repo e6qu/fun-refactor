@@ -10,7 +10,7 @@ import time
 from qualification_plan import ROOT, load, require
 
 
-def exercise(archive, output):
+def exercise(archive, output, focus="qualification"):
     package_tools = load('check-release-package')
     package = package_tools.unpack(archive, archive.with_name(archive.name + '.sha256'), output / 'package')
     binary = package / 'fr'
@@ -21,8 +21,14 @@ def exercise(archive, output):
               'scope': 'Familiar code discovery and bounded source reading. No agent-benefit or held-out claim.'}
     output.mkdir(parents=True, exist_ok=True)
     try:
-        for filename, name in [('qualification_plan.py', 'plan'), ('qualification_runner.py', 'resume'),
-                               ('qualification_runner.py', 'request_ci'), ('qualify-evidence.py', 'execute')]:
+        declarations = {
+            'qualification': [('qualification_plan.py', 'plan'), ('qualification_runner.py', 'resume'),
+                              ('qualification_runner.py', 'request_ci'), ('qualify-evidence.py', 'execute')],
+            'admission': [('agent_eval/product_plan.py', 'task_limits'), ('agent_eval/product_runtime.py', 'validate_receipts'),
+                          ('agent_eval/product_admission.py', 'accepted'), ('agent_eval/selected_guarded.py', 'workload_environment')],
+        }
+        record['task'] = 'Review ' + focus + ' boundaries through released fr'
+        for filename, name in declarations[focus]:
             path = ROOT / 'tools' / filename
             raw = path.read_bytes()
             declarations = [node for node in ast.walk(ast.parse(raw))
@@ -74,5 +80,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--focus', choices=('qualification', 'admission'), default='qualification')
     arguments = parser.parse_args()
-    exercise(arguments.archive, arguments.output)
+    exercise(arguments.archive, arguments.output, arguments.focus)

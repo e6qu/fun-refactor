@@ -16,6 +16,10 @@ A browser patch needs native project checks before delivery.
 | Proofs | CLI and Python call the native Lean workflow, including checked save and patch delivery | No Lean runtime in the browser | [Proof coverage](proof-coverage.md) |
 | Agent and integration use | The shipped fr skill uses the same CLI; Python object stores verify saved content on restoration | JavaScript bindings expose browser reports and session envelopes | [Runtime SDK](agent-runtime-sdk.md), [context storage](agent-context-workspace.md), [skill](../skills/fr/SKILL.md) |
 
+Use `fr --json capabilities --qualification` or Python `FrClient.call("capabilities", "--qualification")`
+for qualification obligations and linked checks. Browser callers use `qualified_capabilities()`.
+The ordinary `capabilities()` report remains compact. Both forms use the same support predicates and registry.
+
 ## Review and handoff
 
 The browser review uses the existing refactoring planners and memory-history implementation.

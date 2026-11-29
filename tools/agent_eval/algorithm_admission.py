@@ -23,6 +23,7 @@ from .selected_plan import ALGORITHM_STUDIES, ADMISSION_STUDIES, PRODUCT_STUDIES
 CONTROL_LIMITS = {'wall_seconds': 60, 'rss_bytes': 805306368, 'cpu_limit_seconds': 25,
                   'disk_bytes': 67108864, 'transcript_bytes': 131072}
 RESERVE_BYTES = 128 * 1024**2
+CLIENT_WALL_SECONDS = 45
 MARKER = 'COMPLETE_ALGORITHM_WORKFLOW'
 NATIVE_REQUIREMENTS = ROOT / 'tests/agent-eval/selected-agents/native-requirements.txt'
 FEATURES = ('recursive_loop_rejected', 'argument_type_rejection', 'interactive_goal', 'library_lookup',
@@ -51,6 +52,16 @@ def admission(study):
     require((conditions is None) == (kind == 'algorithm'), 'only algorithm admission has one implicit workflow')
     return {'kind': kind, 'features': features, 'conditions': tuple(conditions or ('workflow',)),
             'by_condition': conditions is not None, 'requirements': requirements}
+
+
+def control_limits(args):
+    if args.study in PRODUCT_STUDIES:
+        from .product_plan import task_limits
+        seed = json.loads((args.inputs / 'seed.json').read_text())
+        require(seed['task'] in prepare(ROOT, args.study)['requirements']['tasks'],
+                'admit a task from the selected product round')
+        return task_limits(seed['task'], admission=True)
+    return dict(CONTROL_LIMITS)
 
 
 def server_packages():
@@ -262,9 +273,11 @@ def child(args):
     original_chat = provider.chat
     def local_chat(model, command, first):
         require('"' not in str(project) and '\\' not in str(project), 'unsupported scripted directory')
-        return original_chat(model, command, first).replace(b'/workspace', str(project).encode())
+        timeout_ms = CLIENT_WALL_SECONDS * 1000 if spec['kind'] == 'product' else 10000
+        return original_chat(model, command, first, timeout_ms=timeout_ms).replace(b'/workspace', str(project).encode())
     provider.chat = local_chat
-    transport = provider.websocket_provider if profile['client'] == 'codex' else provider.chat_provider
+    transport = (provider.websocket_provider if profile['client'] == 'codex' and spec['kind'] != 'product'
+                 else provider.http_provider)
     command = shlex.join(['/bin/bash', str(control_script)])
     expected_output = [MARKER] if spec['by_condition'] else ['not-checked', 'euclid a b', MARKER]
     with transport(profile, command, expected_output, args.output) as (endpoint, requests, errors, warmups):
@@ -279,7 +292,11 @@ def child(args):
             argv += ['--config', 'openai_base_url=' + json.dumps(endpoint + '/v1')]
         with (args.output / 'native.stdout').open('xb') as stdout, (args.output / 'native.stderr').open('xb') as stderr:
             result = host.run(argv, stdin, stdout, stderr, project, env=env, cwd=project,
-                              **{**CONTROL_LIMITS, 'wall_seconds': 45})
+                              **{**control_limits(args), 'wall_seconds': CLIENT_WALL_SECONDS})
+        if spec['kind'] == 'product':
+            common.save(args.output / 'child.json', {'passed': False, 'scripted_requests': len(requests),
+                'scripted_errors': len(errors), 'scripted_error_messages': list(errors),
+                'native_exit_code': result['exit_code'], 'native_stop_reason': result['stop_reason']})
         require(result['exit_code'] == 0 and result['stop_reason'] is None and not errors and len(requests) == 2
                 and provider.COMPLETE.encode() in (args.output / 'native.stdout').read_bytes(),
                 'complete native admission failed; inspect private records without raising limits')
@@ -308,6 +325,18 @@ def child(args):
             **({'task': seed['task']} if spec['kind'] == 'product' else {})})
 
 
+def admission_environment(args):
+    from .selected_guarded import workload_environment
+    selected = workload_environment(control_limits(args))
+    if args.study in PRODUCT_STUDIES:
+        from .product_admission import native_environment
+        env = native_environment(args.output)
+        if 'FR_LOCAL_PROOF_PROFILE' in selected:
+            env['FR_LOCAL_PROOF_PROFILE'] = selected['FR_LOCAL_PROOF_PROFILE']
+        return env
+    return selected
+
+
 def observe(args):
     require(sys.platform == 'darwin' and args.guard == GUARD, 'use the required local workstation guard')
     require(all(path.is_file() for path in (args.fr, args.client, args.controls, args.lean_root / 'bin/lake',
@@ -324,12 +353,13 @@ def observe(args):
     command = ['python3', str(args.guard), sys.executable, '-B', '-m', 'agent_eval.algorithm_admission', 'guarded']
     for name in ('fr', 'client', 'lean-root', 'inputs', 'controls', 'output', 'guard', 'profile', 'study', 'setup'):
         command += ['--' + name, str(getattr(args, name.replace('-', '_')))]
+    limits = control_limits(args)
     sampler, previous = IndependentSampler(args.output), host.sample
     host.sample = sampler
     try:
         with (args.output / 'controller.stdout').open('xb') as stdout, (args.output / 'controller.stderr').open('xb') as stderr:
             resources = host.run(command, b'', stdout, stderr, args.output,
-                                 env=dict(os.environ), cwd=ROOT, **CONTROL_LIMITS)
+                                 env=admission_environment(args), cwd=ROOT, **limits)
     finally:
         host.sample = previous
     common.save(args.output / 'resources.json', resources)
@@ -337,11 +367,13 @@ def observe(args):
     detail = json.loads((args.output / 'child.json').read_text()) if (args.output / 'child.json').is_file() else {'passed': False}
     passed = (detail['passed'] and resources['exit_code'] == 0 and resources['stop_reason'] is None
               and resources['monitor_error'] is None and resources['launch_error'] is None
-              and resources['sampled_aggregate_rss_bytes'] <= CONTROL_LIMITS['rss_bytes'] - RESERVE_BYTES)
+              and resources['sampled_aggregate_rss_bytes'] <= limits['rss_bytes'] - RESERVE_BYTES)
     summary = {**detail, 'passed': passed, 'profile': args.profile, 'live_model_calls': 0,
-        'study': args.study, 'setup': args.setup,
+        'study': args.study, 'setup': args.setup, 'environment': 'local-workstation',
         'python_runtime': python_runtime,
         'upstream_forwarding': False, 'fr_sha256': common.digest(args.fr), 'client_sha256': common.digest(args.client),
+        'client_component_sha256': ({'codex-code-mode-host': common.digest(args.client.resolve().parent / 'codex-code-mode-host')}
+            if prepare(ROOT, args.study)['profiles'][args.profile]['client'] == 'codex' else {}),
         'guard_sha256': common.digest(args.guard), 'archive_sha256': common.digest(args.inputs / 'original.tar.gz'),
         'qualified_run': json.loads(args.controls.read_text())['run'],
         'implementation': local.implementation_bindings(args.study),

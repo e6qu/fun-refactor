@@ -29,10 +29,10 @@ receive the same task, settings, limits and checking commands. Rotate setup orde
 profile, task and repetition. Run serially in fresh application state.
 
 Keep the complete attempt at 150 seconds, including preparation, checking, accounting
-and delivery, with a ten-second finishing reserve. Preserve the existing 768 MiB
-attempt memory, 75 sampled CPU seconds, 512 MiB workspace growth and 1 MiB transcript
+and delivery, with a ten-second finishing reserve. Use 768 MiB attempt memory for non-proof tasks and the approved 1.5 GiB for proof tasks.
+Preserve 75 sampled CPU seconds, 512 MiB workspace growth and 1 MiB transcript
 limits. The workstation's outer limits remain stricter where applicable, including
-its 180-second ceiling, 1 GiB aggregate RSS, 2 GiB target ceiling and 64 GiB free disk.
+its 180-second ceiling, 1 GiB aggregate RSS outside the explicit proof exception, 2 GiB target ceiling and 64 GiB free disk.
 Builds, full gates, task preparation and independent grading run on GitHub.
 Credentials, prompts and raw client transcripts remain local.
 
@@ -89,7 +89,7 @@ records and the checker source used to produce the independent verdicts.
 The initial round uses `selected_local` and `selected_guarded`, with the existing
 `algorithm_admission` scripted provider. Admission requires all 24 combinations of
 agent, task and setup to finish checking, patch delivery and accounting without a
-model call. Each admission keeps a 128 MiB memory reserve within its 768 MiB ceiling.
+model call. Each admission keeps a 128 MiB memory reserve within its task-specific ceiling.
 The live freeze binds these receipts, the task seeds, native binaries and hosted checks.
 No hosted control or passing protocol test authorizes a model call by itself.
 
@@ -99,15 +99,52 @@ slot. The `Independently grade product comparisons` workflow restores the qualif
 private checker image and grades all 48 original patches. A valid patch delivered late
 remains a failed complete attempt. Neither exporter nor grader starts a model session.
 
-Local admission and attempts use the required workstation guard and cannot proceed
-below its 64 GiB disk floor. Cleanup restored that capacity on November 19. With
-[hosted controls](https://github.com/e6qu/fun-refactor/actions/runs/44540267464), six Codex
-non-proof checks passed before the proof check reached 807 MiB aggregate RSS and
-stopped at the unchanged 768 MiB ceiling. The remaining 17 checks were not started.
-Private process records retain the failure; further memory investigation belongs on
-hosted runners. All 24 checks still need to pass before calls. Full builds and
-independent grading stay on GitHub.
+All 24 [hosted release rehearsals](memory/hosted-release-admission.json) passed on the recorded candidate.
+All 24 [local release receipts](memory/local-release-admission.json) also passed validation on the recorded candidate.
+The disk-floor stop was resolved by authorized cache cleanup, without changing limits.
+Revalidate source and runtime bindings at the live freeze; an earlier partial local result cannot substitute.
+The [memory record](memory/README.md) retains the original ceiling failures, platform diagnostics and current hosted qualification.
+Full builds and independent grading stay on GitHub.
 
-The [hosted memory diagnostic](memory/README.md) retains the original stop, both
-platform measurements and a replay audit. ARM macOS checking alone takes 589–605 MiB;
-the final Linux run also retains a memory refusal. The native admission block remains.
+## Proof resource profile
+
+The user approved up to 1.5 GiB for proof workloads on November 29, 2026.
+The committed `proof-1536-mib-v1` revision applies equally to both tool setups and every selected agent.
+Only the two scheduled proof tasks use that ceiling. Unknown tasks refuse; other tasks retain 768 MiB.
+Admission keeps 128 MiB unused, so a proof rehearsal must stay at or below 1,408 MiB sampled aggregate RSS.
+The complete process tree includes controller, client and Lean workers. This is a sampled bound, not a claim about unsampled peaks.
+
+Rehearsals retain 60 seconds, 25 sampled CPU seconds, 64 MiB disk growth and 128 KiB transcript output.
+Live attempts retain 150 seconds, 75 sampled CPU seconds, 512 MiB disk growth and 1 MiB transcript output.
+The finishing reserve, 96-slot schedule, serial execution, grading and no-retry rules remain unchanged.
+No live slot has run under either profile. A higher ceiling is not a memory optimization.
+
+The [original protocol](memory/native-768-protocol.json) and [original failure](memory/native-stop.json) remain immutable.
+Old receipts cannot pass under the new profile. New receipts also bind Codex’s companion process binary. Freeze new inputs and obtain all 24 current local receipts before live calls.
+Local proof controllers explicitly select `FR_LOCAL_PROOF_PROFILE=proof-1536-mib-v1` for the required guard.
+They clear that flag for non-proof tasks. The default workstation ceiling remains 1 GiB.
+The guard retains its 180-second deadline, serial lock, CPU throttle, disk floor and target limit.
+A guard or process-monitor refusal stops local work; use hosted qualification without claiming local admission.
+
+The existing `Unfamiliar product tasks` workflow accepts `native_admission=true` on explicit dispatch.
+It first qualifies the task archives and independent checker, then runs the 24 native scripted workflows serially.
+It also builds the macOS candidate. Set `build_local_candidate=false` only when reusing a hosted artifact
+whose recorded native source inputs still match; the local build verifier enforces that identity.
+Each uses a fresh client state, fixed reference patch, public checks, patch replay and session accounting.
+It retains sampled resource attribution and stops at the first failure, preserving every unstarted combination.
+Hosted receipts identify their source and binaries and explicitly report `local_admission=false`.
+They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
+
+Resource admission uses an optimized release executable. The scripted HTTP adapter handles bounded Codex
+WebSocket negotiation and follows yielded command sessions to completion.
+Product scripts use the existing 45-second native-client budget for shell completion; historical controls retain their ten-second argument.
+The observer, CPU, disk and output limits remain unchanged.
+
+Use `native_environment_only=true` to diagnose the pinned Linux sandbox with fixed commands and no provider requests.
+This single job skips builds, task preparation and grading. It records failures without granting admission.
+Hosted setup installs Bubblewrap from the same checksum-pinned Codex release. It uses temporary AppArmor profiles for the exact
+Codex and Bubblewrap paths on disposable GitHub runners, leaving global sysctls unchanged.
+It removes those profiles after the run and requires sandbox canaries to accept workspace writes while refusing
+outside writes and connections to a listening host socket. This hosted setup does not change the workstation guard.
+The [qualification record](memory/README.md#native-workflow-qualification) retains every setup, transport and CPU stop alongside the passing release run.
+The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

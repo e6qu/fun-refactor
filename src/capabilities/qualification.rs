@@ -1,0 +1,139 @@
+//! Qualification obligations attached to the live capability registry.
+use super::Capability;
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+pub struct Qualification {
+    pub scope: &'static str,
+    pub admitted_forms: &'static str,
+    pub coverage_guide: &'static str,
+    pub checks: &'static [&'static str],
+    pub independent_check: Option<IndependentCheck>,
+    pub driver: &'static str,
+    pub interfaces: &'static str,
+    pub implementation: &'static str,
+    pub qualification: &'static str,
+    pub agent_validation: &'static str,
+    pub release: &'static str,
+    pub remaining_obligation: &'static str,
+    pub owner: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct IndependentCheck {
+    pub target: &'static str,
+    pub scope: &'static str,
+}
+
+impl Capability {
+    pub fn qualification(self) -> Qualification {
+        use Capability as C;
+        let (forms, checks, obligation): (_, &'static [&'static str], _) = match self {
+            C::Symbols => (
+                "Indexed declarations, lexical references and resolved imports; unresolved names remain explicit.",
+                &["tests/qualified_calls.rs", "tests/analysis_boundaries.rs"],
+                "Qualify scope and import resolution on complete repository tasks."),
+            C::Rename => (
+                "Resolved declaration and consumer edits with collision and ambiguity refusal.",
+                &["tests/cross_language.rs", "tests/structural_change.rs"],
+                "Qualify external-consumer migration and preservation for each admitted rename form."),
+            C::SafeDelete => (
+                "Declarations whose known references permit deletion; incomplete analysis cannot prove absence.",
+                &["tests/analysis_boundaries.rs", "tests/capability_claims.rs"],
+                "Qualify deletion with incomplete imports and dynamic consumers."),
+            C::Impact => (
+                "Indexed affected references and dependency traversal, with unresolved behavior retained.",
+                &["tests/change_scope.rs", "tests/analysis_boundaries.rs"],
+                "Qualify affected-check selection and invalidation across repository boundaries."),
+            C::Restructure => (
+                "Language-aware structural patterns and replacements over admitted syntax.",
+                &["tests/restructure_languages.rs", "tests/recipe.rs"],
+                "Qualify preservation and refusal across declared structural patterns."),
+            C::CallGraph => (
+                "Source call sites, resolved targets, dispatch candidates and explicit unresolved calls.",
+                &["tests/graph_export.rs", "tests/call_graph_cache.rs"],
+                "Qualify dispatch uncertainty and dependent graph invalidation on complete tasks."),
+            C::Flow | C::Provenance => (
+                "Source value origins and supported effects; Python forms have a separate detailed contract.",
+                &["tests/flow_forward.rs", "tests/provenance.rs", "tests/flow_summaries.rs"],
+                "Qualify alias, mutation, exception and initialization behavior required by promised tasks."),
+            C::EntryPoints | C::DeadCode => (
+                "Declared entry points and source reachability, including known hierarchy candidates.",
+                &["tests/entrypoints_conventions.rs", "tests/hierarchy_reachability.rs"],
+                "Qualify implicit entry points without treating unknown external reachability as absence."),
+            C::ExtractVariable | C::ExtractFunction => (
+                "Admitted expression or statement selections with binding and control-flow constraints.",
+                &["tests/extract_effects.rs", "tests/capability_claims.rs"],
+                "Qualify evaluation order, escaping bindings and delivery for each extraction form."),
+            C::InlineVariable | C::InlineCall => (
+                "Admitted binding or call substitutions with effect and evaluation constraints.",
+                &["tests/inline_scope.rs", "tests/capability_claims.rs"],
+                "Qualify repeated evaluation, capture refusal and complete checked delivery."),
+            C::ChangeSignature => (
+                "Resolved calls with admitted parameter binding, defaults and evaluation order.",
+                &["tests/signature_safety.rs", "tests/signature_config.rs"],
+                "Qualify all promised callable forms and consumer updates; dynamic binding remains explicit."),
+            C::MicroRewrites => (
+                "Named language-specific rewrites whose own predicates admit the selected expression.",
+                &["tests/rewrite.rs", "tests/capability_claims.rs"],
+                "Qualify each promised rewrite's arithmetic and effect contract."),
+            C::OrganizeImports => (
+                "Supported import declarations, respecting the language's ordering and binding rules.",
+                &["tests/refactor_imports.rs", "tests/capability_claims.rs"],
+                "Qualify initialization effects and ambiguous imports before removing or reordering them."),
+            C::RemoveFlag => (
+                "Admitted constant flag substitution and related branch simplification.",
+                &["tests/remove_flag_sweep.rs", "tests/flags.rs"],
+                "Qualify partial evaluation, side effects and configuration-linked consumers."),
+            C::MoveToFile => (
+                "Admitted declarations moved with resolved import and consumer adjustments.",
+                &["tests/move_languages.rs", "tests/cross_language.rs"],
+                "Qualify package boundaries, visibility and fresh-checkout replay."),
+            C::Stitch => (
+                "Declared configuration-to-code links; dynamic relationships remain unknown.",
+                &["tests/stitch_languages.rs", "tests/cross_language.rs"],
+                "Qualify each promised framework and configuration relationship."),
+            C::Duplicates => (
+                "Structural duplicate candidates in indexed source, not semantic equivalence claims.",
+                &["tests/duplicates.rs", "tests/capability_claims.rs"],
+                "Qualify candidate discovery and safe downstream extraction as separate operations."),
+            C::Translate => (
+                "Admitted source/target forms under explicit arithmetic, type and runtime contracts.",
+                &["tests/translate_projects.rs", "tests/translate_integer_division.rs", "tests/translate_exceptions.rs"],
+                "Qualify complete promised translations with independent execution and unsupported-case refusal."),
+            C::Openapi => (
+                "Supported route declarations and declared HTTP contracts, not inferred middleware behavior.",
+                &["tests/routes.rs", "tests/project_cli.rs"],
+                "Qualify promised route and adapter forms with runtime fixtures."),
+            C::DeclaredType => (
+                "Declared and supported inferred source types; unavailable information remains unknown.",
+                &["tests/types.rs", "tests/types_data.rs"],
+                "Qualify each promised type form and uncertainty through downstream edits."),
+        };
+        Qualification {
+            scope: "Selected forms only; a null independent_check leaves that inventory obligation open. The language predicate and exact-input refusal still apply; a driver is not a complete language contract.",
+            admitted_forms: forms,
+            coverage_guide: if self.agent_form().writes { "docs/refactoring-coverage.md" } else { "docs/analysis-coverage.md" },
+            checks,
+            independent_check: match self {
+                C::Rename | C::ChangeSignature => Some(IndependentCheck {
+                    target: "sdk/python/tests/test_structural_change.py",
+                    scope: "Selected Rust free-function rename and parameter edits, compiled behavior, reversal and patch replay. Other forms need their own checks.",
+                }),
+                C::Translate => Some(IndependentCheck {
+                    target: "tests/translate_integer_division.rs",
+                    scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",
+                }),
+                _ => None,
+            },
+            driver: "tests/capability_claims.rs",
+            interfaces: "CLI; Python through structured audit, project and task reports. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",
+            implementation: "implemented-with-input-boundaries",
+            qualification: "linked-checks-require-candidate-execution",
+            agent_validation: "R3-unfamiliar-task-comparison-open",
+            release: "R5-integrated-candidate-required",
+            remaining_obligation: obligation,
+            owner: "PLAN.md#r4-complete-missing-workflows",
+        }
+    }
+}

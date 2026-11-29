@@ -1,0 +1,41 @@
+{
+  "schema": "fr-product-hosted-debug-cpu-stop-1",
+  "source_commit": "28322f641ff8ce4fecc87ff922f1180e16fe2329",
+  "qualification_run": "46295139122",
+  "environment": "github-hosted",
+  "local_admission": false,
+  "resource_revision": "proof-1536-mib-v1",
+  "live_model_calls": 0,
+  "passed": 5,
+  "failed": 1,
+  "unstarted": 18,
+  "passed_cases": [
+    "codex-luna-fast/utils-rename/files",
+    "codex-luna-fast/utils-rename/fr",
+    "codex-luna-fast/sqlparse-graph/files",
+    "codex-luna-fast/sqlparse-graph/fr",
+    "codex-luna-fast/slugify-bytes/files"
+  ],
+  "failed_case": "codex-luna-fast/slugify-bytes/fr",
+  "native_binary": "target/debug/fr",
+  "reason": "The hosted workflow used a debug executable for resource admission. The fr discovery process dominated sampled CPU and the complete workload stopped at the original 25-second CPU limit. No proof case started.",
+  "resources": {
+    "limits": {"wall_seconds": 60, "rss_bytes": 805306368, "cpu_seconds": 25, "disk_bytes": 67108864, "transcript_bytes": 131072},
+    "exit_code": 125,
+    "process_exit_code": -9,
+    "stop_reason": "cpu_seconds",
+    "elapsed_seconds": 24.603919918999992,
+    "sampled_aggregate_rss_bytes": 531025920,
+    "sampled_cpu_seconds": 25.04,
+    "sampled_disk_growth_bytes": 7738773,
+    "transcript_bytes": 0
+  },
+  "last_fr_sample": {"cpu_seconds": 22.88, "rss_bytes": 92704768},
+  "sandbox_prerequisite": {
+    "passed": true,
+    "profile_loaded": true,
+    "profile_removed": true,
+    "scope": "Workspace writes accepted; outside writes and a connection to a listening host socket refused. Global kernel settings unchanged."
+  },
+  "decision": "Retain this failed debug-build measurement and every unstarted case. Build an optimized release candidate for hosted admission, as used on macOS, and requalify without increasing any resource limit. A release build has not yet passed this gate."
+}

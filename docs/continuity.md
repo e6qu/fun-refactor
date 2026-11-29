@@ -7,9 +7,16 @@ Use the [coverage guides](README.md#find-supporting-details) for supported behav
 
 ## Starting state
 
+The support inventory now links semantic boundaries, independent checks and remaining owners through CLI, SDK, browser and audit reports.
+Its [qualification view](../CLI.md#fr-capabilities) distinguishes declared checks from passing evidence and broader completion claims.
+All 41 source-bound reports passed freshness checks; six unbound reports retain that label.
+
+[PR #661](https://github.com/e6qu/fun-refactor/pull/661) introduced affected-evidence orchestration.
+The current qualification retained compatible collections after a source fix and completed the remaining families.
+The coordinator still occupies a runner while waiting; lower total CI cost remains unproven.
+
 [PR #659](https://github.com/e6qu/fun-refactor/pull/659) merged dictionary iteration and live views,
-tuple keys and indexed in-place updates as one feature. Its qualification passed 615 programs,
-1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete cases and 18 refusals.
+tuple keys and indexed in-place updates as one feature.
 The [analysis guide](analysis-coverage.md) and [Python contract](python-contract.md) own the current limits.
 Check the candidate's hosted release and deep-validation results before describing it as qualified for release.
 
@@ -20,21 +27,23 @@ Lean remains the frontend; full-Std reference export remains unqualified at that
 ## Operational blockers
 
 The [product comparison](../tests/agent-eval/product-validation/README.md) remains at 0 of 96 live attempts.
-Six native non-proof checks passed; the proof check stopped above its unchanged 768 MiB ceiling,
-leaving 17 rehearsals unstarted. All 24 must pass on the candidate before calls.
-R1 owns the resource-profile decision and complete admission. Hosted Gruszka success does not admit native clients.
+The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
+This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
+The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
+All 24 [local release receipts](../tests/agent-eval/product-validation/memory/local-release-admission.json) passed validation
+after authorized cache cleanup restored disk headroom. They bind the source, qualified archives, local tools and guard.
+Revalidate those bindings at the live freeze; hosted checks alone cannot admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
-The local guard previously refused because process monitoring was unavailable.
-Re-establish an admitted environment before local workloads; do not bypass the guard.
+Use the mandatory guard with working process monitoring for local rehearsals.
 The [workstation rules](development.md#working-on-a-shared-desktop) own disk, CPU, memory and deadline limits.
 Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-R2 qualification automation is the current implementation package while native admission remains blocked.
+Prepare R3's initial live-round freeze from the admitted candidate; admission itself does not authorize paid calls.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
-Complete its hosted qualification before treating R2's cost and recovery gates as met.
+Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
 Use the [portable skill](../skills/fr/SKILL.md) where fr supports the task.
 The [proof guide](agent-formalization.md), [checked workflow](agent-workflow-guide.md)

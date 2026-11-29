@@ -1,6 +1,19 @@
 name: Unfamiliar product tasks
 on:
   workflow_dispatch:
+    inputs:
+      native_environment_only:
+        description: Diagnose the pinned Linux sandbox without builds, task preparation or model calls
+        type: boolean
+        default: false
+      native_admission:
+        description: Run all 24 hosted native rehearsals after independent task qualification
+        type: boolean
+        default: false
+      build_local_candidate:
+        description: Build the macOS candidate; disable only when reusing a source-matching hosted artifact
+        type: boolean
+        default: true
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -22,7 +35,39 @@ concurrency:
   group: product-validation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native-environment:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_environment_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.10'
+      - name: Check the exact sandbox without a provider or task
+        env:
+          PYTHONPATH: tools
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -B -m agent_eval.product_native_environment --output "$RUNNER_TEMP/product-native-environment"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: product-native-environment
+          path: |
+            ${{ runner.temp }}/product-native-environment/summary.json
+            ${{ runner.temp }}/product-native-environment/sandbox.stdout
+            ${{ runner.temp }}/product-native-environment/sandbox.stderr
+            ${{ runner.temp }}/product-sandbox-policy
+          retention-days: 30
   protocol:
+    if: ${{ !inputs.native_environment_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -42,11 +87,29 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: >-
           python3 -B -m unittest agent_eval.test_product_plan agent_eval.test_product_report
-          agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_selected_plan agent_eval.test_selected_grading
-          agent_eval.test_selected_local agent_eval.test_algorithm_admission
+          agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_product_admission agent_eval.test_product_native_environment agent_eval.test_selected_plan agent_eval.test_selected_grading
+          agent_eval.test_selected_local agent_eval.test_algorithm_admission agent_eval.test_selected_guarded
+          agent_eval.test_selected_provider
       - name: Check public task-checker syntax
         run: python3 -B -c 'import ast; from pathlib import Path; ast.parse(Path("tools/agent_eval/product_public.py").read_text())'
+      - name: Dogfood fr on resource selection and admission boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/r1-dogfood-package"
+          gh release download fun-refactor-v0.107.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'fr-v0.107.0-x86_64-unknown-linux-musl.tar.gz*' --dir "$RUNNER_TEMP/r1-dogfood-package"
+          python3 -B tools/dogfood-qualification.py --focus admission \
+            --archive "$RUNNER_TEMP/r1-dogfood-package/fr-v0.107.0-x86_64-unknown-linux-musl.tar.gz" \
+            --output "$RUNNER_TEMP/r1-dogfood"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: product-admission-dogfood
+          path: ${{ runner.temp }}/r1-dogfood/dogfood.json
+          retention-days: 30
   task-controls:
+    if: ${{ !inputs.native_environment_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -129,3 +192,133 @@ jobs:
           name: product-private-controls
           path: ${{ runner.temp }}/product-private
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: product-native-controls
+          path: ${{ runner.temp }}/product-private/controls.json
+          if-no-files-found: error
+          retention-days: 14
+
+  native-admission:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_admission
+    needs: private-controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: tools
+      PYTHONDONTWRITEBYTECODE: '1'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.10'
+      - uses: ./.github/actions/lean-toolchain
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: product-native-admission
+      - name: Retain the formatter correction without changing the measured source
+        run: |
+          cargo fmt --all
+          git diff -- '*.rs' > "$RUNNER_TEMP/r1-rustfmt.patch"
+          git restore -- '*.rs'
+      - name: Check the live support inventory and build its exact candidate
+        run: cargo test --locked --features wasm --test capability_matrix --test audit_cli --test wasm_native
+      - name: Check the Python qualification handoff
+        run: |
+          python3 -m pip install 'pytest==9.1.1'
+          PYTHONPATH=sdk/python/src python3 -B -m pytest -q sdk/python/tests/test_structural_change.py -k qualification
+      - name: Build the optimized candidate for resource admission
+        run: cargo build --locked --release --bin fr
+      - name: Install the pinned scripted provider
+        run: python3 -m pip install --no-deps --require-hashes -r tests/agent-eval/selected-agents/native-requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: product-controls-*
+          path: ${{ runner.temp }}/product-controls
+      - uses: actions/download-artifact@v8
+        with:
+          name: product-native-controls
+          path: ${{ runner.temp }}/product-private
+      - name: Arrange the independently qualified task archives
+        run: |
+          python3 -B - <<'PYCODE'
+          import os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'product-controls'
+          for path in root.glob('product-controls-*'):
+              path.rename(root / path.name.removeprefix('product-controls-'))
+          PYCODE
+      - name: Complete all 24 scripted workflows or preserve the first stop
+        run: >-
+          python3 -B -m agent_eval.product_admission
+          --fr target/release/fr --lean-root /opt/lean
+          --inputs "${{ runner.temp }}/product-controls"
+          --controls "${{ runner.temp }}/product-private/controls.json"
+          --output "${{ runner.temp }}/product-native"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: product-native-admission
+          path: |
+            ${{ runner.temp }}/product-native/summary.json
+            ${{ runner.temp }}/product-native/**/samples.jsonl
+            ${{ runner.temp }}/product-native/**/controller.stderr
+            ${{ runner.temp }}/product-native/**/native.stderr
+            ${{ runner.temp }}/product-native/sandbox-prerequisite/summary.json
+            ${{ runner.temp }}/product-native/sandbox-prerequisite/sandbox.stdout
+            ${{ runner.temp }}/product-native/sandbox-prerequisite/sandbox.stderr
+            ${{ runner.temp }}/product-native/sandbox-policy
+            ${{ runner.temp }}/r1-rustfmt.patch
+          retention-days: 30
+
+  local-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_admission && inputs.build_local_candidate
+    needs: protocol
+    name: Build the exact candidate for guarded local admission
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: '1.98.1'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup target add --toolchain 1.98.1 aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: m3-macos-agent-tool
+      - run: cargo build --locked --release --bin fr --target aarch64-apple-darwin
+      - name: Bind the executable to its exact hosted source
+        run: |
+          mkdir -p "$RUNNER_TEMP/product-macos-tool"
+          cp target/aarch64-apple-darwin/release/fr "$RUNNER_TEMP/product-macos-tool/fr"
+          git rev-parse HEAD > "$RUNNER_TEMP/product-macos-tool/source-commit.txt"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/product-macos-tool/source-tree.txt"
+          shasum -a 256 "$RUNNER_TEMP/product-macos-tool/fr" > "$RUNNER_TEMP/product-macos-tool/fr.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: product-macos-tool
+          path: ${{ runner.temp }}/product-macos-tool
+          if-no-files-found: error
+          retention-days: 30

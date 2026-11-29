@@ -1,4 +1,37 @@
-# Proof memory before live work
+# Proof memory and admission
+
+The current [proof profile](../README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB admission reserve.
+The [comparison protocol](../README.md#preparation-and-grading) owns current admission status.
+Earlier measurements and decisions retain their original ceilings. The revised profile does not turn failures into passes or establish memory reduction.
+
+## Native workflow qualification
+
+The [release run](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 hosted rehearsals.
+The exact [resource summary](hosted-release-admission.json) and [artifact provenance](hosted-release-admission-provenance.json) bind its candidate and tools.
+Its six proof cases sampled 1,137.4–1,195.3 MiB aggregate RSS, below the 1,408 MiB admission threshold.
+Non-proof peaks stayed below 506.1 MiB. Every case retained the original CPU, time, disk and output limits.
+These scripted results establish hosted integration. Local admission and the live comparison remain separate gates.
+
+All 24 [local release rehearsals](local-release-admission.json) also passed on the recorded candidate.
+The six proof peaks were 753.3–940.3 MiB; non-proof peaks stayed below 443.1 MiB.
+The complete receipt validator checked source, tools, Python packages, guard, qualified archives and the resource reserve.
+Local admission resumed after authorized cleanup of 8.1 GiB of regenerable Go cache restored the 64 GiB disk floor.
+No resource limit changed. Shared implementation bindings appear once in the record; restoring them in each receipt
+reproduces the validator's canonical digest. Raw native streams remain private. Live attempts remain at 0/96.
+
+| Retained record | Outcome and scope |
+| --- | --- |
+| [Client home](hosted-setup-stop.json) | Setup failure before task execution |
+| [HTTP transport](hosted-transport-stop.json) | Protocol mismatch before task execution |
+| [HTTP fallback](hosted-http-fallback-stop.json) | Linux negotiation failure and source-based diagnosis |
+| [Shell completion](shell-completion-probes.json) | Synthetic command timeout and correction within the existing client budget |
+| [Command and sandbox diagnostics](hosted-command-stop.json) | Missing completion marker; isolated checks then found missing Bubblewrap and a namespace refusal |
+| [Sandbox qualification](hosted-sandbox-qualified.json) | Workspace writes allowed, outside writes and network access refused, temporary profiles removed |
+| [Debug-build CPU stop](hosted-debug-cpu-stop.json) | Five workflows passed, one exceeded the original CPU limit, eighteen remained unstarted |
+| [Release qualification](hosted-release-admission.json) | All 24 hosted workflows passed; no local admission or live model calls |
+| [Local release admission](local-release-admission.json) | All 24 local workflows and complete receipt validation passed; no live model calls |
+
+## Original 768 MiB experiment
 
 The [original native stop](native-stop.json) retains six passing Codex non-proof
 controls and the proof control that exceeded the 768 MiB ceiling. Lean accounted

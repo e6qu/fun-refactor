@@ -191,6 +191,7 @@ fn capability_report() -> Value {
                 "writes": form.writes,
                 "source_required": form.source_required,
                 "languages": row.languages,
+                "qualification": row.qualification,
             })
         })
         .collect::<Vec<_>>();
@@ -211,6 +212,7 @@ fn workflow_report() -> Value {
             "id": route.id, "purposes": route.purposes, "predicate": route.predicate,
             "operation_kinds": route.operation_kinds, "output_schemas": route.output_schemas,
             "source_policy": route.source, "acceptance_target": route.acceptance_target,
+            "owner": if route.purposes.contains(&"prove") { "PLAN.md#r1-support-contract-and-proof-admission" } else { "PLAN.md#r4-complete-missing-workflows" },
         })).collect::<Vec<_>>(),
         "delivery_invariants": ["complete-preview", "reviewed-basis", "unchanged-input",
             "declared-original-checks", "declared-final-checks", "patch-verification", "exact-undo-redo"],
@@ -326,6 +328,20 @@ fn proof_report() -> Value {
             "proof_attempt":crate::spec::PROOF_ATTEMPT_SCHEMA,
         },
         "formalization":formalization,
+        "completion_obligations":[
+            {"claim":"model-theorem","implementation":"supported-for-admitted-models",
+             "checks":["tests/formal_kernel.rs","tests/proof_cli.rs"],
+             "owner":"PLAN.md#r4-complete-missing-workflows"},
+            {"claim":"operational-model-connection","implementation":"Rust-scalar-profile",
+             "checks":["tests/rust_scalar_model.rs"],
+             "boundary":"Parsing, extraction and semantic rules remain trusted.",
+             "owner":"PLAN.md#r4-complete-missing-workflows"},
+            {"claim":"source-semantics-proof","implementation":"not-established-generally",
+             "remaining":"Verify extraction and source semantics beyond current model connections.",
+             "owner":"PLAN.md#r4-complete-missing-workflows"}
+        ],
+        "native_admission":{"protocol":"tests/agent-eval/product-validation/protocol.json",
+            "status":"requires-all-24-current-local-receipts","owner":"PLAN.md#r1-support-contract-and-proof-admission"},
         "evidence_classes":[
             {"name":"syntax","claim":"Generated files parse."},
             {"name":"compiler","claim":"The pinned toolchain accepts generated files."},
@@ -408,6 +424,17 @@ pub fn report(section: Section) -> Result<Value> {
         "sources":["live predicates","live schema constants","live catalogs","acceptance registry"],
         "report":detail,
     });
+    if !matches!(section, Section::Summary) {
+        report["completion"] = json!({
+            "implementation":"live-predicates-with-declared-boundaries",
+            "qualification":"named-checks-require-candidate-execution",
+            "agent_validation":"PLAN.md#r3-unfamiliar-task-evaluation",
+            "release":"PLAN.md#r5-integrated-release-acceptance",
+            "remaining_work":"PLAN.md#r4-complete-missing-workflows",
+            "interfaces":"docs/interface-coverage.md",
+            "rule":"A named check is an obligation, not a passing receipt or a universal semantic guarantee."
+        });
+    }
     report["object_root"] = json!(crate::project::object_merkle(&report)?);
     ensure!(
         serde_json::to_vec(&report)?.len() <= 256 * 1024,

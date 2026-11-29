@@ -246,3 +246,33 @@ fn the_plan_uses_live_audits_instead_of_copied_support_counts() {
     assert!(!plan.contains("| Fixed defects |"));
     assert!(!plan.contains("| Open defects |"));
 }
+
+#[test]
+fn qualification_references_exist_without_promoting_checks_to_completion() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for row in capabilities::matrix() {
+        let q = row.qualification;
+        for path in q
+            .checks
+            .iter()
+            .copied()
+            .chain([q.coverage_guide, q.driver, q.owner])
+        {
+            let path = path.split('#').next().unwrap();
+            assert!(
+                root.join(path).is_file(),
+                "{} names missing evidence {path}",
+                row.capability
+            );
+        }
+        if let Some(check) = q.independent_check {
+            assert!(root.join(check.target).is_file());
+            assert!(!check.scope.is_empty());
+        }
+        assert!(!q.admitted_forms.is_empty());
+        assert!(!q.remaining_obligation.is_empty());
+        assert_eq!(q.qualification, "linked-checks-require-candidate-execution");
+        assert_eq!(q.agent_validation, "R3-unfamiliar-task-comparison-open");
+        assert_eq!(q.release, "R5-integrated-candidate-required");
+    }
+}

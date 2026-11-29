@@ -259,7 +259,6 @@ fn a_workspace_loads_and_reports_what_it_read() {
 
 #[test]
 fn two_workspaces_do_not_read_each_others_bytes() {
-    // The reason `files` is a handle and not one global map.
     let first = workspace(&[("a.py", "def only_in_first() -> int:\n    return 1\n")]);
     let second = workspace(&[("a.py", "def only_in_second() -> int:\n    return 2\n")]);
 
@@ -278,8 +277,6 @@ fn two_workspaces_do_not_read_each_others_bytes() {
 
 #[test]
 fn the_translation_menu_answers_for_every_language() {
-    // This is the call whose result shape broke: somebody added a field to the option struct and
-    // missed at one of six literals.
     let ws = workspace(&[(
         "a.py",
         "def add(x: int, y: int) -> int:\n    return x + y\n",
@@ -293,8 +290,6 @@ fn the_translation_menu_answers_for_every_language() {
         options.len()
     );
     for option in options {
-        // Every option says what it is, and the three kinds are distinguishable,
-        // which is the whole point of the field that went missing.
         assert!(option["language"].is_string(), "{option}");
         assert!(option["framework"].is_boolean(), "{option}");
         assert!(
@@ -563,4 +558,19 @@ fn the_capability_matrix_is_answerable() {
     let ws = workspace(&[("a.py", "def add(x: int) -> int:\n    return x\n")]);
     let matrix = json(&ws.capabilities());
     assert!(!matrix.as_array().unwrap().is_empty());
+    assert_eq!(
+        matrix,
+        serde_json::to_value(fun_refactor::capabilities::matrix()).unwrap()
+    );
+}
+
+#[test]
+fn browser_qualification_disclosure_matches_the_shared_registry() {
+    let ws = workspace(&[("a.py", "def add(x):\n    return x\n")]);
+    let rows = fun_refactor::capabilities::matrix();
+    assert_eq!(
+        json(&ws.qualified_capabilities()),
+        fun_refactor::capabilities::qualification_report(&rows)
+    );
+    assert!(json(&ws.capabilities())[0].get("qualification").is_none());
 }

@@ -271,3 +271,15 @@ def test_native_request_rejects_unknown_fields_and_clipped_reviews(tmp_path):
                              "--diff-bytes", "1"], capture_output=True, text=True)
     assert result.returncode != 0 or json.loads(result.stdout).get("task_change_basis") is None
     assert "subtotal" in (root/"pricing.rs").read_text()
+
+
+def test_qualification_is_a_structured_report_with_the_same_audit_evidence(tmp_path):
+    client = FrClient(tmp_path, executable=FR)
+    qualified = client.call("capabilities", "--qualification", "--capability", "rename", "--lang", "python")
+    assert qualified.schema == "fr-capability-qualification-1"
+    rows = qualified.at("/rows")
+    assert len(rows) == 1 and len(rows[0]["languages"]) == 1
+    audit = client.call("audit", "capabilities")
+    audited = next(row for row in audit.at("/report/cells") if row["capability"] == "rename")
+    assert rows[0]["qualification"] == audited["qualification"]
+    assert rows[0]["qualification"]["qualification"] == "linked-checks-require-candidate-execution"

@@ -1134,6 +1134,13 @@ impl Workspace {
         ok(&crate::capabilities::matrix())
     }
 
+    /// Qualification obligations for the live matrix, separate from the compact support answer.
+    pub fn qualified_capabilities(&self) -> String {
+        self.enter();
+        let rows = crate::capabilities::matrix();
+        ok(&crate::capabilities::qualification_report(&rows))
+    }
+
     /// Extract the selected range into a binding.
     pub fn extract_variable(&mut self, path: &str, range: &str, name: &str) -> String {
         self.enter();

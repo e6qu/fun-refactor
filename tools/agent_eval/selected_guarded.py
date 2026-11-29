@@ -13,6 +13,17 @@ from .selected_plan import ADMISSION_STUDIES, PRODUCT_STUDIES, ROOT, require
 GUARD = Path('/Users/zardoz/.codex/tools/fr-local-guard.py')
 
 
+def workload_environment(limits):
+    """Explicit proof exception; inherited flags cannot widen another workload."""
+    env = dict(os.environ)
+    env.pop('FR_LOCAL_PROOF_PROFILE', None)
+    if limits['rss_bytes'] > 1024**3:
+        from .product_plan import PROOF_RSS_BYTES, RESOURCE_REVISION
+        require(limits['rss_bytes'] == PROOF_RSS_BYTES, 'unknown proof memory ceiling')
+        env['FR_LOCAL_PROOF_PROFILE'] = RESOURCE_REVISION
+    return env
+
+
 class IndependentSampler:
     def __init__(self, directory):
         self.directory = directory
@@ -98,7 +109,14 @@ def attempt(plan_path, attempt_id):
     project_parent.mkdir(parents=True, exist_ok=False)
     command = ['python3', str(GUARD), sys.executable, '-B', '-m', 'agent_eval.selected_local',
                'attempt', '--plan', str(plan_path), '--id', attempt_id]
-    env = dict(os.environ, PYTHONPATH=str(ROOT / 'tools') + os.pathsep + str(ROOT / 'sdk/python/src'),
+    limits = plan['limits']
+    if milestone in PRODUCT_STUDIES:
+        from .product_plan import task_limits
+        expected = {task: task_limits(task) for task in plan['schedule']['requirements']['tasks']}
+        require(plan.get('task_limits') == expected, 'frozen task resource profiles changed')
+        row, = [row for row in plan['schedule']['attempts'] if row['id'] == attempt_id]
+        limits = expected[row['task']]
+    env = dict(workload_environment(limits), PYTHONPATH=str(ROOT / 'tools') + os.pathsep + str(ROOT / 'sdk/python/src'),
                PYTHONDONTWRITEBYTECODE='1')
     os.nice(15)
     previous = host.sample
@@ -108,7 +126,7 @@ def attempt(plan_path, attempt_id):
         with (monitor / 'stdout').open('xb') as stdout, (monitor / 'stderr').open('xb') as stderr:
             awake_started = time.monotonic()
             resources = host.run(command, b'', stdout, stderr, project_parent,
-                                 env=env, cwd=ROOT, **plan['limits'])
+                                 env=env, cwd=ROOT, **limits)
             resources['suspended_seconds'] = max(0, resources['elapsed_seconds'] - (time.monotonic() - awake_started))
     finally:
         host.sample = previous

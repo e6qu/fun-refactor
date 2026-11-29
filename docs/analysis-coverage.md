@@ -4,6 +4,14 @@ Use graphs to find related code and analysis to understand what that code does.
 For example, before changing a price calculation, find its callers, follow the supplied amount,
 and check which tests cover the affected files.
 
+`fr --json capabilities --qualification` includes qualification obligations alongside the live language predicates.
+Filter with `--capability` and `--lang` to inspect one operation and language.
+The linked checks cover selected forms; their presence does not assert a passing run on the current candidate.
+Implementation, qualification, unfamiliar-task validation and integrated release status remain separate.
+`fr --json audit capabilities` exposes the same record. Python and browser consumers share the native registry.
+A null `independent_check` marks an unfilled inventory link, not proof that no independent test exists.
+Remaining obligations link to their roadmap owner; the guides retain the detailed semantic boundaries.
+
 ## Feature coverage
 
 `fr capabilities` lists support by operation and language. `fr --json audit` describes the available workflows and their limits.
