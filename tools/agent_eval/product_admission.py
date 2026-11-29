@@ -10,7 +10,7 @@ from pathlib import Path
 import platform
 import sys
 
-from . import algorithm_admission as native, bounded_host as host, client_memory_profile as memory
+from . import bounded_host as host, client_memory_profile as memory
 from . import product_plan as plan, product_runtime as runtime, selected_tasks as common
 from .selected_native_probe import packages
 from .selected_plan import ROOT, prepare, require
@@ -63,8 +63,6 @@ def run(fr, inputs, controls, lean_root, output):
     schedule = prepare(ROOT, 'P5-initial')
     receipt = runtime.validate_controls(json.loads(controls.read_text()), 'P5-initial')
     output.mkdir(parents=True, exist_ok=False)
-    clients = {name: packages.install(entry, output / ('client-' + name))
-               for name, entry in schedule['clients'].items()}
     rows = {profile + '/' + task + '/' + setup: {'status': 'unstarted'}
             for profile in schedule['profiles'] for task in schedule['requirements']['tasks'] for setup in ('files', 'fr')}
     summary = {'schema': 'fr-product-hosted-admission-1', 'passed': False, 'environment': 'github-hosted',
@@ -72,10 +70,18 @@ def run(fr, inputs, controls, lean_root, output):
                'resource_revision': plan.RESOURCE_REVISION, 'run': os.environ['GITHUB_RUN_ID'],
                'source_commit': os.environ['GITHUB_SHA'], 'qualification_run': receipt['run'],
                'implementation': receipt['bindings'], 'fr_sha256': common.digest(fr),
-               'client_sha256': {name: common.digest(path) for name, path in clients.items()},
-               'python': platform.python_version(), 'cases': rows}
+               'client_sha256': {},
+               'python': platform.python_version(),
+               'checker_sha256': {name: common.digest(lean_root / 'bin' / name) for name in ('lean', 'lake', 'leanc')},
+               'seed_sha256': receipt['seeds'], 'cases': rows}
+    common.save(output / 'summary.json', summary)
     try:
+        clients = {name: packages.install(entry, output / ('client-' + name))
+                   for name, entry in schedule['clients'].items()}
+        summary['client_sha256'] = {name: common.digest(path) for name, path in clients.items()}
+        summary['client_component_sha256'] = {'codex-code-mode-host': common.digest(clients['codex'].parent / 'codex-code-mode-host')}
         for identity in rows:
+            rows[identity] = {'status': 'running'}
             profile, task, setup = identity.split('/')
             directory = output / identity
             directory.mkdir(parents=True)
@@ -103,6 +109,12 @@ def run(fr, inputs, controls, lean_root, output):
             common.save(output / 'summary.json', summary)
             require(passed, 'stop after failed native rehearsal; retain the failure and all unstarted combinations: ' + identity)
         summary['passed'] = True
+    except Exception as error:
+        summary['error'] = type(error).__name__ + ': ' + str(error)
+        for row in rows.values():
+            if row['status'] == 'running':
+                row['status'] = 'failed'
+        raise
     finally:
         common.save(output / 'summary.json', summary)
     return summary

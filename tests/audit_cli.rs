@@ -145,16 +145,53 @@ fn framework_reader_boundaries_match_application_report() {
 #[test]
 fn filtered_capabilities_and_audit_share_the_same_qualification_contract() {
     let output = Command::new(FR)
-        .args(["--json", "capabilities", "--capability", "rename", "--lang", "python"])
+        .args([
+            "--json",
+            "capabilities",
+            "--qualification",
+            "--capability",
+            "rename",
+            "--lang",
+            "python",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let qualified: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(qualified["schema"], "fr-capability-qualification-1");
+    let rows = &qualified["rows"];
+    assert_eq!(rows.as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["languages"].as_array().unwrap().len(), 1);
+    let report = audit("capabilities");
+    let rename = report["report"]["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["capability"] == "rename")
+        .unwrap();
+    assert_eq!(rows[0]["qualification"], rename["qualification"]);
+    assert!(rename["qualification"]["checks"].as_array().unwrap().len() >= 2);
+}
+
+#[test]
+fn compact_capabilities_do_not_pay_for_qualification_disclosure() {
+    let output = Command::new(FR)
+        .args([
+            "--json",
+            "capabilities",
+            "--capability",
+            "rename",
+            "--lang",
+            "python",
+        ])
         .output()
         .unwrap();
     assert!(output.status.success());
     let rows: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(rows.as_array().unwrap().len(), 1);
-    assert_eq!(rows[0]["languages"].as_array().unwrap().len(), 1);
-    let report = audit("capabilities");
-    let rename = report["report"]["cells"].as_array().unwrap().iter()
-        .find(|row| row["capability"] == "rename").unwrap();
-    assert_eq!(rows[0]["qualification"], rename["qualification"]);
-    assert!(rename["qualification"]["checks"].as_array().unwrap().len() >= 2);
+    assert!(rows[0].get("qualification").is_none());
+    let conflict = Command::new(FR)
+        .args(["capabilities", "--qualification", "--markdown"])
+        .output()
+        .unwrap();
+    assert!(!conflict.status.success());
 }

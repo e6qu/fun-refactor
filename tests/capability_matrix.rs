@@ -252,9 +252,22 @@ fn qualification_references_exist_without_promoting_checks_to_completion() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for row in capabilities::matrix() {
         let q = row.qualification;
-        for path in q.checks.iter().copied().chain([q.coverage_guide, q.driver, q.owner]) {
+        for path in q
+            .checks
+            .iter()
+            .copied()
+            .chain([q.coverage_guide, q.driver, q.owner])
+        {
             let path = path.split('#').next().unwrap();
-            assert!(root.join(path).is_file(), "{} names missing evidence {path}", row.capability);
+            assert!(
+                root.join(path).is_file(),
+                "{} names missing evidence {path}",
+                row.capability
+            );
+        }
+        if let Some(check) = q.independent_check {
+            assert!(root.join(check.target).is_file());
+            assert!(!check.scope.is_empty());
         }
         assert!(!q.admitted_forms.is_empty());
         assert!(!q.remaining_obligation.is_empty());

@@ -1,7 +1,7 @@
 //! What this tool can do, for each language.
 
 mod qualification;
-pub use qualification::Qualification;
+pub use qualification::{IndependentCheck, Qualification};
 
 use crate::lang::{Language, LanguageClass};
 use serde::{Deserialize, Serialize};
@@ -594,6 +594,7 @@ pub fn support(capability: Capability, language: Language) -> Support {
 pub struct Row {
     pub capability: &'static str,
     pub command: &'static str,
+    #[serde(skip_serializing)]
     pub qualification: Qualification,
     pub languages: Vec<(&'static str, Support)>,
 }
@@ -612,6 +613,28 @@ pub fn matrix() -> Vec<Row> {
                 .collect(),
         })
         .collect()
+}
+
+/// Explicit qualification disclosure keeps the ordinary matrix compact.
+#[derive(Debug, Serialize)]
+pub struct QualifiedRow<'a> {
+    #[serde(flatten)]
+    pub row: &'a Row,
+    pub qualification: &'a Qualification,
+}
+
+pub fn qualified_rows(rows: &[Row]) -> Vec<QualifiedRow<'_>> {
+    rows.iter()
+        .map(|row| QualifiedRow {
+            row,
+            qualification: &row.qualification,
+        })
+        .collect()
+}
+
+/// Object envelope shared by CLI, Python and browser qualification consumers.
+pub fn qualification_report(rows: &[Row]) -> serde_json::Value {
+    serde_json::json!({"schema": "fr-capability-qualification-1", "rows": qualified_rows(rows)})
 }
 
 /// Render the selected rows and language columns as a markdown table.

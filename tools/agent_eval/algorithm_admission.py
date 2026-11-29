@@ -358,6 +358,8 @@ def observe(args):
         'study': args.study, 'setup': args.setup, 'environment': 'local-workstation',
         'python_runtime': python_runtime,
         'upstream_forwarding': False, 'fr_sha256': common.digest(args.fr), 'client_sha256': common.digest(args.client),
+        'client_component_sha256': ({'codex-code-mode-host': common.digest(args.client.resolve().parent / 'codex-code-mode-host')}
+            if prepare(ROOT, args.study)['profiles'][args.profile]['client'] == 'codex' else {}),
         'guard_sha256': common.digest(args.guard), 'archive_sha256': common.digest(args.inputs / 'original.tar.gz'),
         'qualified_run': json.loads(args.controls.read_text())['run'],
         'implementation': local.implementation_bindings(args.study),

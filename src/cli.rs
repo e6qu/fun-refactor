@@ -165,6 +165,9 @@ enum Command {
     },
     /// Show what this tool can do, per language.
     Capabilities {
+        /// Include selected forms, evidence targets and remaining qualification obligations.
+        #[arg(long, conflicts_with = "markdown")]
+        qualification: bool,
         /// Only this capability, e.g.
         #[arg(long)]
         capability: Option<String>,
@@ -1243,10 +1246,17 @@ fn dispatch(cli: &Cli) -> Result<()> {
         Command::Migrate { command } => cmd_migrate(cli, command),
         Command::History { action } => cmd_history(cli, action.as_ref()),
         Command::Capabilities {
+            qualification,
             capability,
             language,
             markdown,
-        } => cmd_capabilities(cli, capability.as_deref(), language.as_deref(), *markdown),
+        } => cmd_capabilities(
+            cli,
+            capability.as_deref(),
+            language.as_deref(),
+            *markdown,
+            *qualification,
+        ),
         Command::Completions { shell } => {
             print!("{}", completion_script(*shell));
             Ok(())
@@ -7449,6 +7459,7 @@ fn cmd_capabilities(
     capability: Option<&str>,
     language: Option<&str>,
     markdown: bool,
+    qualification: bool,
 ) -> Result<()> {
     use crate::capabilities::{self, Capability};
 
@@ -7479,7 +7490,14 @@ fn cmd_capabilities(
     }
 
     if cli.json {
-        println!("{}", serde_json::to_string_pretty(&rows)?);
+        if qualification {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&capabilities::qualification_report(&rows))?
+            );
+        } else {
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
         return Ok(());
     }
 
@@ -7490,6 +7508,22 @@ fn cmd_capabilities(
                 Some(why) => println!("  {:<4} {:<11} {why}", support.mark(), name),
                 None => println!("  {:<4} {name}", support.mark()),
             }
+        }
+        if qualification {
+            let q = &row.qualification;
+            println!("  Forms: {}", q.admitted_forms);
+            println!("  Coverage: {}", q.coverage_guide);
+            println!("  Checks to run: {}", q.checks.join(", "));
+            if let Some(check) = &q.independent_check {
+                println!("  Independent check: {} ({})", check.target, check.scope);
+            } else {
+                println!("  Independent check: inventory link still open");
+            }
+            println!("  Remaining: {} ({})", q.remaining_obligation, q.owner);
+            println!(
+                "  Qualification: {}; agent validation: {}; release: {}",
+                q.qualification, q.agent_validation, q.release
+            );
         }
         println!();
     }

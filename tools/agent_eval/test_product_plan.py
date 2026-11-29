@@ -72,6 +72,8 @@ class ProductPlanTests(unittest.TestCase):
         original = json.loads(path.read_text())
         changes = [lambda value: value['limits'].update(wall_seconds=300),
                    lambda value: value['proof_limits'].update(rss_bytes=2 * 1024**3),
+                   lambda value: value['proof_limits'].update(parallel_attempts=True),
+                   lambda value: value['decision'].update(efficiency='always accept'),
                    lambda value: value['native_admission']['proof_control_limits'].update(wall_seconds=120),
                    lambda value: value['limits'].update(parallel_attempts=True),
                    lambda value: value.update(retry_failed_slots=True),

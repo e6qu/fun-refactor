@@ -8,6 +8,7 @@ pub struct Qualification {
     pub admitted_forms: &'static str,
     pub coverage_guide: &'static str,
     pub checks: &'static [&'static str],
+    pub independent_check: Option<IndependentCheck>,
     pub driver: &'static str,
     pub interfaces: &'static str,
     pub implementation: &'static str,
@@ -16,6 +17,12 @@ pub struct Qualification {
     pub release: &'static str,
     pub remaining_obligation: &'static str,
     pub owner: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct IndependentCheck {
+    pub target: &'static str,
+    pub scope: &'static str,
 }
 
 impl Capability {
@@ -104,12 +111,23 @@ impl Capability {
                 "Qualify each promised type form and uncertainty through downstream edits."),
         };
         Qualification {
-            scope: "Selected forms only. The language predicate and exact-input refusal still apply; a driver is not a complete language contract.",
+            scope: "Selected forms only; a null independent_check leaves that inventory obligation open. The language predicate and exact-input refusal still apply; a driver is not a complete language contract.",
             admitted_forms: forms,
             coverage_guide: if self.agent_form().writes { "docs/refactoring-coverage.md" } else { "docs/analysis-coverage.md" },
             checks,
+            independent_check: match self {
+                C::Rename | C::ChangeSignature => Some(IndependentCheck {
+                    target: "sdk/python/tests/test_structural_change.py",
+                    scope: "Selected Rust free-function rename and parameter edits, compiled behavior, reversal and patch replay. Other forms need their own checks.",
+                }),
+                C::Translate => Some(IndependentCheck {
+                    target: "tests/translate_integer_division.rs",
+                    scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",
+                }),
+                _ => None,
+            },
             driver: "tests/capability_claims.rs",
-            interfaces: "CLI; Python via FrClient.call. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",
+            interfaces: "CLI; Python through structured audit, project and task reports. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",
             implementation: "implemented-with-input-boundaries",
             qualification: "linked-checks-require-candidate-execution",
             agent_validation: "R3-unfamiliar-task-comparison-open",

@@ -84,6 +84,7 @@ class ProductRuntimeTests(unittest.TestCase):
         schedule = plan.prepare(ROOT, 'P5-initial')
         binaries = {name: {'sha256': name + '-hash'} for name in ('fr', 'codex', 'opencode2')}
         checkers = {name: {'sha256': name + '-hash'} for name in ('python', 'lean', 'lake', 'leanc')}
+        components = {'codex-code-mode-host': {'sha256': 'code-mode-hash'}}
         seeds = {task: {'receipt': {'archive_sha256': task + '-hash'}} for task in schedule['requirements']['tasks']}
         with tempfile.TemporaryDirectory() as temporary:
             guard = Path(temporary) / 'guard.py'
@@ -99,6 +100,7 @@ class ProductRuntimeTests(unittest.TestCase):
                             'scripted_requests': 2, 'scripted_errors': 0, 'implementation': {'fixed': 'input'},
                             'qualified_run': '123', 'archive_sha256': seeds[task]['receipt']['archive_sha256'],
                             'fr_sha256': binaries['fr']['sha256'], 'client_sha256': binaries[settings['client']]['sha256'],
+                            'client_component_sha256': ({'codex-code-mode-host': 'code-mode-hash'} if settings['client'] == 'codex' else {}),
                             'guard_sha256': runtime.common.digest(guard), 'client_context_reserve_bytes': runtime.RESERVE_BYTES,
                             'checker_sha256': {key: checkers[key]['sha256'] for key in ('lean', 'lake', 'leanc')},
                             'python_runtime': {'executable_sha256': checkers['python']['sha256'],
@@ -112,7 +114,7 @@ class ProductRuntimeTests(unittest.TestCase):
             with patch.object(selected_guarded, 'GUARD', guard), \
                     patch.object(local, 'implementation_bindings', return_value={'fixed': 'input'}):
                 def validate(rows):
-                    return runtime.validate_receipts(rows, binaries, seeds, '123', 'P5-initial', checkers)
+                    return runtime.validate_receipts(rows, binaries, seeds, '123', 'P5-initial', checkers, components)
                 self.assertEqual(validate(records)['admitted_combinations'], 24)
                 proof_key = next(key for key in records if '/clamp-proof/' in key)
                 proof = records[proof_key]
@@ -132,7 +134,7 @@ class ProductRuntimeTests(unittest.TestCase):
                     validate(missing)
                 for field, value in (('session_accounting', False), ('environment', 'github-hosted'), ('task', 'another-task'),
                                      ('implementation', {}), ('archive_sha256', 'stale'),
-                                     ('client_sha256', 'stale'), ('client_context_reserve_bytes', 0)):
+                                     ('client_sha256', 'stale'), ('client_component_sha256', {}), ('client_context_reserve_bytes', 0)):
                     changed = copy.deepcopy(records)
                     changed[key][field] = value
                     with self.subTest(field=field), self.assertRaises(ValueError):

@@ -8,7 +8,7 @@ The [roadmap](../PLAN.md#r4-complete-missing-workflows) keeps all advertised ope
 This inventory records their existing checks and the repairs delivered in PR #623.
 It does not treat a refused example as evidence that a promised operation is complete.
 
-`fr --json capabilities` now includes qualification obligations alongside the live language predicates.
+`fr --json capabilities --qualification` includes qualification obligations alongside the live language predicates.
 Filter with `--capability` and `--lang` to inspect one operation and language.
 The linked checks cover selected forms; their presence does not assert a passing run on the current candidate.
 Implementation, qualification, unfamiliar-task validation and integrated release status remain separate.

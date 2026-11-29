@@ -30,8 +30,8 @@ The approved [proof profile](../tests/agent-eval/product-validation/README.md#pr
 R1 still requires current local receipts. Hosted Gruszka or native integration checks do not admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
-The local guard previously refused because process monitoring was unavailable.
-Re-establish an admitted environment before local workloads; do not bypass the guard.
+The restricted shell denied process monitoring. Running the mandatory guard in an admitted environment restored it.
+Focused resource-policy checks passed under the guard. Keep that monitored execution path for local rehearsals.
 The [workstation rules](development.md#working-on-a-shared-desktop) own disk, CPU, memory and deadline limits.
 Full builds, full gates and large evidence regeneration run on GitHub.
 

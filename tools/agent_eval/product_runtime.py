@@ -133,7 +133,7 @@ def install_admission(args, project, seed, receipt):
             for name, digest in protected.items()}, checkers
 
 
-def validate_receipts(receipts, binaries, seeds, qualified_run, study, checkers):
+def validate_receipts(receipts, binaries, seeds, qualified_run, study, checkers, components):
     from . import algorithm_admission as native, selected_local as local
     from .selected_guarded import GUARD
     spec, schedule = admission_spec(study), prepare(ROOT, study)
@@ -161,6 +161,8 @@ def validate_receipts(receipts, binaries, seeds, qualified_run, study, checkers)
                 row.get('archive_sha256') == seeds[task]['receipt']['archive_sha256'] and
                 row.get('fr_sha256') == binaries['fr']['sha256'] and
                 row.get('client_sha256') == binaries[schedule['profiles'][profile]['client']]['sha256'] and
+                row.get('client_component_sha256') == ({'codex-code-mode-host': components['codex-code-mode-host']['sha256']}
+                    if schedule['profiles'][profile]['client'] == 'codex' else {}) and
                 row.get('guard_sha256') == common.digest(GUARD) and row.get('checker_sha256') == checker_hashes and
                 row.get('python_runtime') == runtime and row.get('client_context_reserve_bytes') == RESERVE_BYTES,
                 'native admission source, tools, seed or resource policy changed: ' + key)
@@ -188,4 +190,4 @@ def attach_freeze(value, runtime, inputs, study):
     value['resource_monitor'] = contract()
     value['task_limits'] = {task: plan.task_limits(task) for task in value['schedule']['requirements']['tasks']}
     value['admission'] = validate_receipts(json.loads(runtime['admission'].read_text()), value['binaries'],
-        value['seeds'], receipt['run'], study, value['checkers'])
+        value['seeds'], receipt['run'], study, value['checkers'], value['components'])

@@ -424,6 +424,17 @@ pub fn report(section: Section) -> Result<Value> {
         "sources":["live predicates","live schema constants","live catalogs","acceptance registry"],
         "report":detail,
     });
+    if !matches!(section, Section::Summary) {
+        report["completion"] = json!({
+            "implementation":"live-predicates-with-declared-boundaries",
+            "qualification":"named-checks-require-candidate-execution",
+            "agent_validation":"PLAN.md#r3-unfamiliar-task-evaluation",
+            "release":"PLAN.md#r5-integrated-release-acceptance",
+            "remaining_work":"PLAN.md#r4-complete-missing-workflows",
+            "interfaces":"docs/interface-coverage.md",
+            "rule":"A named check is an obligation, not a passing receipt or a universal semantic guarantee."
+        });
+    }
     report["object_root"] = json!(crate::project::object_merkle(&report)?);
     ensure!(
         serde_json::to_vec(&report)?.len() <= 256 * 1024,

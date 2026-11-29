@@ -126,7 +126,7 @@ The finishing reserve, 96-slot schedule, serial execution, grading and no-retry 
 No live slot has run under either profile. A higher ceiling is not a memory optimization.
 
 The [original protocol](memory/native-768-protocol.json) and [original failure](memory/native-stop.json) remain immutable.
-Old receipts cannot pass under the new profile. Freeze new inputs and obtain all 24 current local receipts before live calls.
+Old receipts cannot pass under the new profile. New receipts also bind Codex’s companion process binary. Freeze new inputs and obtain all 24 current local receipts before live calls.
 Local proof controllers explicitly select `FR_LOCAL_PROOF_PROFILE=proof-1536-mib-v1` for the required guard.
 They clear that flag for non-proof tasks. The default workstation ceiling remains 1 GiB.
 The guard retains its 180-second deadline, serial lock, CPU throttle, disk floor and target limit.

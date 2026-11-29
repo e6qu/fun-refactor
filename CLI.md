@@ -399,7 +399,7 @@ Check whether the requested edit is supported for the selected language.
 Show what this tool can do, per language.
 
 ```
-fr capabilities [--capability <C>] [--lang <L>] [--markdown]
+fr capabilities [--capability <C>] [--lang <L>] [--markdown | --qualification]
 ```
 
 Support comes from the rules the commands use. An unsupported operation includes its reason.
@@ -411,6 +411,11 @@ fr --json capabilities --capability rename --lang lean
 
 The filters apply to JSON, plain text and `--markdown` tables.
 Plain-text totals count only the selected operations and languages.
+With `--qualification`, the `fr-capability-qualification-1` object contains `rows` with `qualification`: selected forms, linked checks, coverage guide, remaining obligation and roadmap owner.
+Implementation, candidate qualification, unfamiliar-task validation and release have separate status fields.
+An `independent_check` names its limited scope; null leaves that inventory link open.
+These records name checks to run. They do not claim a passing result for the installed binary.
+The [coverage guides](docs/README.md#find-supporting-details) own the detailed semantic contracts.
 
 ### `fr intent`
 

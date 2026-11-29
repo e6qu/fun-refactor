@@ -563,5 +563,19 @@ fn the_capability_matrix_is_answerable() {
     let ws = workspace(&[("a.py", "def add(x: int) -> int:\n    return x\n")]);
     let matrix = json(&ws.capabilities());
     assert!(!matrix.as_array().unwrap().is_empty());
-    assert_eq!(matrix, serde_json::to_value(fun_refactor::capabilities::matrix()).unwrap());
+    assert_eq!(
+        matrix,
+        serde_json::to_value(fun_refactor::capabilities::matrix()).unwrap()
+    );
+}
+
+#[test]
+fn browser_qualification_disclosure_matches_the_shared_registry() {
+    let ws = workspace(&[("a.py", "def add(x):\n    return x\n")]);
+    let rows = fun_refactor::capabilities::matrix();
+    assert_eq!(
+        json(&ws.qualified_capabilities()),
+        fun_refactor::capabilities::qualification_report(&rows)
+    );
+    assert!(json(&ws.capabilities())[0].get("qualification").is_none());
 }

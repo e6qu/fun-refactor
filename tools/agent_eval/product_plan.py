@@ -126,6 +126,16 @@ def configuration(root):
             protocol.get('proof_limits') == {**LIMITS, 'rss_bytes': PROOF_RSS_BYTES},
             'freeze the approved proof-only memory revision before measurement')
     require(protocol.get('native_admission') == ADMISSION, 'preserve complete native admission before calls')
+    baseline = root / DIRECTORY / 'memory/native-768-protocol.json'
+    require(file_digest(baseline) == '37eb3c36fd654bdfbc65bd828adbd32fe1f48cba505e5a78a9aab79746978de5',
+            'retain the immutable original resource protocol')
+    expected = json.loads(baseline.read_text())
+    expected['resource_revision'] = RESOURCE_REVISION
+    expected['proof_limits'] = {**expected['limits'], 'rss_bytes': PROOF_RSS_BYTES}
+    expected['native_admission']['proof_control_limits'] = {
+        **expected['native_admission']['control_limits'], 'rss_bytes': PROOF_RSS_BYTES}
+    expected['workstation']['proof_rss_bytes'] = PROOF_RSS_BYTES
+    require(encoded(protocol) == encoded(expected), 'only the approved proof memory revision may change the original protocol')
     return protocol, original
 
 
@@ -168,7 +178,7 @@ def prepare(root, milestone):
             reserved, = [row for row in reservation['projects'] if row['round'] == phase and row['task'] == family]
             require(all(task[key] == reserved[key] for key in ('repository', 'revision')),
                     'task source differs from the project reserved before inspection')
-    paths = [DIRECTORY / name for name in ('protocol.json', 'reservation.json', 'checkers.json')]
+    paths = [DIRECTORY / name for name in ('protocol.json', 'reservation.json', 'checkers.json', 'memory/native-768-protocol.json')]
     paths += [task_path, CLIENTS / 'clients.json', CLIENTS / 'profiles.json']
     paths += [p.relative_to(root) for p in sorted((root / DIRECTORY / phase / 'fixtures').rglob('*')) if p.is_file()]
     if released is not None:

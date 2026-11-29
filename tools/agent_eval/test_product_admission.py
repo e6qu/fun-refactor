@@ -1,10 +1,34 @@
 """Hosted rehearsal acceptance cannot discard resource limits or local admission."""
 import copy
+import json
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 import unittest
 from . import product_admission as admission, product_plan as plan
 
 
 class ProductAdmissionTests(unittest.TestCase):
+    def test_failed_client_setup_preserves_all_unstarted_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            controls = root / 'controls.json'
+            controls.write_text('{}')
+            receipt = {'run': '123', 'bindings': {}, 'seeds': {}}
+            with patch.dict(admission.os.environ, GITHUB_ACTIONS='true', GITHUB_RUN_ID='456', GITHUB_SHA='a' * 40), \
+                    patch.object(admission.sys, 'platform', 'linux'), \
+                    patch.object(admission.runtime, 'validate_controls', return_value=receipt), \
+                    patch.object(admission.common, 'digest', return_value='b' * 64), \
+                    patch.object(admission.packages, 'install', side_effect=RuntimeError('download failed')):
+                with self.assertRaisesRegex(RuntimeError, 'download failed'):
+                    admission.run(root / 'fr', root / 'inputs', controls, root / 'lean', root / 'output')
+            summary = json.loads((root / 'output/summary.json').read_text())
+            self.assertFalse(summary['passed'])
+            self.assertFalse(summary['local_admission'])
+            self.assertEqual(summary['live_model_calls'], 0)
+            self.assertEqual(len(summary['cases']), 24)
+            self.assertTrue(all(row['status'] == 'unstarted' for row in summary['cases'].values()))
+
     def test_complete_rehearsal_keeps_reserve_and_rejects_missing_measurements(self):
         detail = dict(passed=True, complete_workflow=True, session_accounting=True,
                       independent_patch_replay=True, scripted_requests=2, scripted_errors=0)

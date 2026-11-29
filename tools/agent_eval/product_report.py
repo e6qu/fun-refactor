@@ -84,6 +84,8 @@ def summary(root, phase, observations, grading=None):
         row['complete_accepted'] = complete(row) if grading is not None else None
         rows.append(row)
     result = {'schema': 'fr-product-round-summary-1', 'round': phase, 'attempts': rows,
+              'resource_revision': plan.RESOURCE_REVISION,
+              'task_limits': {task: plan.task_limits(task) for task in plan.TASKS[phase]},
               'independently_graded': grading is not None,
               'scope': 'Within-round comparison on four fixed tasks; different rounds do not isolate implementation effects.'}
     if grading is not None:
