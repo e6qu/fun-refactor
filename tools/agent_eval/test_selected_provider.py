@@ -1,5 +1,6 @@
 """Catch model substitutions, missing tool results and undeclared extra requests."""
 import copy
+import http.client
 import json
 from pathlib import Path
 import sys
@@ -7,6 +8,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent_eval.selected_plan import ROOT, DIRECTORY
@@ -42,6 +44,15 @@ class SelectedProviderTests(unittest.TestCase):
         initial['stream'] = True
         with tempfile.TemporaryDirectory() as temporary:
             with http_provider(profile, 'printf control', EXPECTED, Path(temporary)) as (endpoint, requests, errors, warmups):
+                parsed = urlsplit(endpoint)
+                connection = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=3)
+                connection.request('GET', '/v1/responses', headers={'Upgrade': 'websocket',
+                    'Connection': 'Upgrade', 'Sec-WebSocket-Version': '13',
+                    'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ=='})
+                response = connection.getresponse()
+                self.assertEqual((response.version, response.status, response.read()), (11, 426, b''))
+                connection.close()
+                self.assertEqual(requests, [])
                 def post(value):
                     request = urllib.request.Request(endpoint + '/v1/responses', json.dumps(value).encode(),
                                                      {'Content-Type': 'application/json'})
@@ -61,6 +72,42 @@ class SelectedProviderTests(unittest.TestCase):
                 self.assertEqual(refused.exception.code, 400)
                 refused.exception.close()
                 self.assertEqual(len(errors), 1)
+            saved = json.loads((Path(temporary) / 'provider.json').read_text())
+            self.assertEqual(saved['negotiations'], [{'path': '/v1/responses', 'method': 'GET', 'status': 426}])
+
+    def test_http_negotiation_cannot_accept_prompt_bodies_or_other_routes(self):
+        for path, headers in [('/v1/other', {'Upgrade': 'websocket', 'Connection': 'Upgrade',
+                                           'Sec-WebSocket-Version': '13'}),
+                              ('/v1/responses', {'Upgrade': 'websocket', 'Connection': 'Upgrade',
+                                                'Sec-WebSocket-Version': '13', 'Content-Length': '1'}),
+                              ('/v1/responses', {})]:
+            with self.subTest(path=path, headers=headers), tempfile.TemporaryDirectory() as temporary:
+                with http_provider(PROFILES['codex-luna-fast'], 'printf control', EXPECTED, Path(temporary)) as (endpoint, requests, errors, _):
+                    parsed = urlsplit(endpoint)
+                    connection = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=3)
+                    connection.request('GET', path, headers=headers)
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 400)
+                    response.read()
+                    connection.close()
+                    self.assertEqual(requests, [])
+                    self.assertEqual(len(errors), 1)
+
+    def test_negotiation_is_bounded_and_only_available_to_codex(self):
+        for name, statuses in [('codex-luna-fast', [426, 426, 400]), ('opencode2-glm-flash', [400])]:
+            with self.subTest(profile=name), tempfile.TemporaryDirectory() as temporary:
+                with http_provider(PROFILES[name], 'printf control', EXPECTED, Path(temporary)) as (endpoint, requests, errors, _):
+                    parsed = urlsplit(endpoint)
+                    for status in statuses:
+                        connection = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=3)
+                        connection.request('GET', '/v1/responses', headers={'Upgrade': 'websocket',
+                            'Connection': 'Upgrade', 'Sec-WebSocket-Version': '13'})
+                        response = connection.getresponse()
+                        self.assertEqual(response.status, status)
+                        response.read()
+                        connection.close()
+                    self.assertEqual(requests, [])
+                    self.assertEqual(len(errors), 1)
 
     def test_http_cannot_change_codex_profile_or_omit_streaming(self):
         request = self.codex()

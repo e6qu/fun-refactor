@@ -293,6 +293,10 @@ def child(args):
         with (args.output / 'native.stdout').open('xb') as stdout, (args.output / 'native.stderr').open('xb') as stderr:
             result = host.run(argv, stdin, stdout, stderr, project, env=env, cwd=project,
                               **{**control_limits(args), 'wall_seconds': CLIENT_WALL_SECONDS})
+        if spec['kind'] == 'product':
+            common.save(args.output / 'child.json', {'passed': False, 'scripted_requests': len(requests),
+                'scripted_errors': len(errors), 'scripted_error_messages': list(errors),
+                'native_exit_code': result['exit_code'], 'native_stop_reason': result['stop_reason']})
         require(result['exit_code'] == 0 and result['stop_reason'] is None and not errors and len(requests) == 2
                 and provider.COMPLETE.encode() in (args.output / 'native.stdout').read_bytes(),
                 'complete native admission failed; inspect private records without raising limits')

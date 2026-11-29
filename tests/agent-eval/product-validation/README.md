@@ -142,6 +142,8 @@ Hosted receipts identify their source and binaries and explicitly report `local_
 They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
 Hosted adapter failures retain the [missing client home](memory/hosted-setup-stop.json) and
 [HTTP transport mismatch](memory/hosted-transport-stop.json), each with 23 unstarted cases.
+The [Linux fallback stop](memory/hosted-http-fallback-stop.json) preserves the later handshake failure and its source-based protocol review.
+The scripted HTTP server now returns HTTP/1.1 status 426 for bounded WebSocket negotiation, as the pinned client requires for HTTP fallback.
 The separate [shell probes](memory/shell-completion-probes.json) preserve OpenCode's ten-second cutoff and the tested correction.
 Product scripts use the existing 45-second native-client budget for shell completion; historical controls retain their ten-second argument.
 The observer, client, CPU, disk and output limits remain unchanged. These synthetic probes establish no task or proof admission.

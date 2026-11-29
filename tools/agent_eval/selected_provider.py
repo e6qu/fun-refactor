@@ -160,11 +160,35 @@ def websocket_provider(profile, command, expected, output):
 def http_provider(profile, command, expected, output):
     """Serve native Responses or Chat Completions streams without upstream access."""
     requests, errors = [], []
+    negotiations = []
     gate = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
         def log_message(self, *_):
             pass
+
+        def do_GET(self):
+            try:
+                require(profile['client'] == 'codex' and self.path == '/v1/responses' and
+                        self.headers.get('Upgrade', '').lower() == 'websocket' and
+                        'upgrade' in {part.strip().lower() for part in self.headers.get('Connection', '').split(',')} and
+                        self.headers.get('Sec-WebSocket-Version') == '13' and
+                        self.headers.get('Content-Length', '0') == '0' and
+                        self.headers.get('Transfer-Encoding') is None,
+                        'only a body-free native Responses handshake may negotiate HTTP')
+                with gate:
+                    require(len(negotiations) < 2, 'too many transport negotiations')
+                    negotiations.append({'path': self.path, 'method': 'GET', 'status': 426})
+                self.send_response(426)
+                self.send_header('Content-Length', '0')
+                self.send_header('Connection', 'close')
+                self.end_headers()
+                self.close_connection = True
+            except ValueError as error:
+                errors.append(type(error).__name__ + ': ' + str(error))
+                self.send_error(400, 'scripted transport negotiation refused')
 
         def do_POST(self):
             try:
@@ -205,7 +229,7 @@ def http_provider(profile, command, expected, output):
         thread.join(timeout=2)
         (output / 'provider.json').write_text(json.dumps({
             'transport': 'responses-http' if profile['client'] == 'codex' else 'chat-completions-http',
-            'requests': requests, 'errors': errors}, indent=2) + '\n')
+            'negotiations': negotiations, 'requests': requests, 'errors': errors}, indent=2) + '\n')
 
 
 # Preserve existing Chat Completions callers and historical WebSocket controls.
