@@ -38,6 +38,9 @@ The coverage guides own exact supported forms, examples and checks:
 | Distribution | [Package qualification](docs/product-qualification.md) | Does the final installed candidate satisfy the same support contract? |
 | Agent usefulness | [Comparison protocol](tests/agent-eval/product-validation/README.md) | Does the integrated product help on unfamiliar tasks at acceptable complete cost? |
 
+Read current support with `fr capabilities` and `fr --json audit`.
+Keep their changing totals out of this plan.
+
 Gruszka checks generated proof packages under the approved 1 GiB hosted ceiling.
 Lean still supplies elaboration and tactics. The complete pipeline did not reduce memory use.
 [Native admission](tests/agent-eval/product-validation/README.md#preparation-and-grading) remains blocked under its separate 768 MiB protocol.
