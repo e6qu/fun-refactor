@@ -1,7 +1,7 @@
 # Decide what to keep, simplify or replace
 
 This review supports the [completion roadmap](../PLAN.md#completion-roadmap).
-It evaluates the repository after [#659](https://github.com/e6qu/fun-refactor/pull/659).
+It incorporates the dictionary milestone and [#661's qualification orchestration](https://github.com/e6qu/fun-refactor/pull/661).
 The findings below distinguish measured results from engineering hypotheses.
 They identify work to investigate; they do not remove public functionality or change frozen study limits.
 
@@ -29,7 +29,8 @@ Record a scope decision and consumer migration before retiring any advertised be
 | Python semantic implementation | Collection effects span `flow_lists`, `flow_sequences`, `flow_mappings`, `flow_mapping_iteration`, calls, exceptions and summaries | Investigate shared effect/error/alias representations when a new task exposes duplicated rules. First retain independent behavior cases; replace one coherent semantic boundary at a time. R4 |
 | Proof backend | Gruszka's standalone kernel is smaller, but the complete Lean/export/kernel pipeline did not reduce memory | Keep independent kernel checking for its trust value. Stop treating it as a complete Lean frontend replacement. Require allocation or mapping evidence before another compiler experiment. R1 |
 | Source-proof claims | Rust scalar connections have quantified obligations but trust parsing, extraction and semantic rules | Show achieved model connections explicitly. Separate extraction correctness from theorem acceptance; do not erase the remaining source-proof obligation. R1/R4 |
-| Qualification orchestration | Preflight exists, but collection and publication span many workflows and report selectors | Consolidate dependency selection and orchestration around existing collectors. Preserve independent audits. Require safe resume, exact input identities and measured reduction in duplicated runner work. R2 |
+| Qualification orchestration | The affected-evidence coordinator passed qualification; it still occupies a runner while waiting | Keep independent audits. Measure complete runner work and interrupted-collector recovery before claiming lower CI cost. R2 |
+| Native admission inputs | Admission binds every Python tool, including tests whose report selectors evidence publication rewrites | Publish evidence before final admission. Investigate a proven runtime dependency set before narrowing bindings; preserve stale-source, checker and client refusal tests. R2 |
 | Historical evidence maintenance | Historical attempts and current-candidate replays answer different questions | Keep immutable original records and integrity checks. Refresh only affected current reports. Retire redundant collectors only after mapping every acceptance assertion to a replacement. R2 |
 | Packaging and public interfaces | Native, WASM/browser and Python consumers already have package and delivery qualification | Reuse that system. Focus on gaps in installed workflows and truthful interface differences; avoid another release or compatibility layer. R5 |
 

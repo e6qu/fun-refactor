@@ -75,6 +75,9 @@ CI still requires evidence preflight before native tests, static checks and curr
 Freshness proves recorded inputs match; behavior, corruption, archive and replay checks must still pass.
 Historical studies keep their original sources and outcomes. Unbound reports remain labelled `not-source-bound`.
 Native admission and live-agent studies remain separate protocols with their own budgets.
+Publish evidence before final native admission: its current bindings include Python test files whose
+report selectors publication changes. Qualify product controls on the published tree, then collect local receipts.
+Reuse a hosted executable only when its recorded native inputs still match that tree.
 
 For diagnosis, **Evidence preflight** provides the complete changed-input list even on failure.
 Manual **Refresh refinement evidence** groups remain available for reviewed recovery.
