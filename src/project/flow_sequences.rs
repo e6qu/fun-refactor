@@ -22,6 +22,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.sequence_error(node, env, "TypeError");
             return None;
         }
+        if let Some(view) = self.mapping_view(&value.references, env) {
+            return self.mapping_items(node, &view, env);
+        }
         self.exact_list(&value.references, env)
             .map(|value| value.items)
     }
@@ -60,7 +63,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
     }
 
-    fn unpack_target(
+    pub(super) fn unpack_target(
         &mut self,
         target: Node<'t>,
         value: &Element,

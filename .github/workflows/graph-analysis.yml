@@ -16,6 +16,8 @@ on:
       - sdk/python/tests/test_sequence_unpacking.py
       - sdk/python/tests/test_mapping_calls.py
       - sdk/python/tests/test_mapping_operations.py
+      - sdk/python/tests/test_mapping_iteration.py
+      - src/project/control_flow.rs
       - .github/workflows/graph-analysis.yml
 permissions:
   contents: read
@@ -33,6 +35,7 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   evidence:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/evidence-preflight.yml
   behavior:
     runs-on: ubuntu-24.04
@@ -48,6 +51,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14.8'
+      - name: Check authored runtime expectations before compiling
+        run: python3 -B tools/python-contract.py --check-runtime
       - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
       - uses: Swatinem/rust-cache@v2
         with:
@@ -66,10 +71,14 @@ jobs:
       - name: Check response truncation and insufficient metadata budgets
         run: cargo test --locked --test investigation flow_response_budget -- --test-threads=1
       - run: cargo build --locked --bin fr
-      - run: cargo clippy --locked --lib --bin fr -- -D warnings
+        id: binary
       - name: Inspect advertised support
         run: |
           target/debug/fr --json audit
           target/debug/fr capabilities
       - run: python3 -m pip install --require-hashes -r .github/actions/native-tools/python-wheels.txt
       - run: python3 -m pytest -q sdk/python/tests/test_graph_analysis.py sdk/python/tests/test_list_sequences.py sdk/python/tests/test_list_exceptions.py sdk/python/tests/test_sequence_unpacking.py sdk/python/tests/test_mapping_calls.py sdk/python/tests/test_mapping_operations.py sdk/python/tests/test_scalar_assignments.py sdk/python/tests/test_parallel_bindings.py sdk/python/tests/test_module_literals.py sdk/python/tests/test_collection_initialization.py sdk/python/tests/test_shared_named_imports.py::test_wide_named_import_fits_the_existing_response_byte_limit sdk/python/tests/test_call_binding.py sdk/python/tests/test_runtime_effects.py sdk/python/tests/test_finally_flow.py sdk/python/tests/test_exception_handlers.py sdk/python/tests/test_standard_library.py
+      - run: python3 -m pytest -q sdk/python/tests/test_mapping_iteration.py
+        if: always() && steps.binary.outcome == 'success'
+      - run: cargo clippy --locked --lib --bin fr -- -D warnings
+        if: always() && steps.binary.outcome == 'success'

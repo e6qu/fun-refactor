@@ -25,6 +25,7 @@ fn known(kind: &str) -> bool {
             | "LookupError"
             | "ValueError"
             | "TypeError"
+            | "RuntimeError"
             | "Exception"
             | "BaseException"
     )

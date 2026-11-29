@@ -142,6 +142,18 @@ generated-package comparison passed.
 Lean remains the source frontend; the integration does not change proof-check receipts.
 PR 5 and the original M3 timing gate remain open.
 
+The next Python milestone combines dictionary iteration, tuple keys and indexed
+in-place unions in one PR. It includes live views, bounded snapshots, mutation
+and error ordering, nested aliases, SDK decoding and cache invalidation.
+The [coverage guide](docs/analysis-coverage.md#trace-dictionaries-and-variadic-calls) and
+[runtime comparisons](sdk/python/tests/test_mapping_iteration.py) define its bounds.
+The [focused hosted gate](https://github.com/e6qu/fun-refactor/actions/runs/46194859983)
+passed 1,388 existing Python tests, 180 new dictionary tests, native regressions and Clippy.
+[Python qualification](https://github.com/e6qu/fun-refactor/actions/runs/46196216134)
+passed 615 programs, 1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete
+cases and 18 refusals. The affected current evidence, independent publication audits,
+complete-session comparisons and familiar package/project replays passed.
+
 | PR | Complete outcome | Completion gate |
 | --- | --- | --- |
 | 1. Complete graphs and code analysis | Find code and callers, trace values and effects, and explain what a change affects | A feature inventory, graph checks and independent runtime checks cover the promised languages and report unresolved behavior |

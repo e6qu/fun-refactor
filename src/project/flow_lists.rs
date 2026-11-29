@@ -73,12 +73,20 @@ pub(super) struct List {
     pub minimum: usize,
     pub tuple: bool,
     pub keys: Option<Vec<mappings::Key>>,
+    pub view: Option<mappings::View>,
+    pub revision: usize,
     pub uncertain_shape: bool,
 }
 
-struct IndexedList {
-    slots: BTreeMap<String, BTreeSet<usize>>,
-    receiver: Flow,
+pub(super) struct IndexedList {
+    pub slots: BTreeMap<String, BTreeSet<usize>>,
+    pub receiver: Flow,
+}
+
+pub(super) struct Subscript {
+    pub references: References,
+    pub index: Element,
+    pub receiver: Flow,
 }
 
 pub(super) fn through_alias(mut current: Flow, prior: &Flow) -> Flow {
@@ -136,9 +144,14 @@ impl Lists {
                     let uncertain = target.uncertain_shape
                         || list.uncertain_shape
                         || target.keys != list.keys
+                        || target.view != list.view
                         || target.tuple != list.tuple;
                     changed |= uncertain != target.uncertain_shape;
                     target.uncertain_shape = uncertain;
+                    if target.revision != list.revision {
+                        changed |= target.revision != usize::MAX;
+                        target.revision = usize::MAX;
+                    }
                     let minimum = target.minimum.min(list.minimum);
                     changed |= minimum != target.minimum;
                     target.minimum = minimum;
@@ -185,6 +198,11 @@ impl Lists {
                 continue;
             }
             if let Some(list) = self.objects.get(id) {
+                if let Some(view) = &list.view {
+                    if view.kind != mappings::ViewKind::Keys {
+                        pending.push(&view.mapping);
+                    }
+                }
                 for item in &list.items {
                     if item.references.scalar {
                         merge(&mut result, item.flow.clone());
@@ -437,6 +455,8 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 items: values,
                 tuple,
                 keys: None,
+                view: None,
+                revision: 0,
                 uncertain_shape: false,
             },
         );
@@ -453,7 +473,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
         let list = env.lists.borrow().objects.get(refs.ids.first()?).cloned();
         if list.as_ref().is_none_or(|list| {
-            list.minimum != list.items.len() || list.keys.is_some() || list.uncertain_shape
+            list.minimum != list.items.len()
+                || list.keys.is_some()
+                || list.view.is_some()
+                || list.uncertain_shape
         }) {
             self.cutoff("list-sequence-length-unchecked");
             return None;
@@ -620,6 +643,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         list.items.remove(slot);
                         if let Some(keys) = &mut list.keys {
                             keys.remove(slot);
+                            list.revision = list.revision.saturating_add(1);
                         }
                         list.minimum -= 1;
                     }
@@ -774,43 +798,73 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         env: &Environment,
         inserting: bool,
     ) -> Option<IndexedList> {
+        let Some(target) = self.subscript_target(node, env) else {
+            return (!self.normal).then(|| IndexedList {
+                slots: BTreeMap::new(),
+                receiver: Flow::new(),
+            });
+        };
+        Some(self.select_subscript(node, &target, env, inserting))
+    }
+
+    pub(super) fn subscript_target(
+        &mut self,
+        node: Node<'t>,
+        env: &Environment,
+    ) -> Option<Subscript> {
         let value = node.child_by_field_name("value")?;
         let receiver = self.expression(value, env);
         if !self.normal {
-            return Some(IndexedList {
-                slots: BTreeMap::new(),
-                receiver,
-            });
-        }
-        let references = self.list_references(value, env);
-        let ids = references.ids;
-        if ids.is_empty() {
             return None;
         }
-        if references.scalar {
-            self.cutoff("list-binding-type-unchecked");
+        let references = self.list_references(value, env);
+        if references.ids.is_empty() {
+            return None;
         }
-        if node
+        let indices: Vec<_> = node
             .children_by_field_name("subscript", &mut node.walk())
-            .count()
-            != 1
-            || node
+            .collect();
+        let mut values = Vec::new();
+        for index in indices {
+            if index.kind() == "slice" {
+                self.cutoff("list-index-unchecked");
+                return None;
+            }
+            let flow = self.expression(index, env);
+            if !self.normal {
+                return None;
+            }
+            values.push(self.list_element(index, flow, env));
+        }
+        let index = if values.len() == 1
+            && !node
                 .children(&mut node.walk())
                 .any(|child| child.kind() == ",")
         {
-            self.cutoff("list-index-unchecked");
-            return Some(IndexedList {
-                slots: BTreeMap::new(),
-                receiver,
-            });
-        }
-        let index = node.child_by_field_name("subscript")?;
-        self.expression(index, env);
-        if !self.normal {
-            return Some(IndexedList {
-                slots: BTreeMap::new(),
-                receiver,
-            });
+            values.pop()?
+        } else {
+            let flow = self.allocate_sequence(node, values, env, true);
+            self.list_element(node, flow, env)
+        };
+        Some(Subscript {
+            references,
+            index,
+            receiver,
+        })
+    }
+
+    pub(super) fn select_subscript(
+        &mut self,
+        node: Node<'t>,
+        target: &Subscript,
+        env: &Environment,
+        inserting: bool,
+    ) -> IndexedList {
+        let references = &target.references;
+        let ids = references.ids.clone();
+        let receiver = target.receiver.clone();
+        if references.scalar {
+            self.cutoff("list-binding-type-unchecked");
         }
         if ids.iter().any(|id| {
             env.lists
@@ -823,18 +877,22 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 ids,
                 scalar: references.scalar,
             };
-            let selected = self.mapping_slot(node, index, &refs, env, inserting);
-            return Some(IndexedList {
+            let selected = self.mapping_slot(node, &target.index, &refs, env, inserting);
+            return IndexedList {
                 slots: selected,
                 receiver,
-            });
+            };
         }
-        let Some(index_value) = integer_index(index, self.source) else {
+        let index_value = match target.index.facts.key {
+            Some(mappings::Key::Integer(value)) => i64::try_from(value).ok(),
+            _ => None,
+        };
+        let Some(index_value) = index_value else {
             self.cutoff("list-index-unchecked");
-            return Some(IndexedList {
+            return IndexedList {
                 slots: BTreeMap::new(),
                 receiver,
-            });
+            };
         };
         let mut selected = BTreeMap::new();
         let mut invalid = false;
@@ -846,7 +904,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 unknown = true;
                 continue;
             };
-            if list.uncertain_shape {
+            if list.uncertain_shape || list.view.is_some() {
                 self.cutoff("collection-shape-unchecked");
                 unknown = true;
                 continue;
@@ -866,10 +924,30 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         if invalid {
             self.list_error(node, env, "IndexError", selected.is_empty() && !unknown);
         }
-        Some(IndexedList {
+        IndexedList {
             slots: selected,
             receiver,
-        })
+        }
+    }
+
+    pub(super) fn indexed_element(&self, selected: &IndexedList, env: &Environment) -> Element {
+        let mut value = None::<Element>;
+        let heap = env.lists.borrow();
+        for (id, slots) in &selected.slots {
+            if let Some(list) = heap.objects.get(id) {
+                for slot in slots {
+                    if let Some(item) = list.items.get(*slot) {
+                        match &mut value {
+                            Some(value) => {
+                                value.join(item);
+                            }
+                            None => value = Some(item.clone()),
+                        }
+                    }
+                }
+            }
+        }
+        value.unwrap_or_default()
     }
 
     pub(super) fn list_item(&mut self, node: Node<'t>, env: &Environment) -> Option<Flow> {
@@ -1003,7 +1081,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 .borrow()
                 .objects
                 .get(id)
-                .is_some_and(|value| value.tuple || value.uncertain_shape)
+                .is_some_and(|value| value.tuple || value.view.is_some() || value.uncertain_shape)
         }) {
             self.cutoff("tuple-method-unchecked");
             return Some(Flow::new());
@@ -1121,17 +1199,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return Some(self.extend(self.element_flow(&result, env), node, "list-method-result"));
         }
         let addition = if method == "extend" {
-            let refs = &values[0].references;
-            if refs.ids.len() != 1 || refs.scalar {
-                self.cutoff("list-extend-source-unchecked");
+            let Some(items) = self.sequence_items(node, &values[0], env) else {
                 return Some(Flow::new());
-            }
-            let heap = env.lists.borrow();
-            let list = &heap.objects[refs.ids.first().unwrap()];
-            if list.minimum != list.items.len() {
-                self.cutoff("list-extend-length-unchecked");
-            }
-            list.items.clone()
+            };
+            items
         } else {
             values
         };
@@ -1254,6 +1325,8 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         items,
                         tuple: parameter.kind == calls::Kind::VarArgs,
                         keys,
+                        view: None,
+                        revision: 0,
                         uncertain_shape: false,
                     },
                 );
@@ -1396,11 +1469,13 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                             },
                             |modules| modules.resolve(file, &text),
                         );
-                        if target == "builtins.dict"
-                            || text == "dict"
-                                && self
-                                    .modules
-                                    .is_some_and(|modules| modules.standard_enabled("builtins"))
+                        if matches!(
+                            target.as_str(),
+                            "builtins.dict" | "builtins.list" | "builtins.tuple"
+                        ) || matches!(text.as_str(), "dict" | "list" | "tuple")
+                            && self
+                                .modules
+                                .is_some_and(|modules| modules.standard_enabled("builtins"))
                         {
                             found = true;
                             break;
