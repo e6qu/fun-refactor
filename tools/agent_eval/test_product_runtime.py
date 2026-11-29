@@ -95,7 +95,7 @@ class ProductRuntimeTests(unittest.TestCase):
                         key = profile + '/' + task + '/' + setup
                         records[key] = {'passed': True, 'complete_workflow': True, 'session_accounting': True,
                             'independent_patch_replay': True, 'study': 'P5-initial', 'profile': profile,
-                            'task': task, 'setup': setup, 'live_model_calls': 0, 'upstream_forwarding': False,
+                            'task': task, 'setup': setup, 'environment': 'local-workstation', 'live_model_calls': 0, 'upstream_forwarding': False,
                             'scripted_requests': 2, 'scripted_errors': 0, 'implementation': {'fixed': 'input'},
                             'qualified_run': '123', 'archive_sha256': seeds[task]['receipt']['archive_sha256'],
                             'fr_sha256': binaries['fr']['sha256'], 'client_sha256': binaries[settings['client']]['sha256'],
@@ -104,7 +104,7 @@ class ProductRuntimeTests(unittest.TestCase):
                             'python_runtime': {'executable_sha256': checkers['python']['sha256'],
                                 'requirements_sha256': runtime.common.digest(native.NATIVE_REQUIREMENTS),
                                 'packages': native.server_packages()},
-                            'resources': {'limits': {'wall_seconds': 60, 'rss_bytes': 805306368, 'cpu_seconds': 25,
+                            'resources': {'limits': {'wall_seconds': 60, 'rss_bytes': plan.task_limits(task, admission=True)['rss_bytes'], 'cpu_seconds': 25,
                                 'disk_bytes': 67108864, 'transcript_bytes': 131072}, 'exit_code': 0, 'stop_reason': None,
                                 'monitor_error': None, 'launch_error': None, 'elapsed_seconds': 10,
                                 'sampled_aggregate_rss_bytes': 500000000, 'sampled_cpu_seconds': 3,
@@ -114,12 +114,23 @@ class ProductRuntimeTests(unittest.TestCase):
                 def validate(rows):
                     return runtime.validate_receipts(rows, binaries, seeds, '123', 'P5-initial', checkers)
                 self.assertEqual(validate(records)['admitted_combinations'], 24)
+                proof_key = next(key for key in records if '/clamp-proof/' in key)
+                proof = records[proof_key]
+                proof['resources']['sampled_aggregate_rss_bytes'] = plan.PROOF_RSS_BYTES - runtime.RESERVE_BYTES
+                self.assertEqual(validate(records)['admitted_combinations'], 24)
+                for peak, ceiling in ((plan.PROOF_RSS_BYTES - runtime.RESERVE_BYTES + 1, plan.PROOF_RSS_BYTES),
+                                      (500000000, 805306368)):
+                    changed = copy.deepcopy(records)
+                    changed[proof_key]['resources']['sampled_aggregate_rss_bytes'] = peak
+                    changed[proof_key]['resources']['limits']['rss_bytes'] = ceiling
+                    with self.subTest(peak=peak, ceiling=ceiling), self.assertRaises(ValueError):
+                        validate(changed)
                 key = next(iter(records))
                 missing = copy.deepcopy(records)
                 missing.pop(key)
                 with self.assertRaisesRegex(ValueError, 'all 24'):
                     validate(missing)
-                for field, value in (('session_accounting', False), ('task', 'another-task'),
+                for field, value in (('session_accounting', False), ('environment', 'github-hosted'), ('task', 'another-task'),
                                      ('implementation', {}), ('archive_sha256', 'stale'),
                                      ('client_sha256', 'stale'), ('client_context_reserve_bytes', 0)):
                     changed = copy.deepcopy(records)

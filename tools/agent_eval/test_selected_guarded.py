@@ -10,6 +10,14 @@ from agent_eval import selected_guarded as guarded
 
 
 class GuardedAttemptChecks(unittest.TestCase):
+    def test_only_explicit_proof_profile_can_raise_guard_memory(self):
+        with patch.dict(guarded.os.environ, {'FR_LOCAL_PROOF_PROFILE': 'inherited'}):
+            self.assertNotIn('FR_LOCAL_PROOF_PROFILE', guarded.workload_environment({'rss_bytes': 768 * 1024**2}))
+            self.assertEqual(guarded.workload_environment({'rss_bytes': 1536 * 1024**2})['FR_LOCAL_PROOF_PROFILE'],
+                             'proof-1536-mib-v1')
+            with self.assertRaisesRegex(ValueError, 'unknown proof'):
+                guarded.workload_environment({'rss_bytes': 2 * 1024**3})
+
     def test_unadmitted_plan_cannot_start_a_native_client(self):
         with tempfile.TemporaryDirectory() as temporary:
             plan = Path(temporary) / 'plan.json'

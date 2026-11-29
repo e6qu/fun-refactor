@@ -567,6 +567,11 @@ def attempt(plan_path, attempt_id):
     rows = [row for row in value['schedule']['attempts'] if row['id'] == attempt_id]
     require(len(rows) == 1, 'attempt is not in the frozen milestone schedule')
     row = rows[0]
+    if milestone in PRODUCT_STUDIES:
+        from .product_plan import task_limits
+        expected = {task: task_limits(task) for task in value['schedule']['requirements']['tasks']}
+        require(value.get('task_limits') == expected, 'frozen task resource profiles changed')
+        limits = expected[row['task']]
     with_fr = row['setup'] == 'fr' or milestone in PROOF_DIAGNOSTICS | ALGORITHM_TASKS
     output = plan_path.parent / 'attempts' / attempt_id
     output.mkdir(parents=True, exist_ok=False)

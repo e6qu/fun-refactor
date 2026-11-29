@@ -141,3 +141,20 @@ fn framework_reader_boundaries_match_application_report() {
         .unwrap()
         .contains(&json!(boundary)));
 }
+
+#[test]
+fn filtered_capabilities_and_audit_share_the_same_qualification_contract() {
+    let output = Command::new(FR)
+        .args(["--json", "capabilities", "--capability", "rename", "--lang", "python"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let rows: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["languages"].as_array().unwrap().len(), 1);
+    let report = audit("capabilities");
+    let rename = report["report"]["cells"].as_array().unwrap().iter()
+        .find(|row| row["capability"] == "rename").unwrap();
+    assert_eq!(rows[0]["qualification"], rename["qualification"]);
+    assert!(rename["qualification"]["checks"].as_array().unwrap().len() >= 2);
+}

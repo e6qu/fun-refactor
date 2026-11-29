@@ -1,5 +1,8 @@
 //! What this tool can do, for each language.
 
+mod qualification;
+pub use qualification::Qualification;
+
 use crate::lang::{Language, LanguageClass};
 use serde::{Deserialize, Serialize};
 
@@ -591,6 +594,7 @@ pub fn support(capability: Capability, language: Language) -> Support {
 pub struct Row {
     pub capability: &'static str,
     pub command: &'static str,
+    pub qualification: Qualification,
     pub languages: Vec<(&'static str, Support)>,
 }
 
@@ -601,6 +605,7 @@ pub fn matrix() -> Vec<Row> {
         .map(|capability| Row {
             capability: capability.label(),
             command: capability.command(),
+            qualification: capability.qualification(),
             languages: Language::ALL
                 .iter()
                 .map(|language| (language.name(), support(*capability, *language)))

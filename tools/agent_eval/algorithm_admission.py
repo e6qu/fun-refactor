@@ -53,6 +53,16 @@ def admission(study):
             'by_condition': conditions is not None, 'requirements': requirements}
 
 
+def control_limits(args):
+    if args.study in PRODUCT_STUDIES:
+        from .product_plan import task_limits
+        seed = json.loads((args.inputs / 'seed.json').read_text())
+        require(seed['task'] in prepare(ROOT, args.study)['requirements']['tasks'],
+                'admit a task from the selected product round')
+        return task_limits(seed['task'], admission=True)
+    return dict(CONTROL_LIMITS)
+
+
 def server_packages():
     text = NATIVE_REQUIREMENTS.read_text()
     versions = re.findall(r'/websockets-([0-9.]+)-py3-none-any\.whl --hash=sha256:[0-9a-f]{64}', text)
@@ -279,7 +289,7 @@ def child(args):
             argv += ['--config', 'openai_base_url=' + json.dumps(endpoint + '/v1')]
         with (args.output / 'native.stdout').open('xb') as stdout, (args.output / 'native.stderr').open('xb') as stderr:
             result = host.run(argv, stdin, stdout, stderr, project, env=env, cwd=project,
-                              **{**CONTROL_LIMITS, 'wall_seconds': 45})
+                              **{**control_limits(args), 'wall_seconds': 45})
         require(result['exit_code'] == 0 and result['stop_reason'] is None and not errors and len(requests) == 2
                 and provider.COMPLETE.encode() in (args.output / 'native.stdout').read_bytes(),
                 'complete native admission failed; inspect private records without raising limits')
@@ -308,6 +318,11 @@ def child(args):
             **({'task': seed['task']} if spec['kind'] == 'product' else {})})
 
 
+def admission_environment(args):
+    from .selected_guarded import workload_environment
+    return workload_environment(control_limits(args))
+
+
 def observe(args):
     require(sys.platform == 'darwin' and args.guard == GUARD, 'use the required local workstation guard')
     require(all(path.is_file() for path in (args.fr, args.client, args.controls, args.lean_root / 'bin/lake',
@@ -324,12 +339,13 @@ def observe(args):
     command = ['python3', str(args.guard), sys.executable, '-B', '-m', 'agent_eval.algorithm_admission', 'guarded']
     for name in ('fr', 'client', 'lean-root', 'inputs', 'controls', 'output', 'guard', 'profile', 'study', 'setup'):
         command += ['--' + name, str(getattr(args, name.replace('-', '_')))]
+    limits = control_limits(args)
     sampler, previous = IndependentSampler(args.output), host.sample
     host.sample = sampler
     try:
         with (args.output / 'controller.stdout').open('xb') as stdout, (args.output / 'controller.stderr').open('xb') as stderr:
             resources = host.run(command, b'', stdout, stderr, args.output,
-                                 env=dict(os.environ), cwd=ROOT, **CONTROL_LIMITS)
+                                 env=admission_environment(args), cwd=ROOT, **limits)
     finally:
         host.sample = previous
     common.save(args.output / 'resources.json', resources)
@@ -337,9 +353,9 @@ def observe(args):
     detail = json.loads((args.output / 'child.json').read_text()) if (args.output / 'child.json').is_file() else {'passed': False}
     passed = (detail['passed'] and resources['exit_code'] == 0 and resources['stop_reason'] is None
               and resources['monitor_error'] is None and resources['launch_error'] is None
-              and resources['sampled_aggregate_rss_bytes'] <= CONTROL_LIMITS['rss_bytes'] - RESERVE_BYTES)
+              and resources['sampled_aggregate_rss_bytes'] <= limits['rss_bytes'] - RESERVE_BYTES)
     summary = {**detail, 'passed': passed, 'profile': args.profile, 'live_model_calls': 0,
-        'study': args.study, 'setup': args.setup,
+        'study': args.study, 'setup': args.setup, 'environment': 'local-workstation',
         'python_runtime': python_runtime,
         'upstream_forwarding': False, 'fr_sha256': common.digest(args.fr), 'client_sha256': common.digest(args.client),
         'guard_sha256': common.digest(args.guard), 'archive_sha256': common.digest(args.inputs / 'original.tar.gz'),

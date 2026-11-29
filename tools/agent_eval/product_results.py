@@ -12,8 +12,8 @@ from . import selected_local as local, selected_public as public, selected_tasks
 from .selected_plan import ROOT, encoded, prepare, require
 
 
-def resource_pass(resources):
-    limits = plan.LIMITS
+def resource_pass(resources, task=None):
+    limits = plan.LIMITS if task is None else plan.task_limits(task)
     return (type(resources.get('exit_code')) is int and resources['exit_code'] == 0 and
             all(name in resources and resources[name] is None for name in ('stop_reason', 'monitor_error', 'launch_error')) and
             all(report.finite(resources.get(name)) and resources[name] <= ceiling for name, ceiling in {
@@ -55,7 +55,7 @@ def export(plan_path, review, destination):
         measured = plan_path.parent / 'attempt-monitors' / identity / 'resources.json'
         require(common.digest(measured) == record['complete_attempt_resources_sha256'] and
                 json.loads(measured.read_text()) == resources and record['elapsed_seconds'] == resources['elapsed_seconds'] and
-                resources['limits'] == {'wall_seconds': 150, 'rss_bytes': plan.LIMITS['rss_bytes'], 'cpu_seconds': 75,
+                resources['limits'] == {'wall_seconds': 150, 'rss_bytes': plan.task_limits(record['task'])['rss_bytes'], 'cpu_seconds': 75,
                     'disk_bytes': plan.LIMITS['disk_bytes'], 'transcript_bytes': plan.LIMITS['transcript_bytes']},
                 'keep the original complete-attempt measurement and limits')
         stream = directory / 'native.stdout'
@@ -89,7 +89,7 @@ def export(plan_path, review, destination):
             'patch_delivered': record['patch_delivered'], 'patch_sha256': record['patch_sha256'],
             'checking_inputs_preserved': not record['checking_input_changes'],
             'accounting_complete': accounted and not record['collection_errors'] and not record['error'],
-            'resource_stop': resources['stop_reason'] or (None if resource_pass(resources) else 'incomplete-resource-measurement'),
+            'resource_stop': resources['stop_reason'] or (None if resource_pass(resources, record['task']) else 'incomplete-resource-measurement'),
             'elapsed_seconds': record['elapsed_seconds'], 'usage': public.sum_counts(values), 'cost': None,
             'fr_contribution': actions, 'failure_summary': note}
         receipts[identity] = {'record_sha256': reviewed['record_sha256'], 'resources': resources,

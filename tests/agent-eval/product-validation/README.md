@@ -29,10 +29,10 @@ receive the same task, settings, limits and checking commands. Rotate setup orde
 profile, task and repetition. Run serially in fresh application state.
 
 Keep the complete attempt at 150 seconds, including preparation, checking, accounting
-and delivery, with a ten-second finishing reserve. Preserve the existing 768 MiB
-attempt memory, 75 sampled CPU seconds, 512 MiB workspace growth and 1 MiB transcript
+and delivery, with a ten-second finishing reserve. Use 768 MiB attempt memory for non-proof tasks and the approved 1.5 GiB for proof tasks.
+Preserve 75 sampled CPU seconds, 512 MiB workspace growth and 1 MiB transcript
 limits. The workstation's outer limits remain stricter where applicable, including
-its 180-second ceiling, 1 GiB aggregate RSS, 2 GiB target ceiling and 64 GiB free disk.
+its 180-second ceiling, 1 GiB aggregate RSS outside the explicit proof exception, 2 GiB target ceiling and 64 GiB free disk.
 Builds, full gates, task preparation and independent grading run on GitHub.
 Credentials, prompts and raw client transcripts remain local.
 
@@ -89,7 +89,7 @@ records and the checker source used to produce the independent verdicts.
 The initial round uses `selected_local` and `selected_guarded`, with the existing
 `algorithm_admission` scripted provider. Admission requires all 24 combinations of
 agent, task and setup to finish checking, patch delivery and accounting without a
-model call. Each admission keeps a 128 MiB memory reserve within its 768 MiB ceiling.
+model call. Each admission keeps a 128 MiB memory reserve within its task-specific ceiling.
 The live freeze binds these receipts, the task seeds, native binaries and hosted checks.
 No hosted control or passing protocol test authorizes a model call by itself.
 
@@ -105,9 +105,37 @@ below its 64 GiB disk floor. Cleanup restored that capacity on November 19. With
 non-proof checks passed before the proof check reached 807 MiB aggregate RSS and
 stopped at the unchanged 768 MiB ceiling. The remaining 17 checks were not started.
 Private process records retain the failure; further memory investigation belongs on
-hosted runners. All 24 checks still need to pass before calls. Full builds and
+hosted runners. All 24 current local checks still need to pass before calls. Full builds and
 independent grading stay on GitHub.
 
 The [hosted memory diagnostic](memory/README.md) retains the original stop, both
 platform measurements and a replay audit. ARM macOS checking alone takes 589–605 MiB;
 the final Linux run also retains a memory refusal. The native admission block remains.
+
+## Proof resource profile
+
+The user approved up to 1.5 GiB for proof workloads on November 29, 2026.
+The committed `proof-1536-mib-v1` revision applies equally to both tool setups and every selected agent.
+Only the two scheduled proof tasks use that ceiling. Unknown tasks refuse; other tasks retain 768 MiB.
+Admission keeps 128 MiB unused, so a proof rehearsal must stay at or below 1,408 MiB sampled aggregate RSS.
+The complete process tree includes controller, client and Lean workers. This is a sampled bound, not a claim about unsampled peaks.
+
+Rehearsals retain 60 seconds, 25 sampled CPU seconds, 64 MiB disk growth and 128 KiB transcript output.
+Live attempts retain 150 seconds, 75 sampled CPU seconds, 512 MiB disk growth and 1 MiB transcript output.
+The finishing reserve, 96-slot schedule, serial execution, grading and no-retry rules remain unchanged.
+No live slot has run under either profile. A higher ceiling is not a memory optimization.
+
+The [original protocol](memory/native-768-protocol.json) and [original failure](memory/native-stop.json) remain immutable.
+Old receipts cannot pass under the new profile. Freeze new inputs and obtain all 24 current local receipts before live calls.
+Local proof controllers explicitly select `FR_LOCAL_PROOF_PROFILE=proof-1536-mib-v1` for the required guard.
+They clear that flag for non-proof tasks. The default workstation ceiling remains 1 GiB.
+The guard retains its 180-second deadline, serial lock, CPU throttle, disk floor and target limit.
+A guard or process-monitor refusal stops local work; use hosted qualification without claiming local admission.
+
+The existing `Unfamiliar product tasks` workflow accepts `native_admission=true` on explicit dispatch.
+It first qualifies the task archives and independent checker, then runs the 24 native scripted workflows serially.
+Each uses a fresh client state, fixed reference patch, public checks, patch replay and session accounting.
+It retains sampled resource attribution and stops at the first failure, preserving every unstarted combination.
+Hosted receipts identify their source and binaries and explicitly report `local_admission=false`.
+They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
+The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

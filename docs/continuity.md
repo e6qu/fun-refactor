@@ -7,6 +7,10 @@ Use the [coverage guides](README.md#find-supporting-details) for supported behav
 
 ## Starting state
 
+[PR #661](https://github.com/e6qu/fun-refactor/pull/661) merged affected-evidence orchestration and the completion roadmap.
+Its qualification refreshed four stale reports and retained 37 current reports. All 150 executed PR checks passed.
+The coordinator still occupies a runner while waiting; lower total CI cost remains unproven.
+
 [PR #659](https://github.com/e6qu/fun-refactor/pull/659) merged dictionary iteration and live views,
 tuple keys and indexed in-place updates as one feature. Its qualification passed 615 programs,
 1,230 paired cases and 2,701 SDK checks, retaining 352 incomplete cases and 18 refusals.
@@ -20,9 +24,10 @@ Lean remains the frontend; full-Std reference export remains unqualified at that
 ## Operational blockers
 
 The [product comparison](../tests/agent-eval/product-validation/README.md) remains at 0 of 96 live attempts.
-Six native non-proof checks passed; the proof check stopped above its unchanged 768 MiB ceiling,
+The original run passed six native non-proof checks; its proof check stopped above the recorded 768 MiB ceiling,
 leaving 17 rehearsals unstarted. All 24 must pass on the candidate before calls.
-R1 owns the resource-profile decision and complete admission. Hosted Gruszka success does not admit native clients.
+The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
+R1 still requires current local receipts. Hosted Gruszka or native integration checks do not admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
 The local guard previously refused because process monitoring was unavailable.
@@ -32,9 +37,9 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-R2 qualification automation is the current implementation package while native admission remains blocked.
+R1 support qualification and usable proof admission are the current implementation package.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
-Complete its hosted qualification before treating R2's cost and recovery gates as met.
+Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
 Use the [portable skill](../skills/fr/SKILL.md) where fr supports the task.
 The [proof guide](agent-formalization.md), [checked workflow](agent-workflow-guide.md)

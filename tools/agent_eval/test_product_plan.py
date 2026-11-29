@@ -71,6 +71,8 @@ class ProductPlanTests(unittest.TestCase):
         path = self.root / product.DIRECTORY / 'protocol.json'
         original = json.loads(path.read_text())
         changes = [lambda value: value['limits'].update(wall_seconds=300),
+                   lambda value: value['proof_limits'].update(rss_bytes=2 * 1024**3),
+                   lambda value: value['native_admission']['proof_control_limits'].update(wall_seconds=120),
                    lambda value: value['limits'].update(parallel_attempts=True),
                    lambda value: value.update(retry_failed_slots=True),
                    lambda value: value.update(maximum_live_attempts=192),
@@ -81,6 +83,28 @@ class ProductPlanTests(unittest.TestCase):
             path.write_text(json.dumps(altered))
             with self.assertRaises(ValueError):
                 product.campaign(self.root)
+
+    def test_proof_revision_changes_only_memory_and_preserves_original_failure(self):
+        original = json.loads((self.root / product.DIRECTORY / 'memory/native-768-protocol.json').read_text())
+        current, _ = product.configuration(self.root)
+        expected = copy.deepcopy(original)
+        expected['resource_revision'] = product.RESOURCE_REVISION
+        expected['proof_limits'] = {**original['limits'], 'rss_bytes': 1536 * 1024**2}
+        expected['native_admission']['proof_control_limits'] = {
+            **original['native_admission']['control_limits'], 'rss_bytes': 1536 * 1024**2}
+        expected['workstation']['proof_rss_bytes'] = 1536 * 1024**2
+        self.assertEqual(current, expected)
+        stop = json.loads((self.root / product.DIRECTORY / 'memory/native-stop.json').read_text())
+        self.assertEqual((stop['passed'], stop['failed'], stop['unstarted']), (6, 1, 17))
+        self.assertEqual(stop['cases'][-1]['resources']['limits']['rss_bytes'], 768 * 1024**2)
+        for phase, tasks in product.TASKS.items():
+            for index, task in enumerate(tasks):
+                for admission in (False, True):
+                    limits = product.task_limits(task, admission=admission)
+                    self.assertEqual(limits['rss_bytes'], (1536 if index == 3 else 768) * 1024**2)
+                    self.assertEqual(limits['wall_seconds'], 60 if admission else 150)
+        with self.assertRaisesRegex(ValueError, 'unknown product task'):
+            product.task_limits('invented-proof')
 
     def test_validation_refuses_before_opening_its_task_definitions(self):
         path = self.root / product.DIRECTORY / 'validation/tasks.json'

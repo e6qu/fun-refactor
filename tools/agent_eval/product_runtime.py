@@ -16,7 +16,8 @@ CONTROL_LIMITS = {'wall_seconds': 60, 'rss_bytes': 768 * 1024**2, 'cpu_limit_sec
 RESERVE_BYTES = 128 * 1024**2
 ADMISSION = {'conditions': ['files', 'fr'], 'complete_workflow_required': True,
              'session_accounting_required': True, 'independent_patch_replay_required': True,
-             'client_context_reserve_bytes': RESERVE_BYTES, 'control_limits': CONTROL_LIMITS}
+             'client_context_reserve_bytes': RESERVE_BYTES, 'control_limits': CONTROL_LIMITS,
+             'proof_control_limits': {**CONTROL_LIMITS, 'rss_bytes': plan.PROOF_RSS_BYTES}}
 
 
 def checkers_path():
@@ -148,9 +149,12 @@ def validate_receipts(receipts, binaries, seeds, qualified_run, study, checkers)
                 'sampled_cpu_seconds': 25, 'sampled_disk_growth_bytes': CONTROL_LIMITS['disk_bytes'],
                 'transcript_bytes': CONTROL_LIMITS['transcript_bytes']}
     for key, (profile, task, setup) in expected.items():
+        limits = plan.task_limits(task, admission=True)
+        ceilings['sampled_aggregate_rss_bytes'] = limits['rss_bytes'] - RESERVE_BYTES
         row = receipts[key]
         require(all(row.get(name) is True for name in ('passed', 'complete_workflow', 'session_accounting', 'independent_patch_replay')) and
                 row.get('study') == study and row.get('profile') == profile and row.get('task') == task and row.get('setup') == setup and
+                row.get('environment') == 'local-workstation' and
                 row.get('live_model_calls') == 0 and row.get('upstream_forwarding') is False and
                 row.get('scripted_requests') == 2 and row.get('scripted_errors') == 0, 'incomplete native product admission: ' + key)
         require(row.get('implementation') == implementation and row.get('qualified_run') == qualified_run and
@@ -161,7 +165,7 @@ def validate_receipts(receipts, binaries, seeds, qualified_run, study, checkers)
                 row.get('python_runtime') == runtime and row.get('client_context_reserve_bytes') == RESERVE_BYTES,
                 'native admission source, tools, seed or resource policy changed: ' + key)
         resources = row['resources']
-        require(resources['limits'] == {'wall_seconds': 60, 'rss_bytes': CONTROL_LIMITS['rss_bytes'],
+        require(resources['limits'] == {'wall_seconds': 60, 'rss_bytes': limits['rss_bytes'],
                 'cpu_seconds': 25, 'disk_bytes': CONTROL_LIMITS['disk_bytes'], 'transcript_bytes': CONTROL_LIMITS['transcript_bytes']} and
                 resources['exit_code'] == 0 and all(resources[name] is None for name in ('stop_reason', 'monitor_error', 'launch_error')),
                 'native admission was interrupted or its limits changed')
@@ -182,5 +186,6 @@ def attach_freeze(value, runtime, inputs, study):
     value['fr_build'] = local.verified_fr_build(value['source'], value['binaries']['fr']['sha256'], runtime['fr_build'])
     value['controls'] = receipt
     value['resource_monitor'] = contract()
+    value['task_limits'] = {task: plan.task_limits(task) for task in value['schedule']['requirements']['tasks']}
     value['admission'] = validate_receipts(json.loads(runtime['admission'].read_text()), value['binaries'],
         value['seeds'], receipt['run'], study, value['checkers'])

@@ -18,6 +18,22 @@ LIMITS = {'wall_seconds': 150, 'rss_bytes': 768 * 1024**2,
           'disk_bytes': 512 * 1024**2, 'cpu_limit_seconds': 75,
           'transcript_bytes': 1024**2, 'parallel_attempts': 1}
 
+PROOF_RSS_BYTES = 1536 * 1024**2
+RESOURCE_REVISION = 'proof-1536-mib-v1'
+
+
+def task_limits(task, *, admission=False):
+    """Choose by a known task family, equally for both setups; never infer from argv."""
+    require(task in {name for tasks in TASKS.values() for name in tasks}, 'unknown product task resource profile')
+    if admission:
+        from .product_runtime import CONTROL_LIMITS
+        limits = dict(CONTROL_LIMITS)
+    else:
+        limits = {key: value for key, value in LIMITS.items() if key != 'parallel_attempts'}
+    if task in (TASKS['initial'][3], TASKS['validation'][3]):
+        limits['rss_bytes'] = PROOF_RSS_BYTES
+    return limits
+
 
 def read(root, path):
     return json.loads((root / path).read_text())
@@ -104,8 +120,11 @@ def configuration(root):
             protocol['client_finish_seconds'] == 10 and
             protocol['retry_failed_slots'] is False, 'product comparison limits or retry policy changed')
     require(protocol['workstation'] == {'wall_seconds': 180, 'rss_bytes': 1024**3,
-            'target_bytes': 2 * 1024**3, 'free_disk_bytes': 64 * 1024**3},
+            'target_bytes': 2 * 1024**3, 'free_disk_bytes': 64 * 1024**3, 'proof_rss_bytes': PROOF_RSS_BYTES},
             'preserve the outer workstation limits')
+    require(protocol.get('resource_revision') == RESOURCE_REVISION and
+            protocol.get('proof_limits') == {**LIMITS, 'rss_bytes': PROOF_RSS_BYTES},
+            'freeze the approved proof-only memory revision before measurement')
     require(protocol.get('native_admission') == ADMISSION, 'preserve complete native admission before calls')
     return protocol, original
 

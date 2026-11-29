@@ -41,9 +41,10 @@ The coverage guides own exact supported forms, examples and checks:
 Read current support with `fr capabilities` and `fr --json audit`.
 Keep their changing totals out of this plan.
 
-Gruszka checks generated proof packages under the approved 1 GiB hosted ceiling.
+Gruszka generated-package qualification passed under its recorded 1 GiB hosted ceiling.
 Lean still supplies elaboration and tactics. The complete pipeline did not reduce memory use.
-[Native admission](tests/agent-eval/product-validation/README.md#preparation-and-grading) remains blocked under its separate 768 MiB protocol.
+[Native admission](tests/agent-eval/product-validation/README.md#preparation-and-grading) now has an approved 1.5 GiB proof profile.
+Its original 768 MiB failure remains recorded. Current local admission still requires all 24 receipts.
 No live attempt in the 96-slot product comparison has run.
 [Earlier results](docs/evaluations.md#historical-agent-milestones) establish no general agent time or cost savings.
 
@@ -51,7 +52,8 @@ No live attempt in the 96-slot product comparison has run.
 
 Start with R1's support inventory and proof admission. Use the existing guides and capability registry;
 add missing task-level obligations without building another competing catalog.
-R2 is the next implementation package and can proceed while native admission is blocked.
+R2 orchestration passed end-to-end qualification in [#661](https://github.com/e6qu/fun-refactor/pull/661).
+Its runner-cost and interrupted-collector recovery gates remain open.
 Run R3's initial comparison as soon as admission passes, before choosing another broad coverage expansion.
 Use its findings and advertised gaps to select R4. Freeze that implementation before R3's reserved validation round.
 R5 qualifies the integrated release after these decisions and checks.
@@ -65,8 +67,8 @@ Keep their evidence together and preserve the protocol order.
 
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
-| R1. Support contract and usable proof admission | Open; native admission blocked | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
-| R2. Repeatable qualification at controlled CI cost | Orchestration implemented; qualification in progress | One affected-evidence workflow produces audited, fresh reports before the full gate |
+| R1. Support contract and usable proof admission | Inventory linked; revised proof admission pending | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
+| R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
@@ -83,9 +85,10 @@ and a proof covering source semantics. Record the existing Rust scalar connectio
 Keep broader extraction and source-proof obligations open until their own checks pass.
 
 Resolve native proof admission with complete client, controller, frontend, exporter and checker measurements.
-First review the resource profile: the hosted Gruszka approval did not change native admission.
-A proposed 1 GiB native profile must preserve a usable reserve, comparable conditions and all other explicit limits.
-Freeze any approved protocol revision before measurement and retain the original failed 768 MiB results.
+The approved proof ceiling is 1.5 GiB, with the existing 128 MiB admission reserve.
+Non-proof attempts retain 768 MiB; both tool setups use the same task profile.
+The [profile revision](tests/agent-eval/product-validation/README.md#proof-resource-profile) preserves all other study limits.
+Freeze it before measurement and retain the original failed 768 MiB results.
 Do not raise workstation limits or reinterpret an old result under a new protocol.
 All 24 native rehearsals must pass on the candidate before live calls.
 

@@ -563,4 +563,5 @@ fn the_capability_matrix_is_answerable() {
     let ws = workspace(&[("a.py", "def add(x: int) -> int:\n    return x\n")]);
     let matrix = json(&ws.capabilities());
     assert!(!matrix.as_array().unwrap().is_empty());
+    assert_eq!(matrix, serde_json::to_value(fun_refactor::capabilities::matrix()).unwrap());
 }

@@ -76,7 +76,8 @@ Do not introduce a universal language engine before a second concrete profile de
 
 The hosted 1 GiB experiment resolved a ceiling failure by changing the ceiling.
 It did not establish memory reduction or native-agent admission.
-The next decision concerns the complete workflow budget and reserve, followed by admission on the candidate.
+The approved 1.5 GiB proof profile retains a 128 MiB admission reserve.
+It still needs complete current admission; the higher ceiling does not establish a memory reduction.
 The [memory record](../tests/agent-eval/product-validation/memory/README.md) owns the measurements.
 
 If that workflow still fails, attribute peak memory across frontend imports, export, kernel and orchestration.

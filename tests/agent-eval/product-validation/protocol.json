@@ -36,12 +36,16 @@
     "wall_seconds": 180,
     "rss_bytes": 1073741824,
     "target_bytes": 2147483648,
-    "free_disk_bytes": 68719476736
+    "free_disk_bytes": 68719476736,
+    "proof_rss_bytes": 1610612736
   },
   "profile_policy": "Use the selected-agents high-reasoning profiles for all four P5 tasks; original M3 settings stay unchanged.",
   "retry_failed_slots": false,
   "native_admission": {
-    "conditions": ["files", "fr"],
+    "conditions": [
+      "files",
+      "fr"
+    ],
     "complete_workflow_required": true,
     "session_accounting_required": true,
     "independent_patch_replay_required": true,
@@ -49,6 +53,13 @@
     "control_limits": {
       "wall_seconds": 60,
       "rss_bytes": 805306368,
+      "cpu_limit_seconds": 25,
+      "disk_bytes": 67108864,
+      "transcript_bytes": 131072
+    },
+    "proof_control_limits": {
+      "wall_seconds": 60,
+      "rss_bytes": 1610612736,
       "cpu_limit_seconds": 25,
       "disk_bytes": 67108864,
       "transcript_bytes": 131072
@@ -68,5 +79,14 @@
   "validation": {
     "required_release": "validation-release.json",
     "rule": "Freeze implementation and initial-round decision before opening validation source; refuse a release that changes during validation."
+  },
+  "resource_revision": "proof-1536-mib-v1",
+  "proof_limits": {
+    "wall_seconds": 150,
+    "rss_bytes": 1610612736,
+    "disk_bytes": 536870912,
+    "cpu_limit_seconds": 75,
+    "transcript_bytes": 1048576,
+    "parallel_attempts": 1
   }
 }
