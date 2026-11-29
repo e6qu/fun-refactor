@@ -68,6 +68,8 @@ def summary(state, output):
 def execute(args):
     require(os.environ.get('GITHUB_ACTIONS') == 'true', 'execute qualification on GitHub; local execution is disabled')
     require(os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch', 'qualification execution needs an explicit dispatch')
+    require(os.environ.get('GITHUB_RUN_ATTEMPT') == '1',
+            'do not rerun the coordinator; dispatch explicit resume with its retained checkpoint')
     repository = os.environ['GITHUB_REPOSITORY']
     branch = os.environ['GITHUB_REF_NAME']
     require(os.environ['GITHUB_REF'].startswith('refs/heads/') and branch != 'main', 'use a working branch')

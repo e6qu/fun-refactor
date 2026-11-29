@@ -24,7 +24,7 @@ class GitHub:
         self.base = 'repos/' + repository
 
     def api(self, path, payload=None):
-        command = ['gh', 'api', self.base + '/' + path]
+        command = ['gh', 'api', self.base + ('/' + path if path else '')]
         kwargs = {'capture_output': True, 'timeout': 60}
         if payload is not None:
             command += ['--method', 'POST', '--input', '-']

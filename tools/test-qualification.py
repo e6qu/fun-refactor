@@ -1,9 +1,11 @@
 """Exercise qualification planning, interrupted dispatch and publication boundaries."""
 import copy
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import qualification_plan as planner
 from qualification_runner import Runner, new_state, validate_state, verify_run
@@ -152,6 +154,13 @@ class FakeGitHub:
 
 
 class Execution(unittest.TestCase):
+    def test_coordinator_rerun_refuses_before_dispatch_or_checkpoint_replacement(self):
+        command = planner.load('qualify-evidence')
+        with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                                     'GITHUB_RUN_ATTEMPT': '2'}):
+            with self.assertRaisesRegex(ValueError, 'do not rerun the coordinator'):
+                command.execute(None)
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

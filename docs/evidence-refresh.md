@@ -46,6 +46,7 @@ gh workflow run qualify-evidence.yml --ref YOUR_BRANCH \
 ```
 
 For the refinement wrapper, pass the saved run ID as `collection_run`.
+Use a new dispatch with that checkpoint; GitHub's **Re-run jobs** cannot resume the coordinator.
 Successful stages retain their authenticated run IDs; pending work continues without recollection.
 A failed stage gets one further attempt only through explicit resume.
 The coordinator preserves dispatch intent before contacting GitHub, so a lost response cannot cause a blind duplicate.
