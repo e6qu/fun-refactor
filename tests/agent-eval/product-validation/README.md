@@ -138,4 +138,6 @@ Each uses a fresh client state, fixed reference patch, public checks, patch repl
 It retains sampled resource attribution and stops at the first failure, preserving every unstarted combination.
 Hosted receipts identify their source and binaries and explicitly report `local_admission=false`.
 They cannot substitute for the exact local guard, client binaries and environment required by the live freeze.
+The first hosted run [stopped during client initialization](memory/hosted-setup-stop.json):
+its isolated Codex home was missing. This setup failure retains 23 unstarted cases and establishes no proof-resource result.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

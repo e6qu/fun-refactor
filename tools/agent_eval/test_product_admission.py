@@ -9,6 +9,20 @@ from . import product_admission as admission, product_plan as plan
 
 
 class ProductAdmissionTests(unittest.TestCase):
+    def test_native_clients_receive_existing_isolated_empty_homes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for setup in ('files', 'fr'):
+                directory = root / setup
+                directory.mkdir()
+                with patch.dict(admission.os.environ, CODEX_HOME='/must-not-use', OPENAI_API_KEY='must-not-copy'):
+                    env = admission.native_environment(directory)
+                home = Path(env['CODEX_HOME'])
+                self.assertEqual(home, directory / 'home/.codex')
+                self.assertTrue(home.is_dir())
+                self.assertEqual(list(home.iterdir()), [])
+                self.assertNotIn('OPENAI_API_KEY', env)
+
     def test_failed_client_setup_preserves_all_unstarted_cases(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

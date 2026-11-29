@@ -16,6 +16,14 @@ from .selected_native_probe import packages
 from .selected_plan import ROOT, prepare, require
 
 
+def native_environment(directory):
+    """Give each rehearsal fresh client state, including Codex's required home."""
+    env = packages.environment(directory)
+    Path(env['CODEX_HOME']).mkdir(mode=0o700)
+    env.update(PYTHONPATH=str(ROOT / 'tools'), PYTHONDONTWRITEBYTECODE='1')
+    return env
+
+
 class Sampler:
     def __init__(self, path):
         self.path = path
@@ -85,8 +93,7 @@ def run(fr, inputs, controls, lean_root, output):
             profile, task, setup = identity.split('/')
             directory = output / identity
             directory.mkdir(parents=True)
-            env = packages.environment(directory)
-            env.update(PYTHONPATH=str(ROOT / 'tools'), PYTHONDONTWRITEBYTECODE='1')
+            env = native_environment(directory)
             limits = plan.task_limits(task, admission=True)
             command = [sys.executable, '-B', '-m', 'agent_eval.algorithm_admission', 'guarded',
                        '--fr', str(fr), '--client', str(clients[schedule['profiles'][profile]['client']]),
