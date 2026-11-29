@@ -105,7 +105,7 @@ def execute(args):
         state['final_preflight'] = final
         require(final['passed'], 'published evidence is still stale; preserve this run and review the remaining dependencies')
         state['status'] = 'qualified'
-        if args.run_ci:
+        if args.run_ci or state.get('ci'):
             runner.request_ci()
     except BaseException as error:
         state['status'] = 'stopped'

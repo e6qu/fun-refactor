@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -233,6 +234,34 @@ class Execution(unittest.TestCase):
         runner.request_ci()
         self.assertEqual(len(self.github.dispatches), 1)
         self.assertEqual(runner.state['ci']['run_id'], 1)
+
+    def test_cli_resume_recovers_existing_ci_without_repeating_the_flag(self):
+        state = self.state()
+        self.runner(state).execute()
+        state['ci'] = {'title': 'fr-qualification-999-ci-1',
+                       'revision': self.github.tip, 'run_id': 0}
+        self.github.dispatch('ci.yml', {'qualification_id': state['ci']['title']})
+        # The POST succeeded, but the prior coordinator never saved its response.
+        state['status'] = 'stopped'
+        state['error'] = 'lost dispatch response'
+        self.github.runs[999] = {**self.github.runs[1], 'id': 999, 'status': 'completed'}
+        self.github.api = lambda path: {'default_branch': 'main'}
+        self.github.artifact = lambda run_id, name: copy.deepcopy(state)
+        command = planner.load('qualify-evidence')
+        args = SimpleNamespace(resume_run=999, output=self.checkpoint, concurrency=1, run_ci=False)
+        environment = {'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                       'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_REPOSITORY': REPOSITORY,
+                       'GITHUB_REF_NAME': BRANCH, 'GITHUB_REF': 'refs/heads/' + BRANCH}
+        with patch.dict(os.environ, environment, clear=True), \
+                patch.object(command, 'GitHub', return_value=self.github), \
+                patch.object(command, 'git'), \
+                patch.object(command.preflight, 'compute', return_value=report(state='current')):
+            command.execute(args)
+        saved = json.loads(self.checkpoint.read_text())
+        self.assertEqual(saved['status'], 'qualified')
+        self.assertEqual(saved['ci']['run_id'], 2)
+        self.assertEqual(len(self.github.dispatches), 2)
+        self.assertNotIn('error', saved)
 
     def test_final_ci_invisible_dispatch_preserves_intent(self):
         self.github.visibility = False
