@@ -44,20 +44,20 @@ Keep their changing totals out of this plan.
 Gruszka generated-package qualification passed under its recorded 1 GiB hosted ceiling.
 Lean still supplies elaboration and tactics. The complete pipeline did not reduce memory use.
 [Native admission](tests/agent-eval/product-validation/README.md#preparation-and-grading) now has an approved 1.5 GiB proof profile.
-Its original 768 MiB failure remains recorded. Current local admission still requires all 24 receipts.
-All 24 [hosted release rehearsals](tests/agent-eval/product-validation/memory/hosted-release-admission.json) passed.
-Local verification stopped at the workstation's 64 GiB free-disk floor; hosted receipts cannot replace that gate.
+Its original 768 MiB failure remains recorded. All 24 hosted and all 24
+[local release rehearsals](tests/agent-eval/product-validation/memory/README.md#native-workflow-qualification) passed.
+Local admission resumed after authorized cache cleanup restored the required disk headroom; no limits changed.
 No live attempt in the 96-slot product comparison has run.
 [Earlier results](docs/evaluations.md#historical-agent-milestones) establish no general agent time or cost savings.
 
 ## Next work
 
-Finish R1's local proof admission after restoring workstation disk capacity.
+Prepare R3's initial comparison freeze using the admitted candidate and current receipt bindings.
 The support inventory links semantic boundaries, checks and remaining owners across the public interfaces.
 Retain its declared-check status: linked tests alone do not establish passing candidate evidence.
 R2 orchestration passed end-to-end qualification in [#661](https://github.com/e6qu/fun-refactor/pull/661).
 Its runner-cost and interrupted-collector recovery gates remain open.
-Run R3's initial comparison as soon as admission passes, before choosing another broad coverage expansion.
+Run the authorized R3 initial comparison before choosing another broad coverage expansion.
 Use its findings and advertised gaps to select R4. Freeze that implementation before R3's reserved validation round.
 R5 qualifies the integrated release after these decisions and checks.
 
@@ -70,7 +70,7 @@ Keep their evidence together and preserve the protocol order.
 
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
-| R1. Support contract and usable proof admission | Inventory linked; hosted rehearsals passed; local pending | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
+| R1. Support contract and usable proof admission | Inventory linked; hosted and local admission passed | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
@@ -93,8 +93,9 @@ The [profile revision](tests/agent-eval/product-validation/README.md#proof-resou
 Freeze it before measurement and retain the original failed 768 MiB results.
 Do not raise workstation limits or reinterpret an old result under a new protocol.
 All 24 native rehearsals must pass on the candidate before live calls.
-The hosted release run passed, including its six proof rehearsals. Complete all 24 local cases after the disk floor is restored;
-bind the current tools, source and fresh qualified archives. Earlier partial local receipts cannot substitute.
+The hosted and [local release runs](tests/agent-eval/product-validation/memory/README.md#native-workflow-qualification)
+each passed all 24 cases, including six proof rehearsals. Local receipts bind the current tools, source and qualified archives.
+Revalidate these bindings when freezing live work; earlier partial local receipts cannot substitute.
 
 Investigate another compiler or allocator only after allocation or mapping evidence identifies a plausible saving.
 Two failed diagnostic cycles require a hypothesis review. A repeated refusal keeps admission blocked;

@@ -12,6 +12,13 @@ Its six proof cases sampled 1,137.4–1,195.3 MiB aggregate RSS, below the 1,408
 Non-proof peaks stayed below 506.1 MiB. Every case retained the original CPU, time, disk and output limits.
 These scripted results establish hosted integration. Local admission and the live comparison remain separate gates.
 
+All 24 [local release rehearsals](local-release-admission.json) also passed on the recorded candidate.
+The six proof peaks were 753.3–940.3 MiB; non-proof peaks stayed below 443.1 MiB.
+The complete receipt validator checked source, tools, Python packages, guard, qualified archives and the resource reserve.
+Local admission resumed after authorized cleanup of 8.1 GiB of regenerable Go cache restored the 64 GiB disk floor.
+No resource limit changed. Shared implementation bindings appear once in the record; restoring them in each receipt
+reproduces the validator's canonical digest. Raw native streams remain private. Live attempts remain at 0/96.
+
 | Retained record | Outcome and scope |
 | --- | --- |
 | [Client home](hosted-setup-stop.json) | Setup failure before task execution |
@@ -22,6 +29,7 @@ These scripted results establish hosted integration. Local admission and the liv
 | [Sandbox qualification](hosted-sandbox-qualified.json) | Workspace writes allowed, outside writes and network access refused, temporary profiles removed |
 | [Debug-build CPU stop](hosted-debug-cpu-stop.json) | Five workflows passed, one exceeded the original CPU limit, eighteen remained unstarted |
 | [Release qualification](hosted-release-admission.json) | All 24 hosted workflows passed; no local admission or live model calls |
+| [Local release admission](local-release-admission.json) | All 24 local workflows and complete receipt validation passed; no live model calls |
 
 ## Original 768 MiB experiment
 

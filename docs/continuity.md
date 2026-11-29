@@ -30,8 +30,9 @@ The [product comparison](../tests/agent-eval/product-validation/README.md) remai
 The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
 This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
 The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
-R1 still requires all 24 current local receipts. The guard stopped input verification when free disk fell below 64 GiB.
-Restore capacity before resuming local admission. Hosted Gruszka or native integration checks do not admit local client binaries.
+All 24 [local release receipts](../tests/agent-eval/product-validation/memory/local-release-admission.json) passed validation
+after authorized cache cleanup restored disk headroom. They bind the source, qualified archives, local tools and guard.
+Revalidate those bindings at the live freeze; hosted checks alone cannot admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
 Use the mandatory guard with working process monitoring for local rehearsals.
@@ -40,7 +41,7 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-Finish R1's local admission before freezing R3's initial live round.
+Prepare R3's initial live-round freeze from the admitted candidate; admission itself does not authorize paid calls.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.

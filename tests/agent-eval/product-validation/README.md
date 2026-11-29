@@ -100,8 +100,9 @@ private checker image and grades all 48 original patches. A valid patch delivere
 remains a failed complete attempt. Neither exporter nor grader starts a model session.
 
 All 24 [hosted release rehearsals](memory/hosted-release-admission.json) passed on the recorded candidate.
-Local verification stopped when free disk fell below the required 64 GiB floor.
-Restore capacity and obtain all 24 current local receipts before calls; an earlier partial local result cannot substitute.
+All 24 [local release receipts](memory/local-release-admission.json) also passed validation on the recorded candidate.
+The disk-floor stop was resolved by authorized cache cleanup, without changing limits.
+Revalidate source and runtime bindings at the live freeze; an earlier partial local result cannot substitute.
 The [memory record](memory/README.md) retains the original ceiling failures, platform diagnostics and current hosted qualification.
 Full builds and independent grading stay on GitHub.
 

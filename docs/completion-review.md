@@ -81,7 +81,7 @@ Do not introduce a universal language engine before a second concrete profile de
 The hosted 1 GiB experiment resolved a ceiling failure by changing the ceiling.
 It did not establish memory reduction or native-agent admission.
 The approved 1.5 GiB proof profile retains a 128 MiB admission reserve.
-All 24 hosted release rehearsals passed. Local admission remains pending at the workstation disk floor.
+All 24 hosted and all 24 local release rehearsals passed after disk headroom was restored.
 The higher ceiling does not establish a memory reduction.
 The [memory record](../tests/agent-eval/product-validation/memory/README.md) owns the measurements.
 
