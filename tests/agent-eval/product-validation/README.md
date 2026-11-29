@@ -153,4 +153,6 @@ The later [command stop](memory/hosted-command-stop.json) reached HTTP tool-resu
 Its matching macOS case passed; 23 local cases remained unstarted. That does not identify the Linux failure.
 Use `native_environment_only=true` to diagnose the pinned Linux sandbox with a fixed command and no provider requests.
 This single job skips builds, task preparation and grading. It records failures without changing host policy or granting admission.
+The first diagnostic found the missing Bubblewrap resource. Hosted product setup now installs it from the same
+checksum-pinned Codex release and checks sandbox startup before any task rehearsal.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.

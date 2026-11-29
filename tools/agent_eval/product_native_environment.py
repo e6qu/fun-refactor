@@ -9,6 +9,22 @@ from .product_admission import native_environment
 from .selected_native_probe import packages
 from .selected_plan import ROOT, require
 
+BWRAP = {
+    'version': '0.164.0', 'executable': 'bwrap',
+    'url': 'https://github.com/openai/codex/releases/download/rust-v0.164.0/bwrap-x86_64-unknown-linux-musl.tar.gz',
+    'digest': {'algorithm': 'sha256', 'encoding': 'hex',
+               'value': '60cd1c139823eabac2e4544cc75081d02af5100cfd276efa378dd48a123e109d'},
+    'member': 'bwrap-x86_64-unknown-linux-musl', 'unpacked_bytes': 513520, 'companions': {},
+}
+
+
+def install_sandbox(binary, client):
+    require(os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'linux',
+            'install sandbox resources only on a Linux GitHub runner')
+    require(client['version'] == BWRAP['version'], 'sandbox resource must match the pinned Codex release')
+    installed = packages.install(BWRAP, binary.parent / 'codex-resources')
+    return common.digest(installed)
+
 
 def probe(binary, output):
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'linux',
@@ -33,6 +49,7 @@ def probe(binary, output):
     summary = {'schema': 'fr-product-native-environment-1', 'passed': passed,
                'local_admission': False, 'live_model_calls': 0, 'source_commit': os.environ['GITHUB_SHA'],
                'run': os.environ['GITHUB_RUN_ID'], 'client_sha256': common.digest(binary),
+               'sandbox_resource_sha256': common.digest(binary.parent / 'codex-resources/bwrap'),
                'kernel_settings': settings, 'resources': resources}
     common.save(output / 'summary.json', summary)
     require(passed, 'hosted sandbox cannot start the fixed command; inspect retained prerequisite diagnostics')
@@ -45,6 +62,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'linux',
             'install diagnostic clients only on a Linux GitHub runner')
-    binary = packages.install(plan.prepare(ROOT, 'P5-initial')['clients']['codex'],
-                              args.output.resolve().parent / 'environment-codex')
+    client = plan.prepare(ROOT, 'P5-initial')['clients']['codex']
+    binary = packages.install(client, args.output.resolve().parent / 'environment-codex')
+    install_sandbox(binary, client)
     probe(binary, args.output.resolve())

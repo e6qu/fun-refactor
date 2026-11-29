@@ -15,6 +15,8 @@ class NativeEnvironmentTests(unittest.TestCase):
                 output = Path(temporary) / 'probe'
                 binary = Path(temporary) / 'codex'
                 binary.write_bytes(b'pinned client')
+                (binary.parent / 'codex-resources').mkdir()
+                (binary.parent / 'codex-resources/bwrap').write_bytes(b'pinned sandbox resource')
                 def run(command, stdin, out, err, directory, *, env, **limits):
                     self.assertEqual(command[1:4], ['sandbox', '--permission-profile', ':workspace'])
                     self.assertEqual(command[-2:], ['/bin/printf', 'FR_SANDBOX_READY\n'])
@@ -45,6 +47,26 @@ class NativeEnvironmentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Linux GitHub runner'):
                 diagnostic.probe(Path('/client'), Path('/output'))
         run.assert_not_called()
+
+    def test_sandbox_resource_is_pinned_and_installed_next_to_its_matching_client(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'codex'
+            def install(entry, destination):
+                self.assertEqual(entry['digest']['value'],
+                                 '60cd1c139823eabac2e4544cc75081d02af5100cfd276efa378dd48a123e109d')
+                self.assertEqual(destination, binary.parent / 'codex-resources')
+                destination.mkdir()
+                path = destination / entry['executable']
+                path.write_bytes(b'archive identity already checked by the shared installer')
+                return path
+            with patch.dict(diagnostic.os.environ, GITHUB_ACTIONS='true'), \
+                    patch.object(diagnostic.sys, 'platform', 'linux'), \
+                    patch.object(diagnostic.packages, 'install', side_effect=install) as installer:
+                with self.assertRaisesRegex(ValueError, 'match the pinned Codex release'):
+                    diagnostic.install_sandbox(binary, {'version': 'other'})
+                installer.assert_not_called()
+                digest = diagnostic.install_sandbox(binary, {'version': '0.164.0'})
+                self.assertEqual(digest, diagnostic.common.digest(binary.parent / 'codex-resources/bwrap'))
 
 
 if __name__ == '__main__':

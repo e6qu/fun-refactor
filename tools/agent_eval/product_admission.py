@@ -88,6 +88,9 @@ def run(fr, inputs, controls, lean_root, output):
                    for name, entry in schedule['clients'].items()}
         summary['client_sha256'] = {name: common.digest(path) for name, path in clients.items()}
         summary['client_component_sha256'] = {'codex-code-mode-host': common.digest(clients['codex'].parent / 'codex-code-mode-host')}
+        from .product_native_environment import install_sandbox, probe
+        summary['client_component_sha256']['bwrap'] = install_sandbox(clients['codex'], schedule['clients']['codex'])
+        summary['sandbox_prerequisite'] = probe(clients['codex'], output / 'sandbox-prerequisite')
         for identity in rows:
             rows[identity] = {'status': 'running'}
             profile, task, setup = identity.split('/')

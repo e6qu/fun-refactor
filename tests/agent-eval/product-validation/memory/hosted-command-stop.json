@@ -35,5 +35,18 @@
     "guard_sha256": "db41349f7a0c186a7eaa462d1c31d61e6ab538412b0aaba82ed3b722bb173b3a"
   },
   "hypothesis_review": "The command succeeds on macOS. Before changing client settings or replaying full hosted qualification, isolate Linux sandbox startup with the pinned client, an empty home and a fixed printf command. Keep the workspace sandbox and all task limits.",
+  "sandbox_diagnostic": {
+    "source_commit": "4ffe3df6ac00e68e1c39c791bbe722f6fa84c725",
+    "run": "46293458832",
+    "live_model_calls": 0,
+    "command": "codex sandbox --permission-profile :workspace --cd PROJECT -- /bin/printf FR_SANDBOX_READY",
+    "exit_code": 101,
+    "stop_reason": null,
+    "elapsed_seconds": 0.028104308000003186,
+    "sampled_aggregate_rss_bytes": 0,
+    "sampling_note": "The command exited before a process sample. Zero sampled RSS does not establish zero memory use.",
+    "reason": "The pinned Linux client cannot find a system bwrap or a bundled codex-resources/bwrap. The client installer installed the executable and code-mode host but omitted this sandbox prerequisite.",
+    "correction": "Install the checksum-pinned Bubblewrap resource from the same Codex release, then repeat only the prerequisite diagnostic before full qualification. Host policy and the workspace sandbox remain unchanged."
+  },
   "decision": "Preserve the hosted stop and partial local result. Diagnose prerequisites with one hosted job and no model requests; do not infer a proof-memory failure."
 }
