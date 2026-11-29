@@ -2,6 +2,10 @@ name: Unfamiliar product tasks
 on:
   workflow_dispatch:
     inputs:
+      native_environment_only:
+        description: Diagnose the pinned Linux sandbox without builds, task preparation or model calls
+        type: boolean
+        default: false
       native_admission:
         description: Run all 24 hosted native rehearsals after independent task qualification
         type: boolean
@@ -31,7 +35,38 @@ concurrency:
   group: product-validation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native-environment:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_environment_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/
+            !/tests/agent-eval/opencode/
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.10'
+      - name: Check the exact sandbox without a provider or task
+        env:
+          PYTHONPATH: tools
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -B -m agent_eval.product_native_environment --output "$RUNNER_TEMP/product-native-environment"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: product-native-environment
+          path: |
+            ${{ runner.temp }}/product-native-environment/summary.json
+            ${{ runner.temp }}/product-native-environment/sandbox.stdout
+            ${{ runner.temp }}/product-native-environment/sandbox.stderr
+          retention-days: 30
   protocol:
+    if: ${{ !inputs.native_environment_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -51,7 +86,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: >-
           python3 -B -m unittest agent_eval.test_product_plan agent_eval.test_product_report
-          agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_product_admission agent_eval.test_selected_plan agent_eval.test_selected_grading
+          agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_product_admission agent_eval.test_product_native_environment agent_eval.test_selected_plan agent_eval.test_selected_grading
           agent_eval.test_selected_local agent_eval.test_algorithm_admission agent_eval.test_selected_guarded
           agent_eval.test_selected_provider
       - name: Check public task-checker syntax
@@ -73,6 +108,7 @@ jobs:
           path: ${{ runner.temp }}/r1-dogfood/dogfood.json
           retention-days: 30
   task-controls:
+    if: ${{ !inputs.native_environment_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:

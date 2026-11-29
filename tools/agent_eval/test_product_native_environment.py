@@ -1,0 +1,51 @@
+"""Sandbox diagnostics must preserve failure without changing host policy."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from . import product_native_environment as diagnostic
+
+
+class NativeEnvironmentTests(unittest.TestCase):
+    def test_probe_preserves_failure_and_uses_the_workspace_sandbox_without_credentials(self):
+        for exit_code, stdout in ((1, b''), (0, b''), (0, b'FR_SANDBOX_READY\n')):
+            with self.subTest(exit_code=exit_code, stdout=stdout), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / 'probe'
+                binary = Path(temporary) / 'codex'
+                binary.write_bytes(b'pinned client')
+                def run(command, stdin, out, err, directory, *, env, **limits):
+                    self.assertEqual(command[1:4], ['sandbox', '--permission-profile', ':workspace'])
+                    self.assertEqual(command[-2:], ['/bin/printf', 'FR_SANDBOX_READY\n'])
+                    self.assertEqual(stdin, b'')
+                    self.assertNotIn('OPENAI_API_KEY', env)
+                    self.assertNotIn('GITHUB_TOKEN', env)
+                    self.assertEqual(env['CODEX_HOME'], str(output / 'home/.codex'))
+                    out.write(stdout)
+                    err.write(b'fixed sandbox diagnostic')
+                    return {'exit_code': exit_code, 'stop_reason': None}
+                with patch.dict(diagnostic.os.environ, GITHUB_ACTIONS='true', GITHUB_RUN_ID='123',
+                                GITHUB_SHA='a' * 40, OPENAI_API_KEY='never copy', GITHUB_TOKEN='never copy'), \
+                        patch.object(diagnostic.sys, 'platform', 'linux'), \
+                        patch.object(diagnostic.host, 'run', side_effect=run):
+                    if exit_code or not stdout:
+                        with self.assertRaisesRegex(ValueError, 'cannot start'):
+                            diagnostic.probe(binary, output)
+                    else:
+                        self.assertTrue(diagnostic.probe(binary, output)['passed'])
+                summary = json.loads((output / 'summary.json').read_text())
+                self.assertEqual(summary['passed'], exit_code == 0 and bool(stdout))
+                self.assertFalse(summary['local_admission'])
+                self.assertEqual(summary['live_model_calls'], 0)
+                self.assertEqual((output / 'sandbox.stderr').read_bytes(), b'fixed sandbox diagnostic')
+
+    def test_workstation_cannot_launch_hosted_diagnostics(self):
+        with patch.object(diagnostic.sys, 'platform', 'darwin'), patch.object(diagnostic.host, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'Linux GitHub runner'):
+                diagnostic.probe(Path('/client'), Path('/output'))
+        run.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

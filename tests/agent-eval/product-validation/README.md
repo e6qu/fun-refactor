@@ -149,4 +149,8 @@ Product scripts use the existing 45-second native-client budget for shell comple
 The observer, client, CPU, disk and output limits remain unchanged. These synthetic probes establish no task or proof admission.
 The corrected HTTP adapter passed bounded native exchanges, including a yielded command.
 Those probes do not replace complete task admission.
+The later [command stop](memory/hosted-command-stop.json) reached HTTP tool-result validation but lacked the completion marker.
+Its matching macOS case passed; 23 local cases remained unstarted. That does not identify the Linux failure.
+Use `native_environment_only=true` to diagnose the pinned Linux sandbox with a fixed command and no provider requests.
+This single job skips builds, task preparation and grading. It records failures without changing host policy or granting admission.
 The proof task checks executable Lean directly; it does not use a source translator or Gruszka exporter.
