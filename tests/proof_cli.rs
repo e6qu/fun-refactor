@@ -111,6 +111,32 @@ fn proof_discovery_reports_scope_and_refuses_ambiguous_or_unsupported_sources() 
         .contains("ambiguous"));
     assert!(!root.path().join(".fr/new-draft").exists());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+    std::fs::create_dir_all(root.path().join(".lake/packages/dependency")).unwrap();
+    let excluded = "-- fr:spec missing.rs::absent @ deadbeef\ndef irrelevant := 1\n";
+    std::fs::write(
+        root.path().join(".lake/packages/dependency/Generated.lean"),
+        excluded,
+    )
+    .unwrap();
+    std::fs::write(root.path().join("lakefile.lean"), excluded).unwrap();
+    let scoped = run(
+        root.path(),
+        &[
+            "--no-ignore",
+            "proof",
+            "list",
+            ".",
+            "--limit",
+            "8",
+            "--bytes",
+            "8192",
+        ],
+    );
+    assert!(scoped.status.success(), "{}", report(&scoped));
+    let scoped = report(&scoped);
+    sdk_report("ProofTargets", &scoped);
+    assert_eq!(scoped["discovery"]["files"], 1);
+    assert_eq!(scoped["discovery"]["source_evidence_fresh"], true);
     std::fs::write(&path, "theorem broken : :=\n").unwrap();
     let unsupported = run(root.path(), &list);
     assert!(!unsupported.status.success());

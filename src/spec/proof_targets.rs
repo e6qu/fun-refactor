@@ -73,11 +73,13 @@ pub(super) fn inspect(source: &str) -> Result<Source> {
     for (index, command) in commands.iter().copied().enumerate() {
         match command.kind() {
             "namespace" => {
-                let name = command
-                    .child_by_field_name("name")
-                    .context("namespace lacks a name")?;
+                // A hidden `_name` gives every dotted component this field.
+                let mut name_cursor = command.walk();
+                let mut names = command.children_by_field_name("name", &mut name_cursor);
+                let first = names.next().context("namespace lacks a name")?;
+                let last = names.last().unwrap_or(first);
                 scopes.push(namespace.clone());
-                namespace = qualified(&namespace, &source[name.byte_range()]);
+                namespace = qualified(&namespace, &source[first.start_byte()..last.end_byte()]);
             }
             "section" => scopes.push(namespace.clone()),
             "end" => {
@@ -139,9 +141,7 @@ pub(super) fn inspect(source: &str) -> Result<Source> {
         });
     }
 
-    // The layout scanner consumes some line comments before the first tactic.
-    // Recover marker lines from the source, excluding parsed literals and block
-    // comments so their text can never become an editable region.
+    // Layout scanning consumes leading line comments; recover markers outside literals.
     let mut opaque = Vec::new();
     let mut pending = vec![parsed.root()];
     while let Some(node) = pending.pop() {
@@ -333,6 +333,21 @@ mod tests {
         );
         assert_eq!(resolve(&source, "identity").unwrap().marker, "root");
         assert_eq!(resolve(&source, "Nested.other").unwrap().marker, "identity");
+    }
+
+    #[test]
+    fn dotted_namespace_components_and_absolute_names_remain_complete() {
+        let source = format!("namespace Outer.Inner\n{}namespace _root_.Other.«Dotted.name»\n{}end _root_.Other.«Dotted.name»\nend Outer.Inner\n", theorem("identity", "first"), theorem("identity", "second"));
+        let names = inspect(&source)
+            .unwrap()
+            .regions
+            .into_iter()
+            .map(|region| region.name)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            ["Outer.Inner.identity", "Other.«Dotted.name».identity"]
+        );
     }
 
     #[test]

@@ -1549,7 +1549,7 @@ pub fn formal_goals(
                 .map(|region| (file.clone(), region.name)),
         );
     }
-    let report = check(&root, inputs, respect_ignore)?;
+    let report = check(&root, &files, respect_ignore)?;
     let discovery = ProofDiscovery {
         status: if !regions.is_empty() {
             "targets-found"
@@ -1898,7 +1898,6 @@ fn prepare_proof(root: &Path, target: &str, proof_path: &Path) -> Result<ProofPl
     let path = root.join(&spec);
     let original = crate::vfs::read_to_string(&path)?;
     let proof_source = crate::vfs::read_to_string(proof_path)?;
-    // Preserve each line's relative indentation when inserting tactics into `by`.
     let proof = proof_source.trim_matches(['\r', '\n']);
     if proof.trim().is_empty() || proof.len() > 65_536 {
         bail!("proof tactics must contain between 1 and 65536 UTF-8 bytes.");
@@ -2039,8 +2038,7 @@ fn check_prepared_proof(
         checker_passed,
     )?;
     if checker_passed {
-        // Other proof regions may still contain disclosed debt. Reject warnings
-        // in this draft without making every other theorem a prerequisite.
+        // Reject this draft's warnings while allowing disclosed debt in other regions.
         diagnostics.retain(|diagnostic| diagnostic.draft_location.is_some());
     }
     let passed = proof_submission_admitted(
@@ -5230,8 +5228,8 @@ mod tests {
 
     #[test]
     fn proof_diagnostics_locate_the_draft_and_retain_goals_after_many_assumptions() {
-        let proof = "\r\n\r\n  have «名» : True := by trivial\r\n  unknown_step\r\n";
-        let model = "theorem claim : True := by\n  -- fr:proof-begin claim\n    have «名» : True := by trivial\n    unknown_step\n  -- fr:proof-end claim\n";
+        let proof = "\r\n\r\n  have α : True := by trivial\r\n  unknown_step\r\n";
+        let model = "theorem claim : True := by\n  -- fr:proof-begin claim\n    have α : True := by trivial\n    unknown_step\n  -- fr:proof-end claim\n";
         let checked = format!("{}{}", "-- checked prelude\n".repeat(30), model);
         let prepared = super::ProofPlan {
             spec: PathBuf::from("specs/Claim.lean"),
