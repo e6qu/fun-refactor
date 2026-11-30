@@ -81,7 +81,7 @@ Keep their evidence together and preserve the protocol order.
 | R1. Support contract and usable proof admission | Inventory linked; hosted and local admission passed | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Initial 48 graded; revise decision recorded; validation locked | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
-| R4. Complete the missing product workflows | Existing-package proof route qualified; evidence publication pending; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
+| R4. Complete the missing product workflows | Existing-package proof route and affected evidence qualified; full PR gate and other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission

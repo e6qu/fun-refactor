@@ -32,15 +32,22 @@ The checks cover namespace and section identity, duplicate short names, Unicode 
 End-to-end controls use fresh and moved packages, both Lake configuration formats and the target returned by discovery.
 They exercise goal inspection, invalid-proof rejection, accepted checking, checked delivery, undo/redo and independent Git patch reversal/replay.
 The Python SDK parses the same native discovery, task, state and attempt reports.
-Affected-evidence publication and the PR's full CI gate remain separate requirements.
+The PR's full CI gate remains a separate requirement.
 
 Development qualification retained its failures:
 [the first run](https://github.com/e6qu/fun-refactor/actions/runs/46465963201) exposed marker comments consumed by Lean's layout scanner;
 [the second](https://github.com/e6qu/fun-refactor/actions/runs/46470051902) exposed dotted namespace fields and unsupported synthetic Unicode identifiers.
 [The third](https://github.com/e6qu/fun-refactor/actions/runs/46480969369) passed the complete new package route, resolver, SDK and skill checks,
 but retained one assertion for the old fixture character. The fixture correction preserves the Unicode location check.
-The [source-language, scalar and authoring controls](https://github.com/e6qu/fun-refactor/actions/runs/46480874523) all passed.
+The [source-language, scalar and authoring controls](https://github.com/e6qu/fun-refactor/actions/runs/46486431768) all passed on the same implementation.
 These are implementation checks, separate from the initial-study diagnostic budget and reserved agent validation.
+
+The [affected-evidence qualification](https://github.com/e6qu/fun-refactor/actions/runs/46488253224)
+passed all 22 stages on their first attempts, publishing audited reports and passing final preflight:
+41 current source-bound reports and six reports without source bindings.
+Its coordinator elapsed time was 7,352 seconds; this is neither aggregate runner work nor billed cost.
+It establishes no reduction in CI cost. Integrating main's later release metadata kept 40 source-bound reports current;
+the saved-answer report binds the SDK version, so release integration requires a fresh measurement of that family.
 
 These deterministic controls do not establish an agent benefit.
 The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
