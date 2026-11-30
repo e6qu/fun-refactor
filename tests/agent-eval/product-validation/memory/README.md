@@ -17,7 +17,10 @@ The six proof peaks were 753.3–940.3 MiB; non-proof peaks stayed below 443.1 M
 The complete receipt validator checked source, tools, Python packages, guard, qualified archives and the resource reserve.
 Local admission resumed after authorized cleanup of 8.1 GiB of regenerable Go cache restored the 64 GiB disk floor.
 No resource limit changed. Shared implementation bindings appear once in the record; restoring them in each receipt
-reproduces the validator's canonical digest. Raw native streams remain private. Live attempts remain at 0/96.
+reproduces the validator's canonical digest. Raw native streams remain private.
+The later [initial comparison](../initial/README.md) completed 48 slots without a memory stop;
+its largest sampled aggregate RSS was 937.5 MiB. This observation does not establish a memory reduction
+or replace the larger hosted admission measurements. The approved proof ceiling remains 1.5 GiB.
 
 | Retained record | Outcome and scope |
 | --- | --- |
@@ -125,7 +128,7 @@ requires unfinished and incorrect proofs to fail. The [completed comparison](202
 did not demonstrate a usable reduction: ARM macOS measured 599–606 MiB baseline
 and 605–617 MiB with immediate purging; Linux's candidate stopped at 775 MiB.
 Do not adopt the setting or retry native admission. The original records above,
-resource limits and 0/96 live-attempt count remain unchanged.
+resource limits and then-current 0/96 live-attempt count remain part of that original record.
 
 ## Upstream toolchain result
 
