@@ -15,7 +15,7 @@ fn retained_structural_migration_preserves_compiled_results_and_exact_reversal()
         .args([
             "tools/structural-change-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/qualification-46273776829-structural-change",
+            "tests/agent-eval/results/qualification-46488253224-structural-change",
         ])
         .output()
         .unwrap();
