@@ -5268,7 +5268,7 @@ mod tests {
         assert_eq!(context.context_omitted_lines, 6);
         let unicode = context.draft_location.as_ref().unwrap();
         assert_eq!((unicode.line, unicode.column), (3, 1));
-        assert!(unicode.source_excerpt.as_ref().unwrap().contains('名'));
+        assert!(unicode.source_excerpt.as_ref().unwrap().contains('α'));
     }
 
     #[test]

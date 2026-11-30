@@ -32,6 +32,14 @@ End-to-end controls use fresh and moved packages, both Lake configuration format
 They exercise goal inspection, invalid-proof rejection, accepted checking, checked delivery, undo/redo and independent Git patch reversal/replay.
 The Python SDK parses the same native discovery, task, state and attempt reports.
 
+Development qualification retained its failures:
+[the first run](https://github.com/e6qu/fun-refactor/actions/runs/46465963201) exposed marker comments consumed by Lean's layout scanner;
+[the second](https://github.com/e6qu/fun-refactor/actions/runs/46470051902) exposed dotted namespace fields and unsupported synthetic Unicode identifiers.
+[The third](https://github.com/e6qu/fun-refactor/actions/runs/46480969369) passed the complete new package route, resolver, SDK and skill checks,
+but retained one assertion for the old fixture character. The fixture correction preserves the Unicode location check.
+The [source-language, scalar and authoring controls](https://github.com/e6qu/fun-refactor/actions/runs/46480874523) all passed.
+These are implementation checks, separate from the initial-study diagnostic budget and reserved agent validation.
+
 These deterministic controls do not establish an agent benefit.
 The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
 reserved validation must test it after the implementation freeze.
@@ -43,6 +51,11 @@ Dogfooding fr 0.108.0 returned the complete 3,571-byte `formal_goals` implementa
 That exposed the named-debt selection directly. The guarded lookup used 0.31 sampled CPU seconds and 0.36 seconds elapsed.
 The baseline diagnostic took 0.13 seconds under the guard and made no Lean or provider calls.
 These familiar development observations cannot establish unfamiliar-task time or cost savings.
+The admitted fr parser also checked both repaired Unicode location fixtures under the guard: two files, no syntax errors, 0.13 seconds elapsed.
+The hosted skill check executed all 67 shell examples. Its Lean route uses 4,401 instruction bytes, versus 4,374 on main: an increase of 27 bytes.
+The largest Lean route uses 7,155 bytes, within the unchanged 7,168-byte bound.
+Proof commands retain their response and checking limits. Reserved validation must account for instructions and complete tool work together;
+these development measurements establish no reduction in agent cost.
 
 The local disk guard stopped formatting below 64 GiB free.
 Previously authorized cleanup removed 4.72 GiB of old regenerable Go cache and restored about 68 GiB free, without changing limits.
