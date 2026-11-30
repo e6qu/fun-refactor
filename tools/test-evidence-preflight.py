@@ -72,6 +72,32 @@ class Freshness(unittest.TestCase):
         path.write_text(path.read_text().replace('1.0.0', '1.0.1'))
         self.assertEqual(self.inspect(selected)['state'], 'current')
 
+    def test_project_replay_release_change_requires_recollection(self):
+        selected = self.report()
+        path = self.root / selected['path']
+        report = json.loads(path.read_text())
+        report.update(schema='fr-project-changes-recheck', release='1.0.0')
+        path.write_text(json.dumps(report))
+        selected['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        selected['selected_by'] = ['current-project-changes']
+        self.assertEqual(self.inspect(selected)['state'], 'current')
+        manifest = self.root / 'Cargo.toml'
+        manifest.write_text(manifest.read_text().replace('1.0.0', '1.0.1'))
+        row = self.inspect(selected)
+        self.assertEqual(row['state'], 'stale')
+        self.assertEqual(row['changed_sources'], ['Cargo.toml'])
+        from qualification_plan import plan
+        result = plan({'schema': 'fr-evidence-preflight-1', 'reports': [row]},
+                      repository='example/project', branch='feature', revision='a' * 40, prefix='release')
+        self.assertEqual([stage['id'] for stage in result['stages']], ['project-replay', 'docs-review'])
+
+    def test_project_replay_cannot_omit_or_coerce_its_release(self):
+        for fields in ({}, {'release': None}, {'release': ''}, {'release': 1}):
+            with self.subTest(fields=fields):
+                self.save('result.json', json.dumps({'schema': 'fr-project-changes-recheck', **fields}))
+                row = self.inspect({'path': 'result.json', 'selected_by': ['current-project-changes']})
+                self.assertEqual(row['state'], 'error')
+
     def test_report_schemas_keep_their_own_python_version_normalization(self):
         name = 'sdk/python/src/fr_ir/_version.py'
         path = self.save(name, 'VERSION = "1.0.0"  # x-release-please-version\n')

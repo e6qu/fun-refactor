@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tomllib
 
 from evidence_basis import native_source_paths
 
@@ -184,6 +185,11 @@ def inspect(reader, selected, native, digests):
             changed.update(path.relative_to(reader.root).as_posix() for path in client.rglob('*.py')
                            if path.relative_to(reader.root).as_posix() not in bindings)
         if value.get('schema') == 'fr-project-changes-recheck':
+            release = value['release']
+            if not isinstance(release, str) or not release:
+                raise ValueError('missing or invalid project replay release')
+            if release != tomllib.loads(reader.text('Cargo.toml'))['package']['version']:
+                changed.add('Cargo.toml')
             for directory in ('sdk/python/src', 'sdk/python/tests'):
                 changed.update(path.relative_to(reader.root).as_posix()
                                for path in (reader.root / directory).rglob('*.py')

@@ -49,6 +49,12 @@ Its coordinator elapsed time was 7,352 seconds; this is neither aggregate runner
 It establishes no reduction in CI cost. Integrating main's later release metadata kept 40 source-bound reports current;
 the saved-answer report binds the SDK version, so release integration requires a fresh measurement of that family.
 
+The full PR gate found a project replay from release 0.108.0 after integration advanced the package to 0.109.0.
+Normalized source freshness missed that explicit release requirement.
+Preflight now checks that explicit release and selects fresh project replay before the full gate.
+Regression controls cover release-only changes, malformed release fields and the resulting qualification plan.
+The original replay remains available with its recorded release.
+
 These deterministic controls do not establish an agent benefit.
 The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
 reserved validation must test it after the implementation freeze.
