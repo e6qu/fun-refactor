@@ -5230,8 +5230,8 @@ mod tests {
 
     #[test]
     fn proof_diagnostics_locate_the_draft_and_retain_goals_after_many_assumptions() {
-        let proof = "\r\n\r\n  have 名 : True := by trivial\r\n  unknown_step\r\n";
-        let model = "theorem claim : True := by\n  -- fr:proof-begin claim\n    have 名 : True := by trivial\n    unknown_step\n  -- fr:proof-end claim\n";
+        let proof = "\r\n\r\n  have «名» : True := by trivial\r\n  unknown_step\r\n";
+        let model = "theorem claim : True := by\n  -- fr:proof-begin claim\n    have «名» : True := by trivial\n    unknown_step\n  -- fr:proof-end claim\n";
         let checked = format!("{}{}", "-- checked prelude\n".repeat(30), model);
         let prepared = super::ProofPlan {
             spec: PathBuf::from("specs/Claim.lean"),

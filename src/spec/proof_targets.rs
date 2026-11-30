@@ -139,28 +139,47 @@ pub(super) fn inspect(source: &str) -> Result<Source> {
         });
     }
 
-    let mut comments = Vec::new();
+    // The layout scanner consumes some line comments before the first tactic.
+    // Recover marker lines from the source, excluding parsed literals and block
+    // comments so their text can never become an editable region.
+    let mut opaque = Vec::new();
     let mut pending = vec![parsed.root()];
     while let Some(node) = pending.pop() {
-        if node.kind() == "comment" {
-            let text = &source[node.byte_range()];
-            if text.starts_with("-- fr:proof-begin ") || text.starts_with("-- fr:proof-end ") {
-                comments.push(node);
-            }
+        if matches!(
+            node.kind(),
+            "string" | "interpolated_string" | "char" | "escaped_identifier" | "syntax_quotation"
+        ) || (node.kind() == "comment" && source[node.byte_range()].starts_with("/-"))
+        {
+            opaque.push(node.byte_range());
         } else {
             let mut cursor = node.walk();
             pending.extend(node.named_children(&mut cursor));
         }
     }
-    comments.sort_by_key(|node| node.start_byte());
+    opaque.sort_by_key(|span| span.start);
+    let mut comments = Vec::new();
+    let mut offset = 0;
+    for line in source.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        let start = offset + line.len() - trimmed.len();
+        let previous = opaque.partition_point(|span| span.start <= start);
+        let inside = previous > 0 && start < opaque[previous - 1].end;
+        if !inside
+            && (trimmed.starts_with("-- fr:proof-begin ")
+                || trimmed.starts_with("-- fr:proof-end "))
+        {
+            comments.push(start..offset + line.trim_end_matches(['\r', '\n']).len());
+        }
+        offset += line.len();
+    }
     let mut open: Option<(String, usize, usize, usize)> = None;
     let mut regions = Vec::new();
     for comment in comments {
-        let text = source[comment.byte_range()].trim_end();
-        let line_start = source[..comment.start_byte()]
+        let text = source[comment.clone()].trim_end();
+        let line_start = source[..comment.start]
             .rfind('\n')
             .map_or(0, |index| index + 1);
-        if !source[line_start..comment.start_byte()].trim().is_empty() {
+        if !source[line_start..comment.start].trim().is_empty() {
             bail!("proof region markers must occupy their own lines.");
         }
         if let Some(name) = text.strip_prefix("-- fr:proof-begin ") {
@@ -170,16 +189,16 @@ pub(super) fn inspect(source: &str) -> Result<Source> {
             if open.is_some() {
                 bail!("formal model has a nested proof region inside `{name}`.");
             }
-            let newline = source[comment.end_byte()..]
+            let newline = source[comment.end..]
                 .find('\n')
                 .context("proof region has no body line")?;
-            let start = comment.end_byte() + newline + 1;
+            let start = comment.end + newline + 1;
             let line = source[..start]
                 .bytes()
                 .filter(|byte| *byte == b'\n')
                 .count()
                 + 1;
-            open = Some((name.into(), comment.start_byte(), start, line));
+            open = Some((name.into(), comment.start, start, line));
         } else if let Some(end_name) = text.strip_prefix("-- fr:proof-end ") {
             let (marker, begin, start, line) = open
                 .take()
@@ -189,7 +208,7 @@ pub(super) fn inspect(source: &str) -> Result<Source> {
             }
             let declaration = declarations
                 .iter()
-                .find(|item| item.body_start <= begin && comment.end_byte() <= item.boundary)
+                .find(|item| item.body_start <= begin && comment.end <= item.boundary)
                 .context("proof region must belong to a named theorem or lemma with a by body")?;
             if start > declaration.tactics.start || line_start < declaration.tactics.end {
                 bail!("proof region must enclose the theorem's complete by body.");
@@ -326,8 +345,8 @@ mod tests {
         let region = resolve(&source, "identity'").unwrap();
         assert_eq!(region.name, "identity'");
         assert_eq!(&source[region.content], "  sorry\r\n");
-        let unicode = theorem("恒等", "unicode-marker");
-        assert_eq!(resolve(&unicode, "恒等").unwrap().name, "恒等");
+        let unicode = theorem("«恒等»", "unicode-marker");
+        assert_eq!(resolve(&unicode, "«恒等»").unwrap().name, "«恒等»");
     }
 
     #[test]
@@ -352,6 +371,15 @@ mod tests {
             without_proofs(&source.replace("sorry", "rfl")).unwrap(),
             context
         );
+        for literal in [
+            "def label := \"\n-- fr:proof-begin fake\nfixed text\n-- fr:proof-end fake\n\"\n",
+            "def «\n-- fr:proof-begin fake\nfixed name\n-- fr:proof-end fake\n» := 1\n",
+            "def quoted := `(\n-- fr:proof-begin fake\nTrue\n-- fr:proof-end fake\n)\n",
+        ] {
+            let source = format!("{literal}{}", theorem("identity", "identity"));
+            assert_eq!(inspect(&source).unwrap().regions.len(), 1);
+            assert!(without_proofs(&source).unwrap().starts_with(literal));
+        }
     }
 
     #[test]
