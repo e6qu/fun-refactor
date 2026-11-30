@@ -253,19 +253,25 @@ fn dependency_changes_expire_proof_tasks_and_rebuild_cached_imports() {
     );
     assert_ne!(manually_edited.as_bytes(), before_show);
     std::fs::write(&model, &manually_edited).unwrap();
-    assert!(fun_refactor::spec::formal_goals(
-        workspace.path(),
-        std::slice::from_ref(&model),
-        None,
-        8,
-        4096,
-        true,
-    )
-    .unwrap()
-    .catalog
-    .is_empty());
+    assert_eq!(
+        fun_refactor::spec::formal_goals(
+            workspace.path(),
+            std::slice::from_ref(&model),
+            None,
+            8,
+            4096,
+            true,
+        )
+        .unwrap()
+        .catalog
+        .len(),
+        1
+    );
     let edited_task = fun_refactor::spec::proof_task(workspace.path(), target, 4096, true).unwrap();
-    assert_eq!(edited_task.goal.target, target);
+    assert_eq!(
+        edited_task.goal.target,
+        "specs/FrSpecs/SrcLibRsKeep.lean::FrSpecs.keepModel_identity"
+    );
     std::fs::write(&proof, "exact false\n").unwrap();
     let rejected =
         fun_refactor::spec::proof_check(workspace.path(), target, &proof, 4096, 30).unwrap();
@@ -657,7 +663,7 @@ fn agent_formalization_plan_scaffold_disclose_prove_and_history_flow() {
             format!(
                 "{}::{}",
                 row["spec"].as_str().unwrap(),
-                row["name"].as_str().unwrap()
+                row["qualified_name"].as_str().unwrap()
             )
         );
         assert_eq!(row["start"][0], "proof");
@@ -687,7 +693,7 @@ fn agent_formalization_plan_scaffold_disclose_prove_and_history_flow() {
 
     std::fs::write(workspace.path().join("proof.lean"), "rfl\n").unwrap();
     let obligation = revealed["revealed"]["name"].as_str().unwrap();
-    let target = format!("specs/FrSpecs/SrcLibRsKeep.lean::{obligation}");
+    let target = revealed["revealed"]["target"].as_str().unwrap().to_string();
     assert_eq!(revealed["revealed"]["target"], target);
     let request = serde_json::json!({"schema":"fr-agent-goal-1","purpose":"prove",
         "selector":{"path":"specs/FrSpecs/SrcLibRsKeep.lean"},
@@ -921,8 +927,15 @@ fn agent_formalization_plan_scaffold_disclose_prove_and_history_flow() {
         ],
     );
     let remaining: serde_json::Value = serde_json::from_slice(&remaining.stdout).unwrap();
-    let obligation = remaining["catalog"][0]["name"].as_str().unwrap();
-    let target = format!("specs/FrSpecs/SrcLibRsKeep.lean::{obligation}");
+    let target = remaining["catalog"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["target"].as_str() != Some(target.as_str()))
+        .unwrap()["target"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert!(run(
         workspace.path(),
         &[

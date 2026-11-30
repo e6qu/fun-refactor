@@ -1,0 +1,55 @@
+# Complete the existing Lean proof route
+
+The [initial decision](../initial/results/decision.json) selected discovery, target identity,
+checking and delivery as one capability before any product change.
+The [initial results](../initial/README.md) remain unchanged. All 48 validation slots remain locked and unstarted.
+
+## Diagnosis and correction
+
+One [deterministic diagnostic](discovery-baseline.json) reproduced the two source-level causes on a synthetic package:
+discovery selected named debt entries rather than proof regions, and target lookup matched marker names rather than qualified theorem names.
+The unchanged binary returned zero targets for a marked theorem without a debt label.
+Its qualified name failed while its marker alias worked. Missing input paths already refused.
+No second diagnostic cycle or model call was needed to identify these causes.
+
+The existing proof commands now share a namespace-aware resolver.
+Discovery includes marked proofs without debt labels and retains completed proofs for repair.
+It reports scanned files, marked regions, unmarked theorems and omissions separately.
+Returned targets include theorem namespaces; sections do not become namespaces.
+Canonical names take precedence. Other declared-name and marker aliases require a unique match.
+Marker text inside strings or block comments cannot remove fixed context from a goal's identity.
+
+The supported editing boundary remains explicit paired proof markers around the complete `by` body of a named theorem or lemma.
+Unmarked theorems remain visible as counts, outside this editing boundary.
+Discovery skips Lake configuration and generated dependency directories; checking still binds package configuration and source inputs.
+The [CLI contract](../../../../CLI.md#fr-proof) owns the limits and exact report meanings.
+
+## Qualification
+
+Candidate qualification is in progress through the existing [CLI and proof workflow](../../../../.github/workflows/cli-usability.yml).
+The checks cover namespace and section identity, duplicate short names, Unicode names, attributes, malformed regions and misleading marker text.
+End-to-end controls use fresh and moved packages, both Lake configuration formats and the target returned by discovery.
+They exercise goal inspection, invalid-proof rejection, accepted checking, checked delivery, undo/redo and independent Git patch reversal/replay.
+The Python SDK parses the same native discovery, task, state and attempt reports.
+
+These deterministic controls do not establish an agent benefit.
+The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
+reserved validation must test it after the implementation freeze.
+Keep the original timing, accounting, resource and no-retry rules.
+
+## Development observations and resources
+
+Dogfooding fr 0.108.0 returned the complete 3,571-byte `formal_goals` implementation under a 4,096-byte source budget.
+That exposed the named-debt selection directly. The guarded lookup used 0.31 sampled CPU seconds and 0.36 seconds elapsed.
+The baseline diagnostic took 0.13 seconds under the guard and made no Lean or provider calls.
+These familiar development observations cannot establish unfamiliar-task time or cost savings.
+
+The local disk guard stopped formatting below 64 GiB free.
+Previously authorized cleanup removed 4.72 GiB of old regenerable Go cache and restored about 68 GiB free, without changing limits.
+Formatting then passed under the unchanged guard. Focused local pytest execution was unavailable because the admitted Python environment lacks pytest;
+the hosted workflow installs and runs the required SDK checks.
+Full builds, proof qualification and evidence regeneration remain on GitHub.
+The approved proof ceiling remains 1.5 GiB; this change makes no memory-reduction claim.
+
+Freeze the qualified implementation before opening reserved validation sources.
+The [active plan](../../../../PLAN.md#next-work) owns subsequent work; this record does not create another backlog.

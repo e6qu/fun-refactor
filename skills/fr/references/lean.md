@@ -6,14 +6,16 @@ Tactics are proof steps. Proving this model does not prove its source connection
 ## Start with an actual goal
 
 ```sh
-fr proof list specs --limit 8 --bytes 4096
+fr proof list '<LEAN_FILE_OR_PACKAGE>' --limit 8 --bytes 4096
 fr proof show '<TARGET>' --bytes 8192
 fr --json proof start '<TARGET>' --draft .fr/proof-tactics --bytes 8192 --timeout-seconds 30
 ```
 
-Copy `<TARGET>` from the list: `FILE.lean::THEOREM`. A theorem name alone is
-invalid. Each listed goal's `start` field is the next command to run. `start` creates `skip` and shows the actual goal; it never overwrites.
-To resume a draft after changing a step:
+Select the Lean file or package. Copy `target`: `FILE.lean::NAMESPACE.THEOREM`.
+Canonical names take precedence; other aliases must be unique. Discovery lists explicit `fr:proof-begin/end` regions,
+including completed proofs and regions without debt labels. Read `discovery` and `omitted`;
+unmarked theorems are counted separately. Discovery does not check proofs.
+Follow the returned `start` command; it creates `skip` without overwriting. Resume an edited draft with:
 
 ```sh
 fr --json proof state '<TARGET>' --draft .fr/proof-tactics --at end --bytes 8192 --timeout-seconds 30
@@ -31,7 +33,7 @@ Each `goals` item has two text fields:
 ```
 
 Here `n` is a number, `hn` an available proof, and `0 ≤ n + 1` the objective.
-Read `item["context"]` and `item["goal"]`; the items are not strings.
+Read `item["context"]` and `item["goal"]`.
 Read every goal after a split. `closed-at-position` closes only this branch;
 `no-tactic-at-position` means the cursor selected no tactic.
 All inspection states retain `acceptance: "not-checked"`.
@@ -46,11 +48,9 @@ For `h : P ∧ Q`, `rcases h with ⟨hp, hq⟩` names two proofs.
 An implication `h : P → Q` instead needs a proof of `P` to yield `Q`.
 See [Arithmetic](lean-arithmetic.md) and [Algorithms](lean-algorithms.md).
 
-For a missing fact, read `library_facts` in the `fr proof start` result. It
-lists library theorems about the model's operations with exact names and
-statements. Select facts that match the operations and hypotheses in the goal;
-copy their names and check the resulting draft. For a missing step, try `exact?`
-(see [Arithmetic](lean-arithmetic.md)); use [Division](lean-division.md) for integer division rules.
+Read `library_facts` in `fr proof start` for exact theorem names and statements.
+Match their hypotheses to the goal, copy names and check the draft. Try `exact?`
+for a missing step; see [Division](lean-division.md) for integer division rules.
 
 ## Check, save, deliver
 
@@ -62,8 +62,8 @@ fr --json proof save '<TARGET>' --draft .fr/proof-tactics --bytes 8192 --timeout
 A rejected check exits 1 with `passed: false` and diagnostics. Inspect
 `draft_location`, `context`, warnings and omission counts; `tail` can hide errors.
 A rejected `save` returns the same report and writes nothing.
-`save` checks and writes; `--deliver` then runs `.fr/checks.json` and writes all
-saved proofs as one patch. `delivery.delivered: true` means done. A failing check
+`save` checks and writes; `--deliver` runs `.fr/checks.json` and writes saved proofs
+as one patch. `delivery.delivered: true` means done. A failing check
 exits 1 and writes no patch, but the proof may already be saved. Inspect delivery diagnostics
 before retrying. `already-present` creates no edit.
 Without checks, omit `--deliver`, run the package check, then

@@ -47,6 +47,7 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 Follow the [initial decision](../tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability):
 complete discovery, target selection, checking and delivery for existing Lean packages through the existing proof route.
 The proposal is recorded before product changes. It allows at most two deterministic diagnostic cycles.
+The [implementation record](../tests/agent-eval/product-validation/improvement/README.md) retains the reproduced discovery and target failures and candidate qualification.
 Freeze the implementation before opening reserved validation sources. Keep original verdicts and unknown costs intact.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.

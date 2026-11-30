@@ -232,6 +232,8 @@ fr --json proof list specs --goal DIGEST --bytes 4096 --limit 8
 
 The catalog carries stable content addresses and reveal vectors. A selected detail discloses the
 theorem header, source and signature anchors, proof-region name, proof command and verify command.
+Copy its qualified `target`; `name` is the declared name and `qualified_name` includes the namespace.
+Short theorem and marker aliases work only when they identify one region. Namespace and section scope remain distinct.
 The serialized report stays within the requested byte ceiling. Clients can retain goal details by
 digest in the same object-storage pattern as project disclosure.
 
@@ -243,8 +245,10 @@ fr --json proof show specs/FrSpecs/SrcLibRsKeep.lean::keepModel_identity --bytes
 
 An exact target also works after a direct proof edit removed its unfinished marker.
 For example, replacing `sorry` with an incorrect `exact false` still leaves the named theorem available
-to `proof show` and `proof check`. The unfinished-goal catalog lists pending work; an empty catalog
-does not establish that an edited proof passed Lean. Keep the named proof-region markers for repair.
+to `proof show` and `proof check`. Discovery lists all marked proofs, including completed or invalid drafts,
+without requiring a separate debt label. Its counts distinguish unmarked theorems, absent theorems and omitted targets.
+An empty catalog does not establish Lean acceptance. Keep the paired proof-region markers around the complete `by` body for repair.
+See the [CLI discovery contract](../CLI.md#fr-proof) for scope limits and configuration exclusions.
 
 `fr-proof-task-1` binds the selected goal, input contract, checker and exact actions to one content
 address. Its direct and calculation templates contain only positions for agent-written tactics.

@@ -1,6 +1,7 @@
 mod library_facts;
 mod proof_claim;
 mod proof_state;
+mod proof_targets;
 mod rust_scalar;
 
 pub use library_facts::LibraryFacts;
@@ -435,11 +436,23 @@ pub struct FormalScaffoldPlan {
 pub struct FormalGoals {
     pub schema: &'static str,
     pub commitment: FormalGoalCommitment,
+    pub discovery: ProofDiscovery,
     pub catalog: Vec<FormalGoalCatalog>,
     pub omitted: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revealed: Option<FormalGoalDetail>,
     pub token_budget: FormalGoalBudget,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProofDiscovery {
+    pub status: &'static str,
+    pub files: usize,
+    pub theorems: usize,
+    pub marked_regions: usize,
+    pub unmarked_theorems: usize,
+    pub source_evidence_fresh: bool,
+    pub boundary: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -452,6 +465,7 @@ pub struct FormalGoalCommitment {
 pub struct FormalGoalCatalog {
     pub id: String,
     pub name: String,
+    pub qualified_name: String,
     pub spec: PathBuf,
     pub target: String,
     pub line: usize,
@@ -464,6 +478,7 @@ pub struct FormalGoalCatalog {
 pub struct FormalGoalDetail {
     pub id: String,
     pub name: String,
+    pub qualified_name: String,
     pub spec: PathBuf,
     pub target: String,
     pub line: usize,
@@ -1403,8 +1418,11 @@ fn formal_goal_details(
             .canonicalize()
             .with_context(|| format!("resolving proof source {}", file.display()))?;
         let source = crate::vfs::read_to_string(&file)?;
-        let (_, line) = proof_region_span(&source, name)?;
-        let theorem = theorem_before(&source, line)?;
+        let region = proof_targets::resolve(&source, name)?;
+        let name = &region.short_name;
+        let qualified_name = &region.name;
+        let line = region.line;
+        let theorem = region.theorem.clone();
         let before = source
             .lines()
             .take(line.saturating_sub(1))
@@ -1423,19 +1441,7 @@ fn formal_goal_details(
             .strip_prefix(root)
             .context("proof goals must belong to the selected workspace")?
             .to_path_buf();
-        let mut context = String::new();
-        let mut in_proof = false;
-        for line in source.split_inclusive('\n') {
-            if line.trim().starts_with("-- fr:proof-begin ") {
-                in_proof = true;
-                context.push_str(line);
-            } else if line.trim().starts_with("-- fr:proof-end ") {
-                in_proof = false;
-                context.push_str(line);
-            } else if !in_proof {
-                context.push_str(line);
-            }
-        }
+        let mut context = proof_targets::without_proofs(&source)?;
         if source.starts_with("import FrSpecs.PureKernel\n") {
             context.push_str(crate::formal_kernel::LEAN_SOURCE);
         }
@@ -1452,32 +1458,34 @@ fn formal_goal_details(
         }))?;
         let addressed = serde_json::json!({
             "name": name,
+            "qualified_name": qualified_name,
             "spec": spec,
-            "target": format!("{}::{name}", spec.display()),
+            "target": format!("{}::{qualified_name}", spec.display()),
             "line": line,
             "theorem": theorem,
             "source_anchor": source_anchor,
             "signature_map": signature_map,
             "model_context_digest": model_context_digest,
-            "proof_region": name,
+            "proof_region": region.marker,
         });
         let id = crate::project::object_merkle(&addressed)?;
         details.push(FormalGoalDetail {
             id: id.clone(),
             name: name.clone(),
+            qualified_name: qualified_name.clone(),
             spec: spec.clone(),
-            target: format!("{}::{name}", spec.display()),
+            target: format!("{}::{qualified_name}", spec.display()),
             line,
             theorem,
             source_anchor,
             signature_map,
             model_context_digest,
-            proof_region: name.clone(),
+            proof_region: region.marker,
             object_digest: id,
             prove_template: vec![
                 "proof".into(),
                 "save".into(),
-                format!("{}::{name}", spec.display()),
+                format!("{}::{qualified_name}", spec.display()),
                 "--draft".into(),
                 "<PROOF_FILE>".into(),
                 "--bytes".into(),
@@ -1507,12 +1515,56 @@ pub fn formal_goals(
         bail!("proof list needs 1024..16384 UTF-8 response bytes.");
     }
     let root = root.canonicalize()?;
-    let report = check(&root, inputs, respect_ignore)?;
-    let regions = report
-        .debts
+    let files = spec_files(&root, inputs, respect_ignore)?
         .into_iter()
-        .filter_map(|debt| debt.name.map(|name| (debt.spec, name)))
+        .filter(|file| file.file_name().is_none_or(|name| name != "lakefile.lean")
+            && !file.strip_prefix(&root).unwrap_or(file).components().any(|part| matches!(part, Component::Normal(name) if name == ".lake" || name == ".git" || name == ".fr-history")))
         .collect::<Vec<_>>();
+    if files.is_empty() {
+        bail!("selected scope contains no Lean proof source; package configuration and generated dependency files are excluded.");
+    }
+    if files.len() > 256 {
+        bail!("proof discovery exceeds 256 Lean files; select a smaller scope.");
+    }
+    let mut regions = Vec::new();
+    let mut theorems = 0;
+    let mut bytes = 0;
+    for file in &files {
+        let file = file.canonicalize()?;
+        if !file.starts_with(&root) {
+            bail!("proof discovery cannot leave the selected workspace.");
+        }
+        let source = crate::vfs::read_to_string_bounded(&file, 1024 * 1024)?;
+        bytes += source.len();
+        if bytes > 8 * 1024 * 1024 {
+            bail!("proof discovery exceeds 8 MiB; select a smaller scope.");
+        }
+        let inspected = proof_targets::inspect(&source)
+            .with_context(|| format!("reading proof targets in {}", file.display()))?;
+        theorems += inspected.theorems;
+        regions.extend(
+            inspected
+                .regions
+                .into_iter()
+                .map(|region| (file.clone(), region.name)),
+        );
+    }
+    let report = check(&root, inputs, respect_ignore)?;
+    let discovery = ProofDiscovery {
+        status: if !regions.is_empty() {
+            "targets-found"
+        } else if theorems > 0 {
+            "no-marked-regions"
+        } else {
+            "no-theorems"
+        },
+        files: files.len(),
+        theorems,
+        marked_regions: regions.len(),
+        unmarked_theorems: theorems.saturating_sub(regions.len()),
+        source_evidence_fresh: report.ok(),
+        boundary: "named-theorem-or-lemma-with-explicit-proof-region",
+    };
     let details = formal_goal_details(&root, &regions)?;
     let object_root = crate::project::object_merkle(&serde_json::to_value(&details)?)?;
     let revealed = match selected {
@@ -1531,6 +1583,7 @@ pub fn formal_goals(
         .map(|detail| FormalGoalCatalog {
             id: detail.id.clone(),
             name: detail.name.clone(),
+            qualified_name: detail.qualified_name.clone(),
             spec: detail.spec.clone(),
             target: detail.target.clone(),
             line: detail.line,
@@ -1564,6 +1617,7 @@ pub fn formal_goals(
         let provisional = serde_json::json!({
             "schema": FORMAL_GOALS_SCHEMA,
             "commitment": {"object_schema": "fr-merkle-object-1", "object_root": object_root},
+            "discovery": discovery,
             "catalog": catalog,
             "omitted": omitted,
             "revealed": revealed,
@@ -1577,6 +1631,7 @@ pub fn formal_goals(
                     object_schema: "fr-merkle-object-1",
                     object_root,
                 },
+                discovery,
                 catalog,
                 omitted,
                 revealed,
@@ -1587,7 +1642,7 @@ pub fn formal_goals(
                 },
             });
         }
-        if revealed.is_some() || catalog.is_empty() {
+        if catalog.is_empty() {
             bail!("formal goal disclosure cannot fit the selected response ceiling.");
         }
         catalog.pop();
@@ -1791,9 +1846,8 @@ fn proof_target(target: &str) -> Result<(PathBuf, String)> {
         .ok_or_else(|| anyhow::anyhow!("a proof target needs `<spec-path>::<obligation-name>`."))?;
     if spec.is_empty()
         || obligation.is_empty()
-        || !obligation.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
-        })
+        || obligation.len() > 512
+        || obligation.chars().any(char::is_control)
     {
         bail!("a proof target needs `<spec-path>::<obligation-name>`.");
     }
@@ -1810,20 +1864,8 @@ fn proof_target(target: &str) -> Result<(PathBuf, String)> {
 }
 
 fn proof_region_span(source: &str, name: &str) -> Result<(std::ops::Range<usize>, usize)> {
-    let regions = proof_regions(source)?;
-    let body = regions
-        .get(name)
-        .with_context(|| format!("formal model needs one ordered proof region for `{name}`."))?;
-    let begin = format!("-- fr:proof-begin {name}");
-    let mut offset = 0;
-    for (index, line) in source.split_inclusive('\n').enumerate() {
-        if line.trim() == begin {
-            let start = offset + line.len();
-            return Ok((start..start + body.len(), index + 2));
-        }
-        offset += line.len();
-    }
-    bail!("formal model needs one ordered proof region for `{name}`.")
+    let region = proof_targets::resolve(source, name)?;
+    Ok((region.content, region.line))
 }
 
 pub fn proof_library_facts(root: &Path, target: &str, available: usize) -> Result<LibraryFacts> {
@@ -1864,7 +1906,10 @@ fn prepare_proof(root: &Path, target: &str, proof_path: &Path) -> Result<ProofPl
     if let Some(refusal) = proof_input_refusal(proof) {
         bail!("{refusal}");
     }
-    let (content, _) = proof_region_span(&original, &obligation)?;
+    let region = proof_targets::resolve(&original, &obligation)?;
+    let obligation = region.name;
+    let content = region.content;
+    let checked_start = region.line;
     let rendered = proof
         .lines()
         .map(|line| format!("  {line}\n"))
@@ -1881,7 +1926,6 @@ fn prepare_proof(root: &Path, target: &str, proof_path: &Path) -> Result<ProofPl
             .next()
             .context("fr parser reported no location for the rejected proof")?;
         let position = crate::span::LineIndex::new(&updated).line_col(span.start, &updated);
-        let (_, checked_start) = proof_region_span(&updated, &obligation)?;
         if let Some(location) = proof_draft_location(
             proof_path.strip_prefix(root).unwrap_or(proof_path),
             &proof_source,
@@ -2242,20 +2286,7 @@ fn proof_package_inputs(
                     .extension()
                     .is_some_and(|extension| extension == "lean")
             {
-                let mut context = String::new();
-                let mut proof = false;
-                for line in text.split_inclusive('\n') {
-                    if line.trim().starts_with("-- fr:proof-begin ") {
-                        proof = true;
-                        context.push_str(line);
-                    } else if line.trim().starts_with("-- fr:proof-end ") {
-                        proof = false;
-                        context.push_str(line);
-                    } else if !proof {
-                        context.push_str(line);
-                    }
-                }
-                text = context;
+                text = proof_targets::without_proofs(&text)?;
             }
             inputs.insert(
                 path.strip_prefix(package)?.to_string_lossy().into_owned(),
@@ -2467,34 +2498,6 @@ fn bounded_text(text: &str, limit: usize) -> String {
         end -= 1;
     }
     format!("{}…", &text[..end])
-}
-
-fn theorem_before(source: &str, debt_line: usize) -> Result<String> {
-    let lines = source.lines().collect::<Vec<_>>();
-    let start = (0..debt_line.saturating_sub(1))
-        .rev()
-        .find(|index| {
-            let line = lines[*index].trim_start();
-            line.starts_with("theorem ") || line.starts_with("lemma ")
-        })
-        .context("named proof debt has no preceding theorem or lemma")?;
-    let mut header = Vec::new();
-    for line in &lines[start..debt_line.saturating_sub(1)] {
-        header.push(line.trim().to_string());
-        if line.contains(":= by") || line.trim_end().ends_with(":=") {
-            break;
-        }
-    }
-    let joined = header.join(" ");
-    if !joined.contains(":=") {
-        bail!("proof goal theorem has no assignment boundary.");
-    }
-    Ok(joined
-        .trim_end_matches("by")
-        .trim_end()
-        .trim_end_matches(":=")
-        .trim()
-        .to_string())
 }
 
 pub fn ci(root: &Path, requested_package: &Path, max_debt: usize) -> Result<CiPlan> {

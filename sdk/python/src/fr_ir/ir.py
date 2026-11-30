@@ -1726,6 +1726,103 @@ def _byte_budget(value: Any, description: str) -> dict[str, Any]:
     return dict(value)
 
 
+def _proof_goal(value: Any) -> dict[str, Any]:
+    extra = {"qualified_name"} if isinstance(value, Mapping) and "qualified_name" in value else set()
+    goal = _exact_mapping(value, {
+        "id", "name", "spec", "target", "line", "theorem", "source_anchor", "signature_map",
+        "proof_region", "object_digest", "prove_template", "verify", "model_context_digest",
+    } | extra, "proof task goal")
+    for key in ("id", "name", "spec", "target", "theorem", "proof_region", "object_digest"):
+        if not isinstance(goal[key], str) or not goal[key]:
+            raise IrError("proof task goal fields must be non-empty strings")
+    if not _is_digest(goal["id"]) or not _is_digest(goal["object_digest"]):
+        raise IrError("proof task goal identities must be lowercase SHA-256 digests")
+    if not isinstance(goal["line"], int) or isinstance(goal["line"], bool) or goal["line"] < 1:
+        raise IrError("proof task goal line must be a positive integer")
+    if not all(goal[key] is None or isinstance(goal[key], str)
+               for key in ("source_anchor", "signature_map")):
+        raise IrError("proof task goal anchors must be strings or null")
+    if not _is_digest(goal["model_context_digest"]):
+        raise IrError("proof model context requires a canonical digest")
+    qualified_name = goal.get("qualified_name", goal["name"])
+    if not isinstance(qualified_name, str) or not qualified_name or goal["target"] != goal["spec"] + "::" + qualified_name:
+        raise IrError("proof target must name the supplied file and theorem")
+    addressed = {key: goal[key] for key in ("name", "spec", "target", "line", "theorem", "source_anchor", "signature_map", "proof_region", "model_context_digest")}
+    if extra:
+        addressed["qualified_name"] = qualified_name
+    if merkle_object_digest(addressed) != goal["id"] or goal["object_digest"] != goal["id"]:
+        raise IrError("proof goal differs from its model context identity")
+    _string_vector(goal["prove_template"], "proof task goal prove template")
+    _string_vector(goal["verify"], "proof task goal verify action")
+    return dict(goal)
+
+
+@dataclass(frozen=True)
+class ProofTargets:
+    """Bounded discovery of explicit proof regions, including scope omissions."""
+
+    data: Mapping[str, Any]
+
+    @classmethod
+    def from_data(cls, value: Any) -> ProofTargets:
+        required = {"schema", "commitment", "discovery", "catalog", "omitted", "token_budget"}
+        value = _exact_mapping(value, required | ({"revealed"} if isinstance(value, Mapping) and "revealed" in value else set()), "proof targets")
+        if value["schema"] != "fr-formal-goals-1":
+            raise IrError("proof targets require fr-formal-goals-1")
+        commitment = _exact_mapping(value["commitment"], {"object_schema", "object_root"}, "proof target commitment")
+        if commitment["object_schema"] != "fr-merkle-object-1" or not _is_digest(commitment["object_root"]):
+            raise IrError("proof targets require a canonical commitment")
+        discovery = _exact_mapping(value["discovery"], {
+            "status", "files", "theorems", "marked_regions", "unmarked_theorems",
+            "source_evidence_fresh", "boundary",
+        }, "proof discovery")
+        for name in ("files", "theorems", "marked_regions", "unmarked_theorems"):
+            if type(discovery[name]) is not int or discovery[name] < 0:
+                raise IrError("proof discovery counts must be nonnegative integers")
+        expected = "targets-found" if discovery["marked_regions"] else "no-marked-regions" if discovery["theorems"] else "no-theorems"
+        if (discovery["status"] != expected or not 1 <= discovery["files"] <= 256
+                or discovery["theorems"] != discovery["marked_regions"] + discovery["unmarked_theorems"]
+                or type(discovery["source_evidence_fresh"]) is not bool
+                or discovery["boundary"] != "named-theorem-or-lemma-with-explicit-proof-region"):
+            raise IrError("proof discovery status disagrees with its scope")
+        if not isinstance(value["catalog"], list) or len(value["catalog"]) > 64:
+            raise IrError("proof target catalog requires at most 64 rows")
+        if (type(value["omitted"]) is not int or value["omitted"] < 0
+                or len(value["catalog"]) + value["omitted"] != discovery["marked_regions"]):
+            raise IrError("proof target omissions disagree with the discovered regions")
+        targets: set[str] = set()
+        identities: set[str] = set()
+        for row in value["catalog"]:
+            row = _exact_mapping(row, {"id", "name", "qualified_name", "spec", "target", "line", "object_digest", "reveal", "start"}, "proof target row")
+            if (not all(isinstance(row[name], str) and row[name] for name in ("name", "qualified_name", "spec", "target"))
+                    or row["target"] != row["spec"] + "::" + row["qualified_name"]
+                    or not _is_digest(row["id"]) or row["object_digest"] != row["id"]
+                    or type(row["line"]) is not int or row["line"] < 1
+                    or row["target"] in targets or row["id"] in identities):
+                raise IrError("proof target row has inconsistent identity")
+            reveal = _string_vector(row["reveal"], "proof target reveal")
+            start = _string_vector(row["start"], "proof target start")
+            if reveal[:5] != ("proof", "list", row["spec"], "--goal", row["id"]) or start[:3] != ("proof", "start", row["target"]):
+                raise IrError("proof target actions address a different target")
+            targets.add(row["target"])
+            identities.add(row["id"])
+        if value.get("revealed") is not None:
+            _proof_goal(value["revealed"])
+        _byte_budget(value["token_budget"], "proof targets budget")
+        return cls(dict(value))
+
+    @classmethod
+    def from_json(cls, text: str) -> ProofTargets:
+        return cls.from_data(json.loads(text))
+
+    def to_data(self) -> dict[str, Any]:
+        return dict(self.data)
+
+    @property
+    def catalog(self) -> tuple[Mapping[str, Any], ...]:
+        return tuple(self.data["catalog"])
+
+
 @dataclass(frozen=True)
 class ProofTask:
     """The fixed claim's parts; an agent must author its proof steps."""
@@ -1744,29 +1841,7 @@ class ProofTask:
         }, "proof task")
         if value["schema"] != PROOF_TASK_SCHEMA:
             raise IrError(f"proof task schema must be {PROOF_TASK_SCHEMA}")
-        goal = _exact_mapping(value["goal"], {
-            "id", "name", "spec", "target", "line", "theorem", "source_anchor", "signature_map",
-            "proof_region", "object_digest", "prove_template", "verify", "model_context_digest",
-        }, "proof task goal")
-        for key in ("id", "name", "spec", "target", "theorem", "proof_region", "object_digest"):
-            if not isinstance(goal[key], str) or not goal[key]:
-                raise IrError("proof task goal fields must be non-empty strings")
-        if not _is_digest(goal["id"]) or not _is_digest(goal["object_digest"]):
-            raise IrError("proof task goal identities must be lowercase SHA-256 digests")
-        if not isinstance(goal["line"], int) or isinstance(goal["line"], bool) or goal["line"] < 1:
-            raise IrError("proof task goal line must be a positive integer")
-        if not all(goal[key] is None or isinstance(goal[key], str)
-                   for key in ("source_anchor", "signature_map")):
-            raise IrError("proof task goal anchors must be strings or null")
-        if not _is_digest(goal["model_context_digest"]):
-            raise IrError("proof model context requires a canonical digest")
-        if goal["target"] != goal["spec"] + "::" + goal["name"]:
-            raise IrError("proof target must name the supplied file and theorem")
-        addressed = {key: goal[key] for key in ("name", "spec", "target", "line", "theorem", "source_anchor", "signature_map", "proof_region", "model_context_digest")}
-        if merkle_object_digest(addressed) != goal["id"] or goal["object_digest"] != goal["id"]:
-            raise IrError("proof goal differs from its model context identity")
-        _string_vector(goal["prove_template"], "proof task goal prove template")
-        _string_vector(goal["verify"], "proof task goal verify action")
+        goal = _proof_goal(value["goal"])
         contract = _exact_mapping(value["contract"], {
             "author", "format", "insertion_point", "normalization", "forbidden", "checker",
         }, "proof input contract")

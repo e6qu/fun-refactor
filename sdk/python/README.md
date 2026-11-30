@@ -204,7 +204,15 @@ python3 -m pytest -q sdk/python/tests
 `FormalPlan.from_json(...)` also mirrors `fr-formal-plan-1`, validates every nested field and
 independently recomputes its Merkle content address. Agents can inspect and store a plan without
 handling source text, then pass the unchanged JSON to `fr spec scaffold --from`.
+`ProofTargets.from_data(client.call("proof", "list", "specs", "--limit", "8", "--bytes", "4096"))`
+validates discovery counts, omissions and the returned target actions. Import `ProofTargets` from `fr_ir.ir`.
+Select the actual Lean file or package. Copy the selected row's `target` unchanged when calling `proof show` or `proof start`.
+The catalog includes completed marked proofs; an empty catalog does not establish Lean acceptance.
+See the [native discovery contract](../../CLI.md#fr-proof) for supported regions and scope limits.
+
 `ProofTask.from_json(...)` validates a bounded `fr-proof-task-1` context and its Merkle address.
+Its goal includes the declared `name`, `qualified_name`, canonical `target` and separate `proof_region` marker.
+The parser also accepts retained records from before qualified names were disclosed.
 Its `claim.parameters` retain the theorem's parameter groups, and `claim.parts` list the assumptions
 and conclusions for each part. For a bounded page count, the item-count upper bound and page-size
 lower bound appear in separate entries. Alternatives and bound variables retain their scope.

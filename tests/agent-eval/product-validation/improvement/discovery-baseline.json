@@ -1,0 +1,78 @@
+{
+  "diagnostic_cycle": 1,
+  "scope": "Synthetic development package; no validation source or model calls. Discovery and identity only, no Lean execution.",
+  "source_commit": "6c977a6a09ecd663011c023f016c42e5a3ebca3b",
+  "fr_sha256": "bc86f9e8dfe696d90eb6788edbcfca0b14bbea1cd0650e4e3f01d06d46a3a1cc",
+  "private_receipt_sha256": "7acd28bc7f4fc78c1feaaccaa40a86e624d87003888a6ea888a9e017b9f050aa",
+  "source": "import Std\nnamespace North\ntheorem identity (n : Nat) : n = n := by\n  -- fr:proof-begin identity\n  sorry\n  -- fr:proof-end identity\nend North\n",
+  "guard": {
+    "elapsed_seconds": 0.13,
+    "sampled_cpu_seconds": 0.0,
+    "limits_changed": false
+  },
+  "observations": [
+    {
+      "arguments": [
+        "proof",
+        "list",
+        "specs",
+        "--limit",
+        "8",
+        "--bytes",
+        "4096"
+      ],
+      "exit_code": 0,
+      "catalog_count": 0,
+      "returned_target": null,
+      "error": null
+    },
+    {
+      "arguments": [
+        "proof",
+        "show",
+        "specs/Example.lean::North.identity",
+        "--bytes",
+        "8192"
+      ],
+      "exit_code": 1,
+      "catalog_count": null,
+      "returned_target": null,
+      "error": {
+        "kind": "error",
+        "message": "formal model needs one ordered proof region for `North.identity`."
+      }
+    },
+    {
+      "arguments": [
+        "proof",
+        "show",
+        "specs/Example.lean::identity",
+        "--bytes",
+        "8192"
+      ],
+      "exit_code": 0,
+      "catalog_count": null,
+      "returned_target": "specs/Example.lean::identity",
+      "error": null
+    },
+    {
+      "arguments": [
+        "proof",
+        "list",
+        "missing",
+        "--limit",
+        "8",
+        "--bytes",
+        "4096"
+      ],
+      "exit_code": 1,
+      "catalog_count": null,
+      "returned_target": null,
+      "error": {
+        "kind": "io",
+        "message": "reading <DEVELOPMENT_ROOT>/missing: No such file or directory (os error 2)"
+      }
+    }
+  ],
+  "conclusion": "The unchanged binary omitted an explicit region without a debt label and rejected the theorem-qualified name while accepting its marker alias. A missing input path already refused. No second diagnostic cycle was needed to identify these causes."
+}

@@ -5,6 +5,303 @@ use std::process::{Command, Output};
 const FR: &str = env!("CARGO_BIN_EXE_fr");
 const TARGET: &str = "specs/FrSpecs/SrcLibRsKeep.lean::keepModel_identity";
 
+fn external(root: &Path, program: &str, args: &[&str]) -> Output {
+    let output = Command::new(program)
+        .args(args)
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{program} {args:?}: {} {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
+fn sdk_report(kind: &str, value: &Value) {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new("python3")
+        .args(["-c", "import json,sys; from fr_ir import ir; value=json.load(sys.stdin); parsed=getattr(ir,sys.argv[1]).from_data(value); assert parsed.to_data()==value", kind])
+        .env("PYTHONPATH", Path::new(env!("CARGO_MANIFEST_DIR")).join("sdk/python/src"))
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .stdin(Stdio::piped()).spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(value).unwrap())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn proof_discovery_reports_scope_and_refuses_ambiguous_or_unsupported_sources() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("lean-toolchain"),
+        fun_refactor::spec::LEAN_TOOLCHAIN,
+    )
+    .unwrap();
+    std::fs::write(root.path().join("lakefile.toml"), "name = \"discovery\"\n").unwrap();
+    let path = root.path().join("Example.lean");
+    let list = [
+        "proof",
+        "list",
+        "Example.lean",
+        "--limit",
+        "8",
+        "--bytes",
+        "8192",
+    ];
+    for (source, status) in [
+        ("def value : Nat := 3\n", "no-theorems"),
+        (
+            "theorem unchanged : True := by trivial\n",
+            "no-marked-regions",
+        ),
+    ] {
+        std::fs::write(&path, source).unwrap();
+        let output = run(root.path(), &list);
+        assert!(output.status.success(), "{}", report(&output));
+        let found = report(&output);
+        sdk_report("ProofTargets", &found);
+        assert_eq!(found["discovery"]["status"], status);
+        assert!(found["catalog"].as_array().unwrap().is_empty());
+    }
+    let source = ["Left", "Right"].map(|namespace| format!("namespace {namespace}\ntheorem identity (n : Nat) : n = n := by\n  -- fr:proof-begin identity\n  sorry\n  -- fr:proof-end identity\nend {namespace}\n")).concat();
+    std::fs::write(&path, &source).unwrap();
+    let targets = report(&run(root.path(), &list));
+    assert_eq!(targets["catalog"].as_array().unwrap().len(), 2);
+    sdk_report("ProofTargets", &targets);
+    for row in targets["catalog"].as_array().unwrap() {
+        let shown = run(
+            root.path(),
+            &[
+                "proof",
+                "show",
+                row["target"].as_str().unwrap(),
+                "--bytes",
+                "8192",
+            ],
+        );
+        assert!(shown.status.success(), "{}", report(&shown));
+        assert_eq!(report(&shown)["goal"]["id"], row["id"]);
+    }
+    let ambiguous = run(
+        root.path(),
+        &[
+            "proof",
+            "start",
+            "Example.lean::identity",
+            "--draft",
+            ".fr/new-draft",
+            "--bytes",
+            "8192",
+            "--timeout-seconds",
+            "30",
+        ],
+    );
+    assert!(!ambiguous.status.success());
+    assert!(report(&ambiguous)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("ambiguous"));
+    assert!(!root.path().join(".fr/new-draft").exists());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+    std::fs::write(&path, "theorem broken : :=\n").unwrap();
+    let unsupported = run(root.path(), &list);
+    assert!(!unsupported.status.success());
+    assert!(report(&unsupported)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("cannot parse"));
+}
+
+#[test]
+fn existing_lean_packages_discover_check_and_deliver_the_same_qualified_target() {
+    for (package, module, namespace) in [
+        ("specs", "Original", "North"),
+        ("proofs/renamed", "Moved", "South.Inner"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let package_dir = root.path().join(package);
+        std::fs::create_dir_all(&package_dir).unwrap();
+        std::fs::create_dir(root.path().join(".fr")).unwrap();
+        std::fs::write(
+            package_dir.join("lean-toolchain"),
+            fun_refactor::spec::LEAN_TOOLCHAIN,
+        )
+        .unwrap();
+        std::fs::write(package_dir.join("lakefile.toml"), format!("name = \"proof-route\"\nversion = \"0.1.0\"\ndefaultTargets = [\"{module}\"]\n[[lean_lib]]\nname = \"{module}\"\n")).unwrap();
+        if module == "Moved" {
+            std::fs::remove_file(package_dir.join("lakefile.toml")).unwrap();
+            std::fs::write(package_dir.join("lakefile.lean"), format!("import Lake\nopen Lake DSL\npackage «proof-route» where\n@[default_target]\nlean_lib {module}\n")).unwrap();
+        }
+        std::fs::write(package_dir.join("lake-manifest.json"), r#"{"version":"1.1.0","packagesDir":".lake/packages","packages":[],"name":"«proof-route»","lakeDir":".lake"}"#).unwrap();
+        let file = format!("{package}/{module}.lean");
+        let source = format!("import Std\nnamespace {namespace}\ndef preserve (n : Nat) : Nat := n\ntheorem identity (n : Nat) : preserve n = n := by\n  -- fr:proof-begin legacy-proof\n  sorry\n  -- fr:proof-end legacy-proof\n\ntheorem untouched : True := by trivial\nend {namespace}\n");
+        std::fs::write(root.path().join(&file), &source).unwrap();
+        declare_check(root.path(), &["lake", "-d", package, "build", "--wfail"]);
+        external(root.path(), "git", &["init", "-q"]);
+        external(root.path(), "git", &["add", "."]);
+        external(
+            root.path(),
+            "git",
+            &[
+                "-c",
+                "user.name=fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "commit",
+                "-qm",
+                "seed",
+            ],
+        );
+
+        let discovered = run(
+            root.path(),
+            &["proof", "list", package, "--limit", "8", "--bytes", "8192"],
+        );
+        assert!(discovered.status.success(), "{}", report(&discovered));
+        let discovered = report(&discovered);
+        sdk_report("ProofTargets", &discovered);
+        assert_eq!(discovered["discovery"]["theorems"], 2);
+        assert_eq!(discovered["discovery"]["marked_regions"], 1);
+        assert_eq!(discovered["discovery"]["unmarked_theorems"], 1);
+        let row = &discovered["catalog"][0];
+        let target = row["target"].as_str().unwrap();
+        assert_eq!(target, format!("{file}::{namespace}.identity"));
+        assert_eq!(row["start"][2], target);
+        let shown = report(&run(
+            root.path(),
+            &["proof", "show", target, "--bytes", "8192"],
+        ));
+        sdk_report("ProofTask", &shown);
+        assert_eq!(shown["goal"]["id"], row["id"]);
+        for alias in [format!("{file}::identity"), format!("{file}::legacy-proof")] {
+            let alias = report(&run(
+                root.path(),
+                &["proof", "show", &alias, "--bytes", "8192"],
+            ));
+            assert_eq!(alias["goal"], shown["goal"]);
+        }
+        std::fs::write(
+            root.path().join(&file),
+            source.replace("Nat := n", "Nat := n + 0"),
+        )
+        .unwrap();
+        let stale = run(
+            root.path(),
+            &[
+                "proof",
+                "list",
+                &file,
+                "--goal",
+                row["id"].as_str().unwrap(),
+                "--limit",
+                "8",
+                "--bytes",
+                "8192",
+            ],
+        );
+        assert!(!stale.status.success());
+        assert!(report(&stale)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("stale"));
+        std::fs::write(root.path().join(&file), &source).unwrap();
+
+        let start = row["start"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|argument| argument.as_str().unwrap())
+            .collect::<Vec<_>>();
+        let started = run(root.path(), &start);
+        assert!(started.status.success(), "{}", report(&started));
+        sdk_report("ProofState", &report(&started));
+        assert_eq!(report(&started)["target"], target);
+        assert_eq!(report(&started)["goals"].as_array().unwrap().len(), 1);
+        std::fs::write(root.path().join(".fr/proof-tactics"), "exact True.intro\n").unwrap();
+        let args = [
+            "proof",
+            "check",
+            target,
+            "--draft",
+            ".fr/proof-tactics",
+            "--bytes",
+            "8192",
+            "--timeout-seconds",
+            "30",
+        ];
+        let rejected = run(root.path(), &args);
+        assert_eq!(rejected.status.code(), Some(1));
+        sdk_report("ProofAttempt", &report(&rejected));
+        assert_eq!(report(&rejected)["passed"], false);
+        assert_eq!(
+            std::fs::read_to_string(root.path().join(&file)).unwrap(),
+            source
+        );
+        std::fs::write(root.path().join(".fr/proof-tactics"), "rfl\n").unwrap();
+        let checked = run(root.path(), &args);
+        assert!(checked.status.success(), "{}", report(&checked));
+        sdk_report("ProofAttempt", &report(&checked));
+        let saved = run(
+            root.path(),
+            &[
+                "proof",
+                "save",
+                target,
+                "--draft",
+                ".fr/proof-tactics",
+                "--bytes",
+                "8192",
+                "--timeout-seconds",
+                "30",
+                "--deliver",
+                "change.patch",
+            ],
+        );
+        assert!(saved.status.success(), "{}", report(&saved));
+        let saved = report(&saved);
+        assert_eq!(saved["delivery"]["delivered"], true);
+        let updated = source.replace("  sorry\n", "  rfl\n");
+        assert_eq!(
+            std::fs::read_to_string(root.path().join(&file)).unwrap(),
+            updated
+        );
+        let transaction = saved["transaction"].as_u64().unwrap().to_string();
+        for (action, expected) in [("undo", &source), ("redo", &updated)] {
+            let changed = run(root.path(), &["history", action, &transaction, "--write"]);
+            assert!(changed.status.success(), "{}", report(&changed));
+            assert_eq!(
+                &std::fs::read_to_string(root.path().join(&file)).unwrap(),
+                expected
+            );
+        }
+        external(root.path(), "git", &["apply", "--reverse", "change.patch"]);
+        assert_eq!(
+            std::fs::read_to_string(root.path().join(&file)).unwrap(),
+            source
+        );
+        external(root.path(), "git", &["apply", "change.patch"]);
+        assert_eq!(
+            std::fs::read_to_string(root.path().join(&file)).unwrap(),
+            updated
+        );
+        external(root.path(), "lake", &["-d", package, "build", "--wfail"]);
+        let completed = report(&run(
+            root.path(),
+            &["proof", "list", package, "--limit", "8", "--bytes", "8192"],
+        ));
+        assert_eq!(completed["catalog"][0]["target"], target);
+        assert_eq!(completed["catalog"][0]["id"], row["id"]);
+    }
+}
+
 fn run(root: &Path, args: &[&str]) -> Output {
     Command::new(FR)
         .args(["--json", "-C"])

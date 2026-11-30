@@ -20,6 +20,7 @@ from fr_ir.ir import (
     ProofAttempt,
     ProofState,
     ProofTask,
+    ProofTargets,
     PropertyProposition,
     PropertyTask,
     PropertyTerm,
@@ -55,6 +56,50 @@ def kinds(namespace):
 
 
 class TestIr:
+    def test_proof_discovery_preserves_qualified_actions_scope_and_omissions(self):
+        target = "proofs/Example.lean::North.identity"
+        row = {
+            "id": "a" * 64, "object_digest": "a" * 64, "name": "identity",
+            "qualified_name": "North.identity", "spec": "proofs/Example.lean",
+            "target": target, "line": 8,
+            "reveal": ["proof", "list", "proofs/Example.lean", "--goal", "a" * 64],
+            "start": ["proof", "start", target, "--draft", ".fr/tactics"],
+        }
+        data = {
+            "schema": "fr-formal-goals-1",
+            "commitment": {"object_schema": "fr-merkle-object-1", "object_root": "b" * 64},
+            "discovery": {"status": "targets-found", "files": 1, "theorems": 3,
+                          "marked_regions": 2, "unmarked_theorems": 1,
+                          "source_evidence_fresh": True,
+                          "boundary": "named-theorem-or-lemma-with-explicit-proof-region"},
+            "catalog": [row], "omitted": 1,
+            "token_budget": {"limit": 4096, "used_upper_bound": 1800, "measurement": "serialized_utf8_bytes"},
+        }
+        parsed = ProofTargets.from_json(json.dumps(data))
+        assert parsed.to_data() == data
+        assert parsed.catalog[0]["start"][2] == target
+        for path, value in [
+            (("catalog", 0, "start", 2), "proofs/Example.lean::South.identity"),
+            (("catalog", 0, "qualified_name"), "South.identity"),
+            (("omitted",), 0),
+            (("discovery", "status"), "no-theorems"),
+            (("discovery", "unmarked_theorems"), 0),
+            (("discovery", "source_evidence_fresh"), "true"),
+        ]:
+            altered = json.loads(json.dumps(data))
+            parent = altered
+            for part in path[:-1]:
+                parent = parent[part]
+            parent[path[-1]] = value
+            with pytest.raises(IrError):
+                ProofTargets.from_data(altered)
+        for theorems, status in [(0, "no-theorems"), (2, "no-marked-regions")]:
+            empty = json.loads(json.dumps(data))
+            empty.update(catalog=[], omitted=0)
+            empty["discovery"].update(theorems=theorems, marked_regions=0,
+                                      unmarked_theorems=theorems, status=status)
+            assert ProofTargets.from_data(empty).catalog == ()
+
     def test_live_proof_state_never_substitutes_for_complete_acceptance(self):
         target = "specs/Demo.lean::pair"
         state = {
