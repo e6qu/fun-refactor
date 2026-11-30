@@ -1,0 +1,17 @@
+diff --git a/specs/FrSpecs/Clamp.lean b/specs/FrSpecs/Clamp.lean
+index 8088a91..d76fcb7 100644
+--- a/specs/FrSpecs/Clamp.lean
++++ b/specs/FrSpecs/Clamp.lean
+@@ -10,7 +10,11 @@ theorem clamp_bounds (lower upper value : Nat) (ordered : lower ≤ upper) :
+     clamp lower upper value ≤ upper ∧
+     clamp lower upper (clamp lower upper value) = clamp lower upper value := by
+   -- fr:proof-begin clamp_bounds
+-  sorry
++  by_cases hlow : value < lower
++  · simp [clamp, hlow, Nat.not_lt.mpr ordered] <;> omega
++  · by_cases hupp : upper < value
++    · simp [clamp, hlow, hupp, Nat.not_lt.mpr ordered] <;> omega
++    · simp [clamp, hlow, hupp] <;> omega
+   -- fr:proof-end clamp_bounds
+ 
+ end Product

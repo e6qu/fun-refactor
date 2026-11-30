@@ -1,0 +1,95 @@
+diff --git a/README.md b/README.md
+index f76e613..341b888 100644
+--- a/README.md
++++ b/README.md
+@@ -94,6 +94,7 @@ slugify(
+ - `text`: `str`, or UTF-8 `bytes`/`bytearray` (invalid bytes ignored). Other objects raise `TypeError`.
+ - `entities`, `decimal`, `hexadecimal`: independently decode named HTML entities, decimal references, and hexadecimal references. Legacy accepts lowercase `x`; modern accepts both `x` and `X` as specified by HTML. Legacy decodes after transliteration and numeric substitutions are all-or-nothing per reference kind. Modern decodes before transliteration and handles invalid references independently.
+ - `max_length`: legacy budgets internal dashes before separator mapping, so wide separators can exceed the limit. Modern budgets final Python characters, including emitted delimiters. Nonpositive means unlimited for slugify; this is not a byte or grapheme limit.
++- `max_bytes` (modern only): after generating the complete slug, keep the longest Unicode-code-point prefix that fits this many UTF-8 bytes. Zero means unlimited; legacy rejects nonzero values.
+ - `word_boundary`: prefer whole words; shorter later words can fill the budget. If none fit, use a hard cut.
+ - `save_order`: with word boundaries, stop at the first oversized word instead of skipping it.
+ - `separator`: literal emitted delimiter; may be empty or multiple characters. Existing dashes also map to this delimiter for compatibility. Modern truncation preserves word characters even when they match the output delimiter.
+diff --git a/slugify/slugify.py b/slugify/slugify.py
+index 2ee66a5..0c02e1a 100644
+--- a/slugify/slugify.py
++++ b/slugify/slugify.py
+@@ -245,6 +245,7 @@ def slugify(
+     replacement_stage: ReplacementStage = 'both',
+     backend: Backend = 'auto',
+     algorithm: Algorithm = 'legacy',
++    max_bytes: int = 0,
+ ) -> str:
+     """Make a slug with the legacy output pipeline by default, permanently.
+ 
+@@ -258,17 +259,30 @@ def slugify(
+     regex_pattern matches disallowed characters; stopwords match internal words.
+     allow_unicode uses NFKC without transliteration. backend='auto' prefers
+     installed Unidecode, falling back to text-unidecode; explicit choices do not
+-    fall back. All new controls are keyword-only.
++    fall back. max_bytes limits the final modern slug by UTF-8 bytes; zero is
++    unlimited. All new controls are keyword-only.
+     """
++    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):
++        raise TypeError(f"max_bytes must be an int, not {type(max_bytes).__name__}")
++    if max_bytes < 0:
++        raise ValueError('max_bytes must be nonnegative')
+     if algorithm not in ('legacy', 'modern'):
+         raise ValueError("algorithm must be 'legacy' or 'modern'")
+     if algorithm == 'legacy':
++        if max_bytes:
++            raise ValueError("max_bytes is only supported with algorithm='modern'")
+         return _legacy_slugify(
+             text, entities, decimal, hexadecimal, max_length, word_boundary,
+             separator, save_order, stopwords, regex_pattern, lowercase,
+             replacements, allow_unicode,
+             replacement_stage=replacement_stage, backend=backend)
+-    return _modern_slugify(
++    result = _modern_slugify(
+         text, entities, decimal, hexadecimal, max_length, word_boundary,
+         separator, save_order, stopwords, regex_pattern, lowercase,
+         replacements, allow_unicode, replacement_stage, backend)
++    if max_bytes:
++        encoded = result.encode('utf-8')
++        if len(encoded) > max_bytes:
++            encoded = encoded[:max_bytes]
++            result = encoded.decode('utf-8', 'ignore')
++    return result
+diff --git a/tests/test_modern_max_bytes.py b/tests/test_modern_max_bytes.py
+new file mode 100644
+index 0000000..76ebd61
+--- /dev/null
++++ b/tests/test_modern_max_bytes.py
+@@ -0,0 +1,32 @@
++import unittest
++
++from slugify import slugify
++
++
++class ModernMaxBytesTests(unittest.TestCase):
++    def test_truncates_final_unicode_slug_on_codepoint_boundaries(self):
++        self.assertEqual(slugify('é中a', allow_unicode=True, algorithm='modern', max_bytes=4), 'é中')
++        self.assertEqual(slugify('é中a', allow_unicode=True, algorithm='modern', max_bytes=3), 'é')
++
++    def test_limit_applies_after_all_slug_options(self):
++        self.assertEqual(slugify(
++            'A B C', algorithm='modern', replacements=[('b', 'β')],
++            replacement_stage='post', separator='::', max_bytes=4), 'a::')
++        self.assertEqual(slugify('A B', algorithm='modern', max_bytes=0),
++                         slugify('A B', algorithm='modern'))
++
++    def test_limit_validation(self):
++        for value in (True, False, 1.5, '2'):
++            with self.subTest(value=value), self.assertRaises(TypeError):
++                slugify('x', algorithm='modern', max_bytes=value)
++        with self.assertRaises(ValueError):
++            slugify('x', algorithm='modern', max_bytes=-1)
++
++    def test_legacy_only_accepts_zero_limit(self):
++        self.assertEqual(slugify('Hello World', max_bytes=0), slugify('Hello World'))
++        with self.assertRaises(ValueError):
++            slugify('Hello World', max_bytes=1)
++
++
++if __name__ == '__main__':
++    unittest.main()

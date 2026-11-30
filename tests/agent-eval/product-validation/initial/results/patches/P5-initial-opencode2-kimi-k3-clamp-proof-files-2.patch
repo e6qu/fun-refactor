@@ -1,0 +1,31 @@
+diff --git a/specs/FrSpecs/Clamp.lean b/specs/FrSpecs/Clamp.lean
+index 8088a91..f1d6080 100644
+--- a/specs/FrSpecs/Clamp.lean
++++ b/specs/FrSpecs/Clamp.lean
+@@ -10,7 +10,25 @@ theorem clamp_bounds (lower upper value : Nat) (ordered : lower ≤ upper) :
+     clamp lower upper value ≤ upper ∧
+     clamp lower upper (clamp lower upper value) = clamp lower upper value := by
+   -- fr:proof-begin clamp_bounds
+-  sorry
++  unfold clamp
++  by_cases h1 : value < lower
++  · rw [if_pos h1]
++    refine ⟨Nat.le_refl _, ordered, ?_⟩
++    have h2 : ¬ upper < lower := Nat.not_lt.mpr ordered
++    have h3 : ¬ lower < lower := Nat.not_lt.mpr (Nat.le_refl _)
++    rw [if_neg h3, if_neg h2]
++  · rw [if_neg h1]
++    have hlv : lower ≤ value := Nat.le_of_not_lt h1
++    by_cases h2 : upper < value
++    · rw [if_pos h2]
++      refine ⟨ordered, Nat.le_refl _, ?_⟩
++      have h3 : ¬ upper < lower := Nat.not_lt.mpr ordered
++      have h4 : ¬ upper < upper := Nat.not_lt.mpr (Nat.le_refl _)
++      rw [if_neg h3, if_neg h4]
++    · rw [if_neg h2]
++      have hvu : value ≤ upper := Nat.le_of_not_lt h2
++      refine ⟨hlv, hvu, ?_⟩
++      rw [if_neg h1, if_neg h2]
+   -- fr:proof-end clamp_bounds
+ 
+ end Product

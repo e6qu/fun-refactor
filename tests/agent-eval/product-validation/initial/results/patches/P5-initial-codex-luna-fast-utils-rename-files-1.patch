@@ -1,0 +1,355 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 170da07..2085bac 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -163,7 +163,7 @@
+   the crash now show doubled.
+ - Keep the value of a class that combines `Logged` or `Logurud` with a type
+   such as `int` or `str`.
+-- Use the whole match in `to_int` and `to_float` for a pattern without a
++- Use the whole match in `parse_int` and `to_float` for a pattern without a
+   group, and never return a negative power from `scale_1024`.
+ - Count every day once in `timesince`, describe a negative timedelta by its
+   size, and accept a timezone-aware datetime.
+diff --git a/README.md b/README.md
+index 6ca9af8..7968d12 100644
+--- a/README.md
++++ b/README.md
+@@ -55,7 +55,7 @@ It has powered production code for years (and is used by libraries such as
+ 
+ | Module | What you get |
+ | --- | --- |
+-| [`converters`](https://python-utils.readthedocs.io/en/latest/) | `to_int` · `to_float` · `to_str` · `to_unicode` · `scale_1024` · `remap` |
++| [`converters`](https://python-utils.readthedocs.io/en/latest/) | `parse_int` · `to_float` · `to_str` · `to_unicode` · `scale_1024` · `remap` |
+ | [`formatters`](https://python-utils.readthedocs.io/en/latest/) | `camel_to_underscore` · `apply_recursive` · `timesince` |
+ | [`time`](https://python-utils.readthedocs.io/en/latest/) | `format_time` · `timeout_generator` · `aio_timeout_generator` · `aio_generator_timeout_detector` |
+ | [`generators`](https://python-utils.readthedocs.io/en/latest/) | `batcher` · `abatcher` (batch by size **or** time interval) |
+@@ -89,7 +89,7 @@ Python **3.10+** is required. The only runtime dependency is
+ import python_utils
+ 
+ # Pull a number out of any messy string
+-python_utils.to_int('listening on port=8080', regexp=True)   # 8080
++python_utils.parse_int('listening on port=8080', regexp=True)  # 8080
+ 
+ # Human-readable sizes: (value, power-of-1024)
+ python_utils.scale_1024(1536, 2)                             # (1.5, 1)  -> 1.5 KiB
+@@ -104,7 +104,7 @@ python_utils.timesince(datetime.datetime.now() - datetime.timedelta(seconds=61))
+ ```
+ 
+ Everything is reachable straight off the top-level package (`python_utils.<name>`)
+-or from its submodule (`python_utils.converters.to_int`) — pick whichever reads
++or from its submodule (`python_utils.converters.parse_int`) — pick whichever reads
+ better. Either way, only the modules you touch get imported.
+ 
+ ## 🧰 Examples
+@@ -116,8 +116,8 @@ better. Either way, only the modules you touch get imported.
+ from python_utils import converters
+ 
+ # Extract digits with a built-in or custom regexp
+-converters.to_int('spam15eggs', regexp=True)          # 15
+-converters.to_int('nope', default=-1)                 # -1
++converters.parse_int('spam15eggs', regexp=True)         # 15
++converters.parse_int('nope', default=-1)                # -1
+ converters.to_float('pi is 3.14', regexp=True)        # 3.14
+ 
+ # Scale bytes to a sensible unit (value, power) -> 2.0 KiB
+diff --git a/_python_utils_tests/test_converters.py b/_python_utils_tests/test_converters.py
+index 5902f43..7ef1830 100644
+--- a/_python_utils_tests/test_converters.py
++++ b/_python_utils_tests/test_converters.py
+@@ -9,9 +9,9 @@ from python_utils import converters
+ 
+ 
+ @pytest.mark.parametrize('regexp', [r'\d+', re.compile(r'\d+')])
+-def test_to_int_regexp_without_group(regexp: re.Pattern[str] | str) -> None:
++def test_parse_int_regexp_without_group(regexp: re.Pattern[str] | str) -> None:
+     """Use the whole match when the pattern has no capture group."""
+-    assert converters.to_int('abc123', regexp=regexp) == 123
++    assert converters.parse_int('abc123', regexp=regexp) == 123
+ 
+ 
+ @pytest.mark.parametrize('regexp', [r'\d+\.\d+', re.compile(r'\d+\.\d+')])
+@@ -23,8 +23,8 @@ def test_to_float_regexp_without_group(
+ 
+ 
+ def test_regexp_with_groups_keeps_its_group() -> None:
+-    """Keep the last group for ``to_int`` and the first for ``to_float``."""
+-    assert converters.to_int('a1b2', regexp=r'(\d)\D(\d)') == 2
++    """Keep the last group for ``parse_int`` and the first for ``to_float``."""
++    assert converters.parse_int('a1b2', regexp=r'(\d)\D(\d)') == 2
+     assert converters.to_float('a1b2', regexp=r'(\d)\D(\d)') == 1.0
+ 
+ 
+diff --git a/_python_utils_tests/test_import_footprint.py b/_python_utils_tests/test_import_footprint.py
+index abffa08..6ed9ee4 100644
+--- a/_python_utils_tests/test_import_footprint.py
++++ b/_python_utils_tests/test_import_footprint.py
+@@ -89,7 +89,7 @@ PUBLIC_CALLABLES_TO_INTROSPECT = [
+     ('python_utils.time', 'aio_timeout_generator'),
+     ('python_utils.time', 'format_time'),
+     ('python_utils.converters', 'remap'),
+-    ('python_utils.converters', 'to_int'),
++    ('python_utils.converters', 'parse_int'),
+     ('python_utils.formatters', 'timesince'),
+     ('python_utils.import_', 'import_global'),
+ ]
+diff --git a/_python_utils_tests/test_lazy_imports.py b/_python_utils_tests/test_lazy_imports.py
+index 54ec64c..e1a3659 100644
+--- a/_python_utils_tests/test_lazy_imports.py
++++ b/_python_utils_tests/test_lazy_imports.py
+@@ -33,6 +33,8 @@ def test_package_lazy_attribute_access() -> None:
+     aio = python_utils.aio
+     assert python_utils.aio is aio  # repeated access returns the cached module
+     assert callable(python_utils.acount)
++    assert callable(python_utils.parse_int)
++    assert not hasattr(python_utils, 'to_int')
+     assert isinstance(python_utils.__version__, str)
+     missing = 'definitely_not_a_real_attribute'
+     with pytest.raises(AttributeError):
+diff --git a/docs/getting-started.md b/docs/getting-started.md
+index b285352..8c1aa80 100644
+--- a/docs/getting-started.md
++++ b/docs/getting-started.md
+@@ -28,7 +28,7 @@ imported until you actually use it (see the
+ ```python
+ import python_utils
+ 
+-python_utils.to_int('port=8080', regexp=True)   # 8080
++python_utils.parse_int('port=8080', regexp=True)  # 8080
+ ```
+ 
+ You can also import from a submodule when you prefer an explicit namespace — the
+@@ -37,7 +37,7 @@ result is identical, and only the modules you touch get loaded:
+ ```python
+ from python_utils import converters
+ 
+-converters.to_int('port=8080', regexp=True)      # 8080
++converters.parse_int('port=8080', regexp=True)     # 8080
+ ```
+ 
+ ## A five-minute tour
+@@ -47,7 +47,7 @@ import datetime
+ import python_utils
+ 
+ # Numbers out of anything
+-python_utils.to_int('spam15eggs', regexp=True)              # 15
++python_utils.parse_int('spam15eggs', regexp=True)             # 15
+ 
+ # Human-readable sizes: (value, power-of-1024)
+ python_utils.scale_1024(2048, 3)                            # (2.0, 1)  -> 2 KiB
+@@ -71,7 +71,7 @@ list(python_utils.batcher(range(9), 3))                     # [[0, 1, 2], [3, 4,
+   detectors.
+ - [Smart containers](guide/containers.md) — `CastedDict`, `UniqueList`,
+   `SliceableDeque`.
+-- [Conversions & formatting](guide/conversions-and-formatting.md) — `to_int`,
++- [Conversions & formatting](guide/conversions-and-formatting.md) — `parse_int`,
+   `scale_1024`, `remap`, `camel_to_underscore`, `timesince`.
+ - [Performance](guide/performance.md) — how lazy imports keep startup cheap.
+ - [What's new](whats-new.md) — the v4 modernization.
+diff --git a/docs/guide/conversions-and-formatting.md b/docs/guide/conversions-and-formatting.md
+index 14d3c41..858a6cc 100644
+--- a/docs/guide/conversions-and-formatting.md
++++ b/docs/guide/conversions-and-formatting.md
+@@ -5,16 +5,16 @@ you get from users, files and APIs.
+ 
+ ## Numbers out of strings
+ 
+-`to_int` and `to_float` never raise on bad input — they return a `default`
++`parse_int` and `to_float` never raise on bad input — they return a `default`
+ (itself `0` by default). Opt into regexp extraction to pull the first number out
+ of surrounding text:
+ 
+ ```python
+ from python_utils import converters
+ 
+-converters.to_int('abc')                    # 0
+-converters.to_int('spam15eggs', regexp=True) # 15
+-converters.to_int('nope', default=-1)        # -1
++converters.parse_int('abc')                   # 0
++converters.parse_int('spam15eggs', regexp=True)# 15
++converters.parse_int('nope', default=-1)       # -1
+ 
+ converters.to_float('pi is 3.14', regexp=True)  # 3.14
+ ```
+diff --git a/docs/guide/performance.md b/docs/guide/performance.md
+index 1ee8acc..2e7843c 100644
+--- a/docs/guide/performance.md
++++ b/docs/guide/performance.md
+@@ -50,7 +50,7 @@ so `dir(python_utils)` and tab-completion list every lazily-available name.
+ 
+ ## Practical tips
+ 
+-- Import what you use directly (`python_utils.to_int`) — the first access pays the
++- Import what you use directly (`python_utils.parse_int`) — the first access pays the
+   one-time import cost for that module only.
+ - Importing from a submodule (`from python_utils import converters`) is equally
+   lazy with respect to the *other* submodules.
+diff --git a/python_utils/__init__.py b/python_utils/__init__.py
+index f5addab..3372ad4 100644
+--- a/python_utils/__init__.py
++++ b/python_utils/__init__.py
+@@ -27,7 +27,7 @@ Functions::
+     remap
+     scale_1024
+     to_float
+-    to_int
++    parse_int
+     to_str
+     to_unicode
+     listify
+@@ -84,7 +84,7 @@ if _typing.TYPE_CHECKING:  # pragma: no cover
+         remap,
+         scale_1024,
+         to_float,
+-        to_int,
++        parse_int,
+         to_str,
+         to_unicode,
+     )
+@@ -134,7 +134,7 @@ _NAME_TO_MODULE: dict[str, str] = {
+     'remap': 'converters',
+     'scale_1024': 'converters',
+     'to_float': 'converters',
+-    'to_int': 'converters',
++    'parse_int': 'converters',
+     'to_str': 'converters',
+     'to_unicode': 'converters',
+     'listify': 'decorators',
+@@ -234,7 +234,7 @@ __all__ = [
+     'timeout_generator',
+     'timesince',
+     'to_float',
+-    'to_int',
++    'parse_int',
+     'to_str',
+     'to_unicode',
+     'types',
+diff --git a/python_utils/converters.py b/python_utils/converters.py
+index 6bebebf..d3e7325 100644
+--- a/python_utils/converters.py
++++ b/python_utils/converters.py
+@@ -3,7 +3,7 @@ This module provides utility functions for type conversion.
+ 
+ Functions::
+ 
+-    to_int: Convert a string to an integer with optional regexp matching.
++    parse_int: Convert a string to an integer with optional regexp matching.
+     to_float: Convert a string to a float with optional regexp matching.
+     to_unicode: Convert objects to Unicode strings.
+     to_str: Convert objects to byte strings.
+@@ -25,14 +25,14 @@ from python_utils import _aliases
+ #: Numeric type variable for ``remap`` (any ``int``, ``float`` or ``Decimal``).
+ _TN = typing.TypeVar('_TN', bound=_aliases.DecimalNumber)
+ 
+-#: Accepted ``regexp`` for ``to_int``/``to_float``: a compiled pattern, a
++#: Accepted ``regexp`` for ``parse_int``/``to_float``: a compiled pattern, a
+ #: pattern string, ``True`` for the built-in digit pattern, or ``None``.
+ _RegexpType: typing.TypeAlias = (
+     re.Pattern[str] | str | typing.Literal[True] | None
+ )
+ 
+ 
+-def to_int(
++def parse_int(
+     input_: str | None = None,
+     default: int = 0,
+     exception: _aliases.ExceptionsType = (ValueError, TypeError),
+@@ -58,57 +58,57 @@ def to_int(
+     from the same call without a regexp. A regexp can only search a ``str``.
+     Any other input gives the default.
+ 
+-    >>> to_int('abc')
++    >>> parse_int('abc')
+     0
+-    >>> to_int('1')
++    >>> parse_int('1')
+     1
+-    >>> to_int('')
++    >>> parse_int('')
+     0
+-    >>> to_int()
++    >>> parse_int()
+     0
+-    >>> to_int('abc123')
++    >>> parse_int('abc123')
+     0
+-    >>> to_int('123abc')
++    >>> parse_int('123abc')
+     0
+-    >>> to_int('abc123', regexp=True)
++    >>> parse_int('abc123', regexp=True)
+     123
+-    >>> to_int('123abc', regexp=True)
++    >>> parse_int('123abc', regexp=True)
+     123
+-    >>> to_int('abc123abc', regexp=True)
++    >>> parse_int('abc123abc', regexp=True)
+     123
+-    >>> to_int('abc123abc456', regexp=True)
++    >>> parse_int('abc123abc456', regexp=True)
+     123
+-    >>> to_int('abc123', regexp=re.compile(r'(\d+)'))
++    >>> parse_int('abc123', regexp=re.compile(r'(\d+)'))
+     123
+-    >>> to_int('123abc', regexp=re.compile(r'(\d+)'))
++    >>> parse_int('123abc', regexp=re.compile(r'(\d+)'))
+     123
+-    >>> to_int('abc123abc', regexp=re.compile(r'(\d+)'))
++    >>> parse_int('abc123abc', regexp=re.compile(r'(\d+)'))
+     123
+-    >>> to_int('abc123abc456', regexp=re.compile(r'(\d+)'))
++    >>> parse_int('abc123abc456', regexp=re.compile(r'(\d+)'))
+     123
+-    >>> to_int('abc123', regexp=r'(\d+)')
++    >>> parse_int('abc123', regexp=r'(\d+)')
+     123
+-    >>> to_int('123abc', regexp=r'(\d+)')
++    >>> parse_int('123abc', regexp=r'(\d+)')
+     123
+-    >>> to_int('abc', regexp=r'(\d+)')
++    >>> parse_int('abc', regexp=r'(\d+)')
+     0
+-    >>> to_int('abc123abc', regexp=r'(\d+)')
++    >>> parse_int('abc123abc', regexp=r'(\d+)')
+     123
+-    >>> to_int('abc123abc456', regexp=r'(\d+)')
++    >>> parse_int('abc123abc456', regexp=r'(\d+)')
+     123
+-    >>> to_int('1234', default=1)
++    >>> parse_int('1234', default=1)
+     1234
+-    >>> to_int('abc', default=1)
++    >>> parse_int('abc', default=1)
+     1
+-    >>> to_int('abc123', regexp=r'\d+')
++    >>> parse_int('abc123', regexp=r'\d+')
+     123
+-    >>> to_int('-5'), to_int('-5', regexp=True)
++    >>> parse_int('-5'), parse_int('-5', regexp=True)
+     (-5, 5)
+-    >>> to_int('1e3'), to_int('1e3', regexp=True)
++    >>> parse_int('1e3'), parse_int('1e3', regexp=True)
+     (0, 1)
+-    >>> to_int(123), to_int(123, regexp=True)
++    >>> parse_int(123), parse_int(123, regexp=True)
+     (123, 0)
+-    >>> to_int('abc', regexp=123)
++    >>> parse_int('abc', regexp=123)
+     Traceback (most recent call last):
+     ...
+     TypeError: unknown argument for regexp parameter: 123
+diff --git a/python_utils/terminal.py b/python_utils/terminal.py
+index 31d21dd..2290174 100644
+--- a/python_utils/terminal.py
++++ b/python_utils/terminal.py
+@@ -64,8 +64,8 @@ def get_terminal_size() -> Dimensions:  # pragma: no cover
+             return w - 1, h
+     with contextlib.suppress(Exception):
+         # Fall back to the COLUMNS/LINES environment variables when set.
+-        w = converters.to_int(os.environ.get('COLUMNS'))
+-        h = converters.to_int(os.environ.get('LINES'))
++        w = converters.parse_int(os.environ.get('COLUMNS'))
++        h = converters.parse_int(os.environ.get('LINES'))
+         if w and h:
+             return w, h
+     with contextlib.suppress(Exception):

@@ -1,0 +1,26 @@
+diff --git a/specs/FrSpecs/Clamp.lean b/specs/FrSpecs/Clamp.lean
+index 8088a91..a78ef36 100644
+--- a/specs/FrSpecs/Clamp.lean
++++ b/specs/FrSpecs/Clamp.lean
+@@ -10,7 +10,20 @@ theorem clamp_bounds (lower upper value : Nat) (ordered : lower ≤ upper) :
+     clamp lower upper value ≤ upper ∧
+     clamp lower upper (clamp lower upper value) = clamp lower upper value := by
+   -- fr:proof-begin clamp_bounds
+-  sorry
++  have hin : ∀ v, lower ≤ v → v ≤ upper → clamp lower upper v = v := by
++    intro v hlo hhi
++    simp only [clamp]
++    rw [if_neg (by omega : ¬(v < lower)), if_neg (by omega : ¬(upper < v))]
++  have hmid : lower ≤ clamp lower upper value ∧ clamp lower upper value ≤ upper := by
++    simp only [clamp]
++    split
++    · exact ⟨Nat.le_refl _, ordered⟩
++    · rename_i h1
++      split
++      · exact ⟨ordered, Nat.le_refl _⟩
++      · rename_i h2
++        exact ⟨by omega, by omega⟩
++  exact ⟨hmid.1, hmid.2, hin _ hmid.1 hmid.2⟩
+   -- fr:proof-end clamp_bounds
+ 
+ end Product

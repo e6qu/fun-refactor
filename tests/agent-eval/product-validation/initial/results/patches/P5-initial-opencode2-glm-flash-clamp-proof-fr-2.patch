@@ -1,0 +1,36 @@
+diff --git "a/specs/FrSpecs/Clamp.lean" "b/specs/FrSpecs/Clamp.lean"
+--- "a/specs/FrSpecs/Clamp.lean"
++++ "b/specs/FrSpecs/Clamp.lean"
+@@ -10,7 +10,31 @@
+     clamp lower upper value ≤ upper ∧
+     clamp lower upper (clamp lower upper value) = clamp lower upper value := by
+   -- fr:proof-begin clamp_bounds
+-  sorry
++    have hll : ¬ (lower < lower) := by omega
++    have hul : ¬ (upper < lower) := by omega
++    have huu : ¬ (upper < upper) := by omega
++    refine ⟨?_, ?_, ?_⟩
++    · by_cases h1 : value < lower
++      · simp only [clamp, if_pos h1]
++        omega
++      · by_cases h2 : upper < value
++        · simp only [clamp, if_neg h1, if_pos h2]
++          omega
++        · simp only [clamp, if_neg h1, if_neg h2]
++          omega
++    · by_cases h1 : value < lower
++      · simp only [clamp, if_pos h1]
++        omega
++      · by_cases h2 : upper < value
++        · simp only [clamp, if_neg h1, if_pos h2]
++          omega
++        · simp only [clamp, if_neg h1, if_neg h2]
++          omega
++    · by_cases h1 : value < lower
++      · simp only [clamp, if_pos h1, if_neg hll, if_neg hul]
++      · by_cases h2 : upper < value
++        · simp only [clamp, if_neg h1, if_pos h2, if_neg hul, if_neg huu]
++        · simp only [clamp, if_neg h1, if_neg h2]
+   -- fr:proof-end clamp_bounds
+ 
+ end Product

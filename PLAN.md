@@ -47,18 +47,24 @@ Lean still supplies elaboration and tactics. The complete pipeline did not reduc
 Its original 768 MiB failure remains recorded. All 24 hosted and all 24
 [local release rehearsals](tests/agent-eval/product-validation/memory/README.md#native-workflow-qualification) passed.
 Local admission resumed after authorized cache cleanup restored the required disk headroom; no limits changed.
-No live attempt in the 96-slot product comparison has run.
+The [initial comparison](tests/agent-eval/product-validation/initial/README.md) completed all 48 slots.
+Independent grading accepted 17 artifacts; 15 attempts also completed within limits.
+Complete acceptance was 9/24 with ordinary tools and 6/24 with fr. No profile met the benefit rule.
+The 48 reserved validation slots remain unstarted.
 [Earlier results](docs/evaluations.md#historical-agent-milestones) establish no general agent time or cost savings.
 
 ## Next work
 
-Prepare R3's initial comparison freeze using the admitted candidate and current receipt bindings.
+R3's [initial decision](tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability) selects a complete R4 proof workflow:
+discover an existing Lean theorem, preserve its identity through checking, and deliver the checked patch.
+Freeze the proposed correction before implementation; use at most two small deterministic diagnostic cycles.
+Keep the existing successful route, independent Lean checks and resource limits.
 The support inventory links semantic boundaries, checks and remaining owners across the public interfaces.
 Retain its declared-check status: linked tests alone do not establish passing candidate evidence.
 R2 orchestration passed end-to-end qualification in [#661](https://github.com/e6qu/fun-refactor/pull/661).
 Its runner-cost and interrupted-collector recovery gates remain open.
-Run the authorized R3 initial comparison before choosing another broad coverage expansion.
-Use its findings and advertised gaps to select R4. Freeze that implementation before R3's reserved validation round.
+Freeze that implementation before opening R3's reserved validation sources or running its remaining 48 slots.
+The initial rename result has an exact-text boundary limitation; preserve its original verdicts.
 R5 qualifies the integrated release after these decisions and checks.
 
 Deliver each complete capability in one PR.
@@ -72,8 +78,8 @@ Keep their evidence together and preserve the protocol order.
 | --- | --- | --- |
 | R1. Support contract and usable proof admission | Inventory linked; hosted and local admission passed | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
-| R3. Unfamiliar-task evaluation and product decision | Prepared; 0/96 live attempts | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
-| R4. Complete the missing product workflows | Open; foundations implemented | Each promised support cell has a complete checked workflow or an explicit approved scope change |
+| R3. Unfamiliar-task evaluation and product decision | Initial 48 graded; revise decision recorded; validation locked | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
+| R4. Complete the missing product workflows | Existing-package proof workflow selected; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission

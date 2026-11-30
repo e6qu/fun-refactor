@@ -1,7 +1,8 @@
 # Unfamiliar tasks and complete costs
 
 This is the product comparison, originally roadmap PR 5 and now [R3](../../../PLAN.md#r3-unfamiliar-task-evaluation). The user authorized at most 96 new live attempts: 48 initial
-attempts and 48 validation attempts on a separately reserved set. No attempt has run yet.
+attempts and 48 validation attempts on a separately reserved set.
+The [initial 48 attempts](initial/README.md) are complete and independently graded; all 48 validation slots remain locked and unstarted.
 
 Each round compares three selected agents on four tasks with ordinary tools and
 ordinary tools plus fr, twice each. The tasks cover refactoring, code/call-graph
@@ -117,7 +118,7 @@ The complete process tree includes controller, client and Lean workers. This is 
 Rehearsals retain 60 seconds, 25 sampled CPU seconds, 64 MiB disk growth and 128 KiB transcript output.
 Live attempts retain 150 seconds, 75 sampled CPU seconds, 512 MiB disk growth and 1 MiB transcript output.
 The finishing reserve, 96-slot schedule, serial execution, grading and no-retry rules remain unchanged.
-No live slot has run under either profile. A higher ceiling is not a memory optimization.
+The initial round used these profiles without a memory stop. A higher ceiling is not a memory optimization.
 
 The [original protocol](memory/native-768-protocol.json) and [original failure](memory/native-stop.json) remain immutable.
 Old receipts cannot pass under the new profile. New receipts also bind Codex’s companion process binary. Freeze new inputs and obtain all 24 current local receipts before live calls.

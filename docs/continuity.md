@@ -26,13 +26,16 @@ Lean remains the frontend; full-Std reference export remains unqualified at that
 
 ## Operational blockers
 
-The [product comparison](../tests/agent-eval/product-validation/README.md) remains at 0 of 96 live attempts.
+The [initial comparison](../tests/agent-eval/product-validation/initial/README.md) completed 48 of 96 scheduled attempts.
+[Independent grading](https://github.com/e6qu/fun-refactor/actions/runs/46384190329) accepted 17 artifacts and 15 complete attempts.
+Ordinary tools completed 9/24; fr completed 6/24. No profile met the benefit rule.
+All 48 validation slots remain unstarted and locked; initial failures are retained without retries.
 The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
 This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
 The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
 All 24 [local release receipts](../tests/agent-eval/product-validation/memory/local-release-admission.json) passed validation
 after authorized cache cleanup restored disk headroom. They bind the source, qualified archives, local tools and guard.
-Revalidate those bindings at the live freeze; hosted checks alone cannot admit local client binaries.
+Those bindings were revalidated at the initial freeze; hosted checks alone cannot admit local client binaries.
 Keep validation projects unread until the initial-round decision and implementation are frozen.
 
 Use the mandatory guard with working process monitoring for local rehearsals.
@@ -41,7 +44,10 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-Prepare R3's initial live-round freeze from the admitted candidate; admission itself does not authorize paid calls.
+Follow the [initial decision](../tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability):
+complete discovery, target selection, checking and delivery for existing Lean packages through the existing proof route.
+The proposal is recorded before product changes. It allows at most two deterministic diagnostic cycles.
+Freeze the implementation before opening reserved validation sources. Keep original verdicts and unknown costs intact.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
