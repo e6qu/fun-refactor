@@ -26,11 +26,13 @@ The [CLI contract](../../../../CLI.md#fr-proof) owns the limits and exact report
 
 ## Qualification
 
-Candidate qualification is in progress through the existing [CLI and proof workflow](../../../../.github/workflows/cli-usability.yml).
+[CLI and proof qualification](https://github.com/e6qu/fun-refactor/actions/runs/46486479510) passed on `22d04998e8a6ce699554844ed5e6d1cc9035595f`
+through the existing [workflow](../../../../.github/workflows/cli-usability.yml).
 The checks cover namespace and section identity, duplicate short names, Unicode names, attributes, malformed regions and misleading marker text.
 End-to-end controls use fresh and moved packages, both Lake configuration formats and the target returned by discovery.
 They exercise goal inspection, invalid-proof rejection, accepted checking, checked delivery, undo/redo and independent Git patch reversal/replay.
 The Python SDK parses the same native discovery, task, state and attempt reports.
+Affected-evidence publication and the PR's full CI gate remain separate requirements.
 
 Development qualification retained its failures:
 [the first run](https://github.com/e6qu/fun-refactor/actions/runs/46465963201) exposed marker comments consumed by Lean's layout scanner;

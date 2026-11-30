@@ -57,14 +57,15 @@ The 48 reserved validation slots remain unstarted.
 
 R3's [initial decision](tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability) selects a complete R4 proof workflow:
 discover an existing Lean theorem, preserve its identity through checking, and deliver the checked patch.
-The proposal is frozen. Its [implementation record](tests/agent-eval/product-validation/improvement/README.md) retains the successful diagnostic and candidate qualification.
+The proposal is frozen. The [implementation record](tests/agent-eval/product-validation/improvement/README.md) retains the diagnosis and passing workflow qualification.
 Use at most two small deterministic diagnostic cycles on the same obstacle.
 Keep the existing successful route, independent Lean checks and resource limits.
 The support inventory links semantic boundaries, checks and remaining owners across the public interfaces.
 Retain its declared-check status: linked tests alone do not establish passing candidate evidence.
 R2 orchestration passed end-to-end qualification in [#661](https://github.com/e6qu/fun-refactor/pull/661).
 Its runner-cost and interrupted-collector recovery gates remain open.
-Freeze that implementation before opening R3's reserved validation sources or running its remaining 48 slots.
+Keep implementation fixed through affected-evidence publication and full CI.
+Freeze the admitted candidate before opening R3's reserved validation sources or running its remaining 48 slots.
 The initial rename result has an exact-text boundary limitation; preserve its original verdicts.
 R5 qualifies the integrated release after these decisions and checks.
 
@@ -80,7 +81,7 @@ Keep their evidence together and preserve the protocol order.
 | R1. Support contract and usable proof admission | Inventory linked; hosted and local admission passed | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Initial 48 graded; revise decision recorded; validation locked | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
-| R4. Complete the missing product workflows | Existing-package proof workflow in qualification; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
+| R4. Complete the missing product workflows | Existing-package proof route qualified; evidence publication pending; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission
