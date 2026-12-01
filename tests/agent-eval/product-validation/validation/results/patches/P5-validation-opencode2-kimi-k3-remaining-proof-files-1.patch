@@ -1,0 +1,15 @@
+diff --git a/specs/Warehouse/Stock.lean b/specs/Warehouse/Stock.lean
+index c44d956..64e2cfc 100644
+--- a/specs/Warehouse/Stock.lean
++++ b/specs/Warehouse/Stock.lean
+@@ -13,7 +13,9 @@ theorem remaining_bounds (capacity used : Nat) :
+     (capacity ≤ used → remaining capacity used = 0) ∧
+     remaining capacity (used + remaining capacity used) = 0 := by
+   -- fr:proof-begin capacity-proof
+-  sorry
++  refine ⟨Nat.sub_le _ _, Nat.add_sub_cancel', Nat.sub_eq_zero_of_le, ?_⟩
++  show capacity - (used + (capacity - used)) = 0
++  rw [Nat.sub_add_eq, Nat.sub_self]
+   -- fr:proof-end capacity-proof
+ 
+ end Warehouse.Stock

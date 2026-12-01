@@ -1,0 +1,187 @@
+diff --git a/README.rst b/README.rst
+index 9b81118..74e44ad 100644
+--- a/README.rst
++++ b/README.rst
+@@ -76,6 +76,15 @@ Or you can perform matching on a specific set of file paths with::
+ 
+ 	>>> matches = set(spec.match_files(file_paths))
+ 
++``PathSpec.match_files()`` accepts an optional keyword-only *limit* parameter
++(:class:`int` or :data:`None`, default :data:`None`). When set to a nonnegative
++integer, at most that many matching paths are yielded, counted after applying
++*negate*; iteration stops as soon as the limit is reached without consuming
++further input. A *limit* of ``0`` yields nothing without touching *files*. A
++:class:`bool` or non-:class:`int` value raises :exc:`TypeError`, and a negative
++integer raises :exc:`ValueError`. Validation is lazy: it happens when the
++returned iterator is first advanced, before *files* is accessed.
++
+ Or check to see if an individual file matches::
+ 
+ 	>>> is_matched = spec.match_file(file_path)
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..cfff91c 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,28 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) optionally is the maximum number
++		of matching files to yield after applying *negate*. Default is
++		:data:`None` for no limit. A :class:`bool` or non-:class:`int` value
++		raises :exc:`TypeError`, and a negative integer raises
++		:exc:`ValueError`. The *limit* is validated lazily, when the returned
++		iterator is first advanced, before *files* is accessed.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
+ 		"""
++		if limit is not None:
++			if isinstance(limit, bool) or not isinstance(limit, int):
++				raise TypeError(f"limit:{limit!r} is not an integer.")
++			if limit < 0:
++				raise ValueError(f"limit:{limit!r} is negative.")
++			if limit == 0:
++				return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		count = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -453,6 +470,9 @@ class PathSpec(Generic[TPattern_co]):
+ 
+ 			if include:
+ 				yield orig_file
++				count += 1
++				if limit is not None and count >= limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/tests/test_10_match_files_limit.py b/tests/test_10_match_files_limit.py
+new file mode 100644
+index 0000000..ab83465
+--- /dev/null
++++ b/tests/test_10_match_files_limit.py
+@@ -0,0 +1,110 @@
++"""
++Tests for the :meth:`pathspec.PathSpec.match_files` *limit* parameter.
++"""
++import unittest
++
++from pathspec.pathspec import PathSpec
++
++
++class _ExplodingIterable:
++	"""Iterable which raises if an iterator is requested from it."""
++
++	def __iter__(self):
++		raise AssertionError("iterator requested from files")
++
++
++class MatchFilesLimitTest(unittest.TestCase):
++	"""
++	Tests the *limit* parameter of :meth:`pathspec.PathSpec.match_files`.
++	"""
++
++	def make_spec(self):
++		return PathSpec.from_lines('gitignore', ['*.py'])
++
++	def test_limit_none_is_unlimited(self):
++		spec = self.make_spec()
++		files = ['a.py', 'b.txt', 'c.py', 'c.py']
++		self.assertEqual(list(spec.match_files(files)), ['a.py', 'c.py', 'c.py'])
++		self.assertEqual(list(spec.match_files(files, limit=None)), ['a.py', 'c.py', 'c.py'])
++
++	def test_limit_zero_yields_nothing(self):
++		spec = self.make_spec()
++		self.assertEqual(list(spec.match_files(['a.py', 'b.py'], limit=0)), [])
++
++	def test_limit_zero_does_not_touch_files(self):
++		spec = self.make_spec()
++		self.assertEqual(list(spec.match_files(_ExplodingIterable(), limit=0)), [])
++
++	def test_limit_positive(self):
++		spec = self.make_spec()
++		files = ['a.py', 'b.py', 'c.py']
++		self.assertEqual(list(spec.match_files(files, limit=2)), ['a.py', 'b.py'])
++
++	def test_limit_stops_without_consuming_next_item(self):
++		spec = self.make_spec()
++		consumed = []
++
++		def gen():
++			for name in ['a.py', 'b.py', 'c.py']:
++				consumed.append(name)
++				yield name
++
++		self.assertEqual(list(spec.match_files(gen(), limit=2)), ['a.py', 'b.py'])
++		self.assertEqual(consumed, ['a.py', 'b.py'])
++
++	def test_limit_applies_after_negate(self):
++		spec = self.make_spec()
++		files = ['a.txt', 'b.py', 'c.txt', 'd.txt']
++		self.assertEqual(
++			list(spec.match_files(files, negate=True, limit=2)),
++			['a.txt', 'c.txt'],
++		)
++
++	def test_limit_is_keyword_only(self):
++		spec = self.make_spec()
++		with self.assertRaises(TypeError):
++			spec.match_files(['a.py'], None, None, 1)
++
++	def test_limit_bool_raises_type_error(self):
++		spec = self.make_spec()
++		for bad in (True, False):
++			with self.assertRaises(TypeError):
++				list(spec.match_files(['a.py'], limit=bad))
++
++	def test_limit_non_int_raises_type_error(self):
++		spec = self.make_spec()
++		for bad in ('1', 1.5, object()):
++			with self.assertRaises(TypeError):
++				list(spec.match_files(['a.py'], limit=bad))
++
++	def test_limit_negative_raises_value_error(self):
++		spec = self.make_spec()
++		with self.assertRaises(ValueError):
++			list(spec.match_files(['a.py'], limit=-1))
++
++	def test_limit_validation_is_lazy(self):
++		spec = self.make_spec()
++		# Creating the generator must not raise.
++		it = spec.match_files(['a.py'], limit=-1)
++		with self.assertRaises(ValueError):
++			next(it)
++
++	def test_limit_validated_before_files(self):
++		spec = self.make_spec()
++		# An invalid limit raises before files is checked for iterability.
++		with self.assertRaises(ValueError):
++			list(spec.match_files(None, limit=-1))
++		with self.assertRaises(TypeError):
++			list(spec.match_files(None, limit='x'))
++
++	def test_limit_preserves_path_objects(self):
++		from pathlib import Path
++		spec = self.make_spec()
++		files = [Path('a.py'), Path('b.py')]
++		results = list(spec.match_files(files, limit=1))
++		self.assertEqual(results, [Path('a.py')])
++		self.assertIs(results[0], files[0])
++
++
++if __name__ == '__main__':
++	unittest.main()

@@ -1,0 +1,212 @@
+diff --git a/NEWS.rst b/NEWS.rst
+index 5fab99b..f378a42 100644
+--- a/NEWS.rst
++++ b/NEWS.rst
+@@ -19,7 +19,7 @@ Features
+ Bugfixes
+ --------
+ 
+-- Fixed `join_continuation`'s parameter type annotation -- by :user:`Avasam` (#28)
++- Fixed `join_continued_lines`'s parameter type annotation -- by :user:`Avasam` (#28)
+ 
+ 
+ v4.1.0
+@@ -124,7 +124,7 @@ Added ``layouts`` module and ``to-qwerty`` and ``to-dvorak`` scripts.
+ v3.7.0
+ ======
+ 
+-Introducing ``yield_lines``, ``drop_comment``, and ``join_continuation``.
++Introducing ``yield_lines``, ``drop_comment``, and ``join_continued_lines``.
+ 
+ v3.6.0
+ ======
+diff --git a/jaraco/text/__init__.py b/jaraco/text/__init__.py
+index 05007d6..e07267c 100644
+--- a/jaraco/text/__init__.py
++++ b/jaraco/text/__init__.py
+@@ -683,27 +683,27 @@ def drop_comment(line: str) -> str:
+     return line.partition(' #')[0]
+ 
+ 
+-def join_continuation(lines: SupportsIter[SupportsNext[str]]) -> Generator[str]:
++def join_continued_lines(lines: SupportsIter[SupportsNext[str]]) -> Generator[str]:
+     r"""
+     Join lines continued by a trailing backslash.
+ 
+-    >>> list(join_continuation(['foo \\', 'bar', 'baz']))
++    >>> list(join_continued_lines(['foo \\', 'bar', 'baz']))
+     ['foobar', 'baz']
+-    >>> list(join_continuation(['foo \\', 'bar', 'baz']))
++    >>> list(join_continued_lines(['foo \\', 'bar', 'baz']))
+     ['foobar', 'baz']
+-    >>> list(join_continuation(['foo \\', 'bar \\', 'baz']))
++    >>> list(join_continued_lines(['foo \\', 'bar \\', 'baz']))
+     ['foobarbaz']
+ 
+     Not sure why, but...
+     The character preceding the backslash is also elided.
+ 
+-    >>> list(join_continuation(['goo\\', 'dly']))
++    >>> list(join_continued_lines(['goo\\', 'dly']))
+     ['godly']
+ 
+     A terrible idea, but...
+     If no line is available to continue, suppress the lines.
+ 
+-    >>> list(join_continuation(['foo', 'bar\\', 'baz\\']))
++    >>> list(join_continued_lines(['foo', 'bar\\', 'baz\\']))
+     ['foo']
+     """
+     lines_ = iter(lines)
+diff --git a/tests/test_core.py b/tests/test_core.py
+index 4afba03..d8775cd 100644
+--- a/tests/test_core.py
++++ b/tests/test_core.py
+@@ -2,12 +2,12 @@ from __future__ import annotations
+ 
+ import pytest
+ 
+-from jaraco.text import join_continuation
++from jaraco.text import join_continued_lines
+ 
+ 
+-def test_join_continuation_typing() -> None:
++def test_join_continued_lines_typing() -> None:
+     """
+-    Ensures that the type annotation for join_continuation matches what we expect at runtime,
++    Ensures that the type annotation for join_continued_lines matches what we expect at runtime,
+     since checkers seem to give a false-positive on supporting ``__iter__`` and ``__next__``.
+     """
+ 
+@@ -15,11 +15,11 @@ def test_join_continuation_typing() -> None:
+     expected: list[str] = ['foobar', 'baz']
+ 
+     # Ensure consistency at runtime for different iterables and no type error
+-    assert list(join_continuation(good)) == expected
+-    assert list(join_continuation(tuple(good))) == expected
+-    assert list(join_continuation(map(lambda string: string, good))) == expected  # noqa: C417 # deliberately a map object
+-    assert list(join_continuation(iter(good))) == expected
+-    assert list(join_continuation({string: None for string in good})) == expected
++    assert list(join_continued_lines(good)) == expected
++    assert list(join_continued_lines(tuple(good))) == expected
++    assert list(join_continued_lines(map(lambda string: string, good))) == expected  # noqa: C417 # deliberately a map object
++    assert list(join_continued_lines(iter(good))) == expected
++    assert list(join_continued_lines({string: None for string in good})) == expected
+ 
+     # NOTE: str isn't an expected use-case
+     # but unfortunately a str is an iterable of str, so we can't validate
+@@ -27,4 +27,4 @@ def test_join_continuation_typing() -> None:
+     # iter supports SupportsGetItem[int, str], but we don't !
+     bad: dict[int, str] = {i: string for (i, string) in enumerate(good)}
+     with pytest.raises(AttributeError):
+-        list(join_continuation(bad))  # type: ignore[arg-type] # Testing for type error here!
++        list(join_continued_lines(bad))  # type: ignore[arg-type] # Testing for type error here!
+diff --git a/change.patch b/change.patch
+new file mode 100644
+index 0000000..2a16e99
+--- /dev/null
++++ b/change.patch
+@@ -0,0 +1,103 @@
++diff --git a/NEWS.rst b/NEWS.rst
++index 5fab99b..f378a42 100644
++--- a/NEWS.rst
+++++ b/NEWS.rst
++@@ -19,7 +19,7 @@ Features
++ Bugfixes
++ --------
++ 
++-- Fixed `join_continuation`'s parameter type annotation -- by :user:`Avasam` (#28)
+++- Fixed `join_continued_lines`'s parameter type annotation -- by :user:`Avasam` (#28)
++ 
++ 
++ v4.1.0
++@@ -124,7 +124,7 @@ Added ``layouts`` module and ``to-qwerty`` and ``to-dvorak`` scripts.
++ v3.7.0
++ ======
++ 
++-Introducing ``yield_lines``, ``drop_comment``, and ``join_continuation``.
+++Introducing ``yield_lines``, ``drop_comment``, and ``join_continued_lines``.
++ 
++ v3.6.0
++ ======
++diff --git a/jaraco/text/__init__.py b/jaraco/text/__init__.py
++index 05007d6..e07267c 100644
++--- a/jaraco/text/__init__.py
+++++ b/jaraco/text/__init__.py
++@@ -683,27 +683,27 @@ def drop_comment(line: str) -> str:
++     return line.partition(' #')[0]
++ 
++ 
++-def join_continuation(lines: SupportsIter[SupportsNext[str]]) -> Generator[str]:
+++def join_continued_lines(lines: SupportsIter[SupportsNext[str]]) -> Generator[str]:
++     r"""
++     Join lines continued by a trailing backslash.
++ 
++-    >>> list(join_continuation(['foo \\', 'bar', 'baz']))
+++    >>> list(join_continued_lines(['foo \\', 'bar', 'baz']))
++     ['foobar', 'baz']
++-    >>> list(join_continuation(['foo \\', 'bar', 'baz']))
+++    >>> list(join_continued_lines(['foo \\', 'bar', 'baz']))
++     ['foobar', 'baz']
++-    >>> list(join_continuation(['foo \\', 'bar \\', 'baz']))
+++    >>> list(join_continued_lines(['foo \\', 'bar \\', 'baz']))
++     ['foobarbaz']
++ 
++     Not sure why, but...
++     The character preceding the backslash is also elided.
++ 
++-    >>> list(join_continuation(['goo\\', 'dly']))
+++    >>> list(join_continued_lines(['goo\\', 'dly']))
++     ['godly']
++ 
++     A terrible idea, but...
++     If no line is available to continue, suppress the lines.
++ 
++-    >>> list(join_continuation(['foo', 'bar\\', 'baz\\']))
+++    >>> list(join_continued_lines(['foo', 'bar\\', 'baz\\']))
++     ['foo']
++     """
++     lines_ = iter(lines)
++diff --git a/tests/test_core.py b/tests/test_core.py
++index 4afba03..d8775cd 100644
++--- a/tests/test_core.py
+++++ b/tests/test_core.py
++@@ -2,12 +2,12 @@ from __future__ import annotations
++ 
++ import pytest
++ 
++-from jaraco.text import join_continuation
+++from jaraco.text import join_continued_lines
++ 
++ 
++-def test_join_continuation_typing() -> None:
+++def test_join_continued_lines_typing() -> None:
++     """
++-    Ensures that the type annotation for join_continuation matches what we expect at runtime,
+++    Ensures that the type annotation for join_continued_lines matches what we expect at runtime,
++     since checkers seem to give a false-positive on supporting ``__iter__`` and ``__next__``.
++     """
++ 
++@@ -15,11 +15,11 @@ def test_join_continuation_typing() -> None:
++     expected: list[str] = ['foobar', 'baz']
++ 
++     # Ensure consistency at runtime for different iterables and no type error
++-    assert list(join_continuation(good)) == expected
++-    assert list(join_continuation(tuple(good))) == expected
++-    assert list(join_continuation(map(lambda string: string, good))) == expected  # noqa: C417 # deliberately a map object
++-    assert list(join_continuation(iter(good))) == expected
++-    assert list(join_continuation({string: None for string in good})) == expected
+++    assert list(join_continued_lines(good)) == expected
+++    assert list(join_continued_lines(tuple(good))) == expected
+++    assert list(join_continued_lines(map(lambda string: string, good))) == expected  # noqa: C417 # deliberately a map object
+++    assert list(join_continued_lines(iter(good))) == expected
+++    assert list(join_continued_lines({string: None for string in good})) == expected
++ 
++     # NOTE: str isn't an expected use-case
++     # but unfortunately a str is an iterable of str, so we can't validate
++@@ -27,4 +27,4 @@ def test_join_continuation_typing() -> None:
++     # iter supports SupportsGetItem[int, str], but we don't !
++     bad: dict[int, str] = {i: string for (i, string) in enumerate(good)}
++     with pytest.raises(AttributeError):
++-        list(join_continuation(bad))  # type: ignore[arg-type] # Testing for type error here!
+++        list(join_continued_lines(bad))  # type: ignore[arg-type] # Testing for type error here!
