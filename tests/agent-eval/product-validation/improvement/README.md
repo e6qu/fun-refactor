@@ -2,7 +2,8 @@
 
 The [initial decision](../initial/results/decision.json) selected discovery, target identity,
 checking and delivery as one capability before any product change.
-The [initial results](../initial/README.md) remain unchanged. All 48 validation slots remain locked and unstarted.
+The [initial results](../initial/README.md) remain unchanged. The integrated implementation is now
+[frozen for validation](../validation/README.md); all 48 reserved live slots remain unstarted.
 
 ## Diagnosis and correction
 
@@ -32,7 +33,8 @@ The checks cover namespace and section identity, duplicate short names, Unicode 
 End-to-end controls use fresh and moved packages, both Lake configuration formats and the target returned by discovery.
 They exercise goal inspection, invalid-proof rejection, accepted checking, checked delivery, undo/redo and independent Git patch reversal/replay.
 The Python SDK parses the same native discovery, task, state and attempt reports.
-The PR's full CI gate remains a separate requirement.
+The full gate subsequently passed on `b630f470b13b94f57768e65a88eee031741c43e3`, and
+[PR #665](https://github.com/e6qu/fun-refactor/pull/665) merged as `1dbd60b46f3c8f3b3136d06419323baf6fb94dc4`.
 
 Development qualification retained its failures:
 [the first run](https://github.com/e6qu/fun-refactor/actions/runs/46465963201) exposed marker comments consumed by Lean's layout scanner;
@@ -54,6 +56,12 @@ Normalized source freshness missed that explicit release requirement.
 Preflight now checks that explicit release and selects fresh project replay before the full gate.
 Regression controls cover release-only changes, malformed release fields and the resulting qualification plan.
 The original replay remains available with its recorded release.
+
+The final [main CI run](https://github.com/e6qu/fun-refactor/actions/runs/46540395583) passed on its first attempt.
+The [skill gate](https://github.com/e6qu/fun-refactor/actions/runs/46540395579) and
+[comparison preparation](https://github.com/e6qu/fun-refactor/actions/runs/46540395522) passed after retrying only
+jobs stopped during checkout or setup, before their controls ran. Their original failures remain visible.
+Release integration also received fresh saved-answer and project-replay evidence before that final gate.
 
 These deterministic controls do not establish an agent benefit.
 The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
@@ -79,5 +87,5 @@ the hosted workflow installs and runs the required SDK checks.
 Full builds, proof qualification and evidence regeneration remain on GitHub.
 The approved proof ceiling remains 1.5 GiB; this change makes no memory-reduction claim.
 
-Freeze the qualified implementation before opening reserved validation sources.
+The [validation release](../validation-release.json) records the qualified implementation before reserved source inspection.
 The [active plan](../../../../PLAN.md#next-work) owns subsequent work; this record does not create another backlog.

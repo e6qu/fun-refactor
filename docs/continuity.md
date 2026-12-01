@@ -29,14 +29,15 @@ Lean remains the frontend; full-Std reference export remains unqualified at that
 The [initial comparison](../tests/agent-eval/product-validation/initial/README.md) completed 48 of 96 scheduled attempts.
 [Independent grading](https://github.com/e6qu/fun-refactor/actions/runs/46384190329) accepted 17 artifacts and 15 complete attempts.
 Ordinary tools completed 9/24; fr completed 6/24. No profile met the benefit rule.
-All 48 validation slots remain unstarted and locked; initial failures are retained without retries.
+All 48 validation slots remain unstarted, pending qualification and admission; initial failures are retained without retries.
 The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
 This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
 The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
 All 24 [local release receipts](../tests/agent-eval/product-validation/memory/local-release-admission.json) passed validation
 after authorized cache cleanup restored disk headroom. They bind the source, qualified archives, local tools and guard.
 Those bindings were revalidated at the initial freeze; hosted checks alone cannot admit local client binaries.
-Keep validation projects unread until the initial-round decision and implementation are frozen.
+The [validation implementation freeze](../tests/agent-eval/product-validation/validation/README.md)
+was committed before opening reserved sources. The drafted tasks now require hosted qualification and fresh admissions.
 
 Use the mandatory guard with working process monitoring for local rehearsals.
 The [workstation rules](development.md#working-on-a-shared-desktop) own disk, CPU, memory and deadline limits.
@@ -44,12 +45,12 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-Follow the [initial decision](../tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability):
-complete discovery, target selection, checking and delivery for existing Lean packages through the existing proof route.
-The proposal is recorded before product changes. It allows at most two deterministic diagnostic cycles.
-The [implementation record](../tests/agent-eval/product-validation/improvement/README.md) retains the reproduced failures and passing workflow qualification.
-Complete affected-evidence publication and full CI before admitting the reserved validation candidate.
-Freeze the implementation before opening reserved validation sources. Keep original verdicts and unknown costs intact.
+The existing-package proof workflow merged in [#665](https://github.com/e6qu/fun-refactor/pull/665)
+after affected-evidence publication and full CI. The
+[implementation record](../tests/agent-eval/product-validation/improvement/README.md) retains the diagnosis and qualification.
+Proceed with [R3 reserved validation](../PLAN.md#next-work). Post-merge checks and the implementation freeze
+are complete; task qualification, fresh scripted admissions and independent grading remain.
+Keep the product and skill fixed after that freeze, and preserve original verdicts and unknown costs.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.

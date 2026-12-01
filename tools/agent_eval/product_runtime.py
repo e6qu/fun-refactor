@@ -39,9 +39,21 @@ def install(project, task, checkers):
     files = [directory / 'checks.json']
     if not task.endswith('-proof'):
         target = directory / 'product-check.py'
-        shutil.copyfile(ROOT / 'tools/agent_eval/product_public.py', target)
+        checker = 'product_validation_public.py' if task in plan.TASKS['validation'] else 'product_public.py'
+        shutil.copyfile(ROOT / 'tools/agent_eval' / checker, target)
         files.append(target)
     return {str(path.relative_to(project)): common.digest(path) for path in files}
+
+
+def accepted_controls(requirement):
+    """Expected positive controls come from the frozen task, never its receipt."""
+    names = requirement.get('accepted_controls', ['reference'])
+    require(type(names) is list and all(isinstance(name, str) and
+            re.fullmatch(r'[a-z][a-z0-9-]*', name) for name in names) and
+            len(names) == len(set(names)) and 'reference' in names and
+            not set(names) & {'unchanged', 'missing', 'empty', 'invalid'},
+            'declare distinct valid-answer controls in the task definition')
+    return set(names)
 
 
 def validate_controls(receipt, study, *, verify_commit=True):
@@ -63,8 +75,14 @@ def validate_controls(receipt, study, *, verify_commit=True):
     require(set(receipt.get('variants', {})) == set(tasks) and expected == set(receipt['controls']) and
             all(len(names) >= 7 and {'reference', 'missing', 'empty', 'invalid'} <= set(names)
                 for names in receipt['variants'].values()), 'retain positive, malformed and flawed-answer controls')
+    positives = {task: accepted_controls(requirement) for task, requirement in tasks.items()}
+    require(all(names <= set(receipt['variants'][task]) for task, names in positives.items()),
+            'qualify every declared valid-answer variation')
+    require(all(len(set(receipt['variants'][task]) - names - {'missing', 'empty', 'invalid'}) >= 3
+                for task, names in positives.items()), 'retain at least three flawed-answer patches per task')
     for identity, row in receipt['controls'].items():
-        require(row['status'] == 'passed' and row['accepted_change'] is identity.endswith('/reference'),
+        task, name = identity.split('/')
+        require(row['status'] == 'passed' and row['accepted_change'] is (name in positives[task]),
                 'every private control must reach its expected verdict')
     if verify_commit:
         for name, digest in receipt['bindings'].items():
@@ -94,19 +112,36 @@ test -s change.patch'''
 
 
 def admission_script(task, setup, checkers, search_path):
-    require(task in plan.TASKS['initial'] and setup in ('files', 'fr'), 'choose a qualified initial task and setup')
+    require(task in {name for tasks in plan.TASKS.values() for name in tasks} and setup in ('files', 'fr'),
+            'choose a qualified product task and setup')
+    lookup = None
+    if task in plan.TASKS['validation']:
+        lookup = prepare(ROOT, 'P5-validation')['requirements']['tasks'][task]['admission_lookup']
     lines = ['set -euo pipefail', 'export PATH=' + shlex.quote(search_path)]
     if setup == 'fr':
         lines.append('cat .agents/skills/fr/SKILL.md > /dev/null')
-        if task == 'clamp-proof':
-            arguments = ['fr', '--json', 'proof', 'start', 'specs/FrSpecs/Clamp.lean::clamp_bounds',
+        if task in (plan.TASKS['initial'][3], plan.TASKS['validation'][3]):
+            target = lookup['target'] if lookup is not None else 'specs/FrSpecs/Clamp.lean::clamp_bounds'
+            if lookup is not None:
+                lines.append('fr --json proof list specs --limit 8 --bytes 4096 > .fr/admission-targets.json')
+                lines.append(shlex.join([checkers['python']['path'], '-B', '-c',
+                    'import json,sys; value=json.load(open(".fr/admission-targets.json")); '
+                    'assert any(row["target"] == sys.argv[1] for row in value["catalog"])', target]))
+            arguments = ['fr', '--json', 'proof', 'start', target,
                          '--draft', '.fr/admission-draft', '--bytes', '4096', '--timeout-seconds', '20']
         else:
-            name, path = {'utils-rename': ('to_int', 'python_utils/converters.py'),
+            name, path = (lookup['name'], lookup['path']) if lookup is not None else {
+                          'utils-rename': ('to_int', 'python_utils/converters.py'),
                           'sqlparse-graph': ('parsestream', 'sqlparse/__init__.py'),
                           'slugify-bytes': ('slugify', 'slugify/slugify.py')}[task]
-            arguments = ['fr', '--json', 'project', 'find', name, '--in', path, '--signature', '--source', '--bytes', '2048']
+            scope = ['-C', path] if lookup is not None else []
+            within = [] if lookup is not None else ['--in', path]
+            arguments = ['fr', '--json', *scope, 'project', 'find', name, *within,
+                         '--signature', '--source', '--bytes', '2048']
         lines.append(shlex.join(arguments) + ' > .fr/admission-discovery.json')
+        if lookup is not None and task != plan.TASKS['validation'][3]:
+            lines.append(shlex.join([checkers['python']['path'], '-B', '-c',
+                'import json; value=json.load(open(".fr/admission-discovery.json")); assert value["rows"]']))
     lines += ['git apply .fr/admission-reference.patch']
     lines += [shlex.join(row['argv']) for row in public_checks(task, checkers)]
     # New feature tests/docs and graph output must enter the delivered patch too.

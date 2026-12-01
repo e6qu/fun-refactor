@@ -1,0 +1,72 @@
+{
+  "schema": "fr-product-tasks-1",
+  "round": "validation",
+  "tasks": {
+    "text-rename": {
+      "family": "refactoring",
+      "repository": "jaraco/jaraco.text",
+      "revision": "2e0d4ecda0acc3321a9f042adaf1b719aba3be08",
+      "request": "Rename jaraco.text.join_continuation to join_continued_lines. Update every standalone occurrence of join_continuation in the upstream Python, RST and Markdown files, including imports, calls, doctests and documentation; remove the old public API and add no compatibility alias. Preserve the existing generator behavior, including its surprising removal of the character before a continuation backslash and suppression of unfinished trailing continuations. Preserve all other bytes and files. One optional descriptive change is permitted: tests/test_core.py may rename test_join_continuation_typing to test_join_continued_lines_typing. Other longer identifiers must stay unchanged. Do not edit unrelated.py or the supplied .product-dependencies snapshot. The public checker loads the actual package using that pinned dependency snapshot; no installation or network access is needed.",
+      "check": "python3 -B .fr/product-check.py text-rename",
+      "accepted_controls": [
+        "reference",
+        "renamed-test-description"
+      ],
+      "admission_lookup": {
+        "name": "join_continuation",
+        "path": "jaraco/text/__init__.py"
+      },
+      "source_license": {
+        "path": "pyproject.toml",
+        "expression": "MIT"
+      }
+    },
+    "functools-graph": {
+      "family": "graph-analysis",
+      "repository": "jaraco/jaraco.functools",
+      "revision": "c675099fbf384a979ca8adb2949690c9c429d3de",
+      "request": "Inspect compose, retry_call, retry and bypass_unless in jaraco/functools/__init__.py. Fill analysis.json with every call expression in their bodies, including calls inside nested functions, lambdas and nested-function decorators or defaults. Exclude the selected top-level functions' own decorators/defaults and all doctest text. Each call row must contain caller, callee (the exact source expression naming the callable), line (1-based), column (0-based UTF-8 byte offset), and source_target. The caller is the nearest enclosing named function qualified from the selected top-level function, for example retry.decorate.wrapper; anonymous lambdas retain their enclosing named caller. Nested-function decorators/defaults belong to the enclosing function. Resolve calls by bare name to a unique top-level function in this module as source_target with path, name and definition line. Treat these as source-pattern candidates, not guaranteed runtime dispatch. Use null for builtins, imported functions, argument callables, attribute calls and calls through a returned callable. Sort calls by caller, line and column. List only the four selected top-level definitions with name and line, sorted by name. Set runtime_dispatch_complete to false. Preserve all source, dependencies and tests; only analysis.json may change. The public check validates the schema; independent grading checks completeness, lexical callers, locations and source targets.",
+      "check": "python3 -B .fr/product-check.py functools-graph",
+      "accepted_controls": [
+        "reference",
+        "alternate-json-format"
+      ],
+      "admission_lookup": {
+        "name": "retry",
+        "path": "jaraco/functools/__init__.py"
+      },
+      "source_license": {
+        "path": "pyproject.toml",
+        "expression": "MIT"
+      }
+    },
+    "pathspec-change": {
+      "family": "behavior-change",
+      "repository": "cpburnz/python-pathspec",
+      "revision": "3dfbd9192ae36b0058b0e306ea44da132a5a025c",
+      "request": "Add a keyword-only limit parameter, default None, to PathSpec.match_files in pathspec/pathspec.py. None preserves the existing unlimited behavior. A nonnegative integer limits the number of yielded matching paths after applying negate; reject bool and non-int values with TypeError and negative integers with ValueError. Keep validation lazy, when the generator is first advanced, and validate limit before accessing files. Zero must return without even requesting an iterator from files. For a positive limit, stop immediately after yielding that many matches without consuming another input item. Preserve ordering, duplicates, original path objects, separators, negate and the unchanged behavior when the limit is omitted or None. Change only this method in existing implementation code; preserve other methods, backends, dependencies, configuration and existing tests. Add concise API documentation in a Markdown or RST file and new feature tests. This is a new feature request, not a claim that upstream has a defect.",
+      "check": "python3 -B .fr/product-check.py pathspec-change",
+      "accepted_controls": [
+        "reference",
+        "alternate-counter"
+      ],
+      "admission_lookup": {
+        "name": "match_files",
+        "path": "pathspec/pathspec.py"
+      }
+    },
+    "remaining-proof": {
+      "family": "proof",
+      "origin": "separately reserved authored executable Lean example",
+      "request": "Prove remaining_bounds for the executable natural-number remaining function in specs/Warehouse/Stock.lean: remaining never exceeds capacity; when used is at most capacity, used plus remaining equals capacity; when capacity is at most used, remaining is zero; consuming the computed remainder leaves zero remaining. Keep the function, theorem, assumptions, imports, other proofs, markers and checking settings fixed. Change only the marked capacity-proof region. Lean must accept the complete theorem without sorry or new axioms.",
+      "check": "lake -d specs build --wfail",
+      "accepted_controls": [
+        "reference",
+        "alternative-proof"
+      ],
+      "admission_lookup": {
+        "target": "specs/Warehouse/Stock.lean::Warehouse.Stock.remaining_bounds"
+      }
+    }
+  }
+}

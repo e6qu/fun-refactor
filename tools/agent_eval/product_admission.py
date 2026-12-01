@@ -67,15 +67,15 @@ def accepted(detail, resources, limits):
             and all(finite(resources.get(key)) and resources[key] <= limit for key, limit in ceilings.items()))
 
 
-def run(fr, inputs, controls, lean_root, output):
+def run(fr, inputs, controls, lean_root, output, study='P5-initial'):
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'linux', 'run hosted native controls on Linux GitHub runners')
-    schedule = prepare(ROOT, 'P5-initial')
-    receipt = runtime.validate_controls(json.loads(controls.read_text()), 'P5-initial')
+    schedule = prepare(ROOT, study)
+    receipt = runtime.validate_controls(json.loads(controls.read_text()), study)
     output.mkdir(parents=True, exist_ok=False)
     rows = {profile + '/' + task + '/' + setup: {'status': 'unstarted'}
             for profile in schedule['profiles'] for task in schedule['requirements']['tasks'] for setup in ('files', 'fr')}
     summary = {'schema': 'fr-product-hosted-admission-1', 'passed': False, 'environment': 'github-hosted',
-               'local_admission': False, 'live_model_calls': 0, 'upstream_forwarding': False,
+               'study': study, 'local_admission': False, 'live_model_calls': 0, 'upstream_forwarding': False,
                'resource_revision': plan.RESOURCE_REVISION, 'run': os.environ['GITHUB_RUN_ID'],
                'source_commit': os.environ['GITHUB_SHA'], 'qualification_run': receipt['run'],
                'implementation': receipt['bindings'], 'fr_sha256': common.digest(fr),
@@ -105,7 +105,7 @@ def run(fr, inputs, controls, lean_root, output):
                        '--fr', str(fr), '--client', str(clients[schedule['profiles'][profile]['client']]),
                        '--lean-root', str(lean_root), '--inputs', str(inputs / task), '--controls', str(controls),
                        '--output', str(directory), '--guard', str(ROOT / 'tools/agent_eval/product_admission.py'),
-                       '--profile', profile, '--study', 'P5-initial', '--setup', setup]
+                       '--profile', profile, '--study', study, '--setup', setup]
             sampler, previous = Sampler(directory / 'samples.jsonl'), host.sample
             host.sample = sampler
             try:
@@ -138,7 +138,8 @@ def run(fr, inputs, controls, lean_root, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--study', choices=plan.STUDIES, default='P5-initial')
     for name in ('fr', 'inputs', 'controls', 'lean-root', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     args = parser.parse_args()
-    run(args.fr.resolve(), args.inputs.resolve(), args.controls.resolve(), args.lean_root.resolve(), args.output.resolve())
+    run(args.fr.resolve(), args.inputs.resolve(), args.controls.resolve(), args.lean_root.resolve(), args.output.resolve(), args.study)

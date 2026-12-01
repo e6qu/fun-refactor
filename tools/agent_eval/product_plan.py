@@ -82,6 +82,14 @@ def validation_release(root):
         value['initial_results_commit'] + ':' + str(DIRECTORY / 'initial/results/grading.json')], timeout=10)
     require(hashlib.sha256(grading_bytes).hexdigest() == value['initial_grading_sha256'],
             'independent grading differs from the committed validation release')
+    decision_bytes = subprocess.check_output(['git', '-C', str(root), 'show',
+        value['initial_results_commit'] + ':' + str(DIRECTORY / 'initial/results/decision.json')], timeout=10)
+    decision = json.loads(decision_bytes)
+    require(decision.get('schema') == 'fr-product-initial-decision-1' and
+            decision.get('decision') == value['decision'] and
+            decision.get('summary_sha256') == value['initial_summary_sha256'] and
+            decision.get('grading_sha256') == value['initial_grading_sha256'],
+            'preserve the initial decision and its exact independently graded evidence')
     grading = validate_grading(summary, json.loads(grading_bytes))
     for name, digest in grading['checker_bindings'].items():
         checked = subprocess.check_output(['git', '-C', str(root), 'show',
@@ -174,6 +182,9 @@ def prepare(root, milestone):
     for family, task in zip(FAMILIES, tasks['tasks'].values()):
         require(task['family'] == family and task['request'] and task['check'],
                 'each task needs its declared family, request and public check')
+        if phase == 'validation':
+            from .product_runtime import accepted_controls
+            require(len(accepted_controls(task)) >= 2, 'reserved tasks need an alternative valid-answer control')
         if family != 'proof':
             reserved, = [row for row in reservation['projects'] if row['round'] == phase and row['task'] == family]
             require(all(task[key] == reserved[key] for key in ('repository', 'revision')),

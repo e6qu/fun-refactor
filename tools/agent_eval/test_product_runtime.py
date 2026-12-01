@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,49 @@ from .selected_plan import ROOT
 
 
 class ProductRuntimeTests(unittest.TestCase):
+    def test_positive_variations_require_explicit_task_expectations(self):
+        self.assertEqual(runtime.accepted_controls({}), {'reference'})
+        self.assertEqual(runtime.accepted_controls({'accepted_controls': ['reference', 'alternate-proof']}),
+                         {'reference', 'alternate-proof'})
+        for names in ([], ['reference', 'reference'], ['alternate-proof'], ['reference', 'empty'],
+                      ['reference', '../outside'], ['reference', True], 'reference'):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                runtime.accepted_controls({'accepted_controls': names})
+
+    def test_receipt_cannot_relabel_wrong_answers_or_omit_valid_variations(self):
+        tasks = {task: {'accepted_controls': ['reference', 'alternate']} for task in plan.TASKS['validation']}
+        variants = ['reference', 'alternate', 'missing', 'empty', 'invalid', 'wrong-claim', 'wrong-program', 'unfinished']
+        receipt = {'schema': 'fr-product-private-controls-1', 'passed': True, 'live_model_calls': 0,
+                   'study': 'P5-validation', 'run': '123', 'source_commit': 'a' * 40,
+                   'image': 'sha256:' + 'b' * 64, 'private_image_archive_sha256': 'c' * 64,
+                   'bindings': {}, 'seeds': dict.fromkeys(tasks, 'd' * 64),
+                   'reference_patches': dict.fromkeys(tasks, 'e' * 64),
+                   'variants': {task: variants[:] for task in tasks},
+                   'controls': {task + '/' + name: {'status': 'passed', 'accepted_change': name in {'reference', 'alternate'}}
+                                for task in tasks for name in variants}}
+        task = next(iter(tasks))
+        with patch.object(runtime, 'prepare', return_value={'requirements': {'tasks': tasks}}), \
+                patch.object(local, 'implementation_bindings', return_value={}):
+            runtime.validate_controls(receipt, 'P5-validation', verify_commit=False)
+            for name in ('alternate', 'wrong-claim'):
+                forged = copy.deepcopy(receipt)
+                forged['controls'][task + '/' + name]['accepted_change'] ^= True
+                with self.assertRaisesRegex(ValueError, 'expected verdict'):
+                    runtime.validate_controls(forged, 'P5-validation', verify_commit=False)
+            missing = copy.deepcopy(receipt)
+            missing['variants'][task].remove('alternate')
+            del missing['controls'][task + '/alternate']
+            with self.assertRaisesRegex(ValueError, 'every declared valid-answer'):
+                runtime.validate_controls(missing, 'P5-validation', verify_commit=False)
+            diluted = copy.deepcopy(receipt)
+            diluted['variants'][task].remove('wrong-claim')
+            diluted['variants'][task].append('second-alternate')
+            del diluted['controls'][task + '/wrong-claim']
+            diluted['controls'][task + '/second-alternate'] = {'status': 'passed', 'accepted_change': True}
+            tasks[task]['accepted_controls'].append('second-alternate')
+            with self.assertRaisesRegex(ValueError, 'three flawed-answer'):
+                runtime.validate_controls(diluted, 'P5-validation', verify_commit=False)
+
     def test_same_public_checks_preserved_for_both_setups_and_new_files_delivered(self):
         checkers = {'python': {'path': '/python'}, 'lake': {'path': '/lean/bin/lake'},
                     'lean': {'source_root': '/lean/src/lean'}}
@@ -43,6 +87,48 @@ class ProductRuntimeTests(unittest.TestCase):
                     self.assertIn('--signature --source --bytes 2048', text)
                 self.assertIn('/lean/bin/lake -d specs build --wfail' if task.endswith('-proof') else
                               '/python -B .fr/product-check.py ' + task, text)
+
+    def test_reserved_admission_uses_frozen_lookup_and_existing_proof_discovery(self):
+        checkers = {'python': {'path': '/python'}, 'lake': {'path': '/lean/bin/lake'}}
+        tasks = {task: {'admission_lookup': {'name': 'entry', 'path': 'package/core.py'}}
+                 for task in plan.TASKS['validation']}
+        tasks['remaining-proof']['admission_lookup'] = {'target': 'specs/Proof.lean::Nested.claim'}
+        with patch.object(runtime, 'prepare', return_value={'requirements': {'tasks': tasks}}) as prepare:
+            for task in tasks:
+                for setup in ('files', 'fr'):
+                    script = runtime.admission_script(task, setup, checkers, '/pinned:/usr/bin:/bin')
+                    prepare.assert_called_with(ROOT, 'P5-validation')
+                    self.assertIn(runtime.patch_script(), script)
+                    self.assertEqual('fr --json' in script, setup == 'fr')
+                    if setup == 'fr' and task == 'remaining-proof':
+                        self.assertIn('proof list specs --limit 8 --bytes 4096', script)
+                        self.assertIn('proof start specs/Proof.lean::Nested.claim', script)
+                    elif setup == 'fr':
+                        self.assertIn('-C package/core.py project find entry', script)
+
+    def test_reserved_admission_stops_before_applying_a_patch_when_discovery_is_empty(self):
+        checkers = {'python': {'path': sys.executable}, 'lake': {'path': '/lean/bin/lake'}}
+        tasks = {'text-rename': {'admission_lookup': {'name': 'entry', 'path': 'package/core.py'}},
+                 'remaining-proof': {'admission_lookup': {'target': 'specs/Proof.lean::Nested.claim'}}}
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(runtime, 'prepare', return_value={'requirements': {'tasks': tasks}}):
+            project = Path(temporary)
+            (project / '.agents/skills/fr').mkdir(parents=True)
+            (project / '.agents/skills/fr/SKILL.md').write_text('fixture')
+            (project / '.fr').mkdir()
+            binaries = project / 'bin'
+            binaries.mkdir()
+            (binaries / 'git').write_text('#!/bin/sh\ntouch patch-was-attempted\n')
+            (binaries / 'git').chmod(0o755)
+            for task, empty in (('text-rename', '{"rows":[]}'), ('remaining-proof', '{"catalog":[]}')):
+                (binaries / 'fr').write_text('#!/bin/sh\nprintf \'%s\\n\' \'' + empty + '\'\n')
+                (binaries / 'fr').chmod(0o755)
+                script = runtime.admission_script(task, 'fr', checkers, str(binaries) + ':/usr/bin:/bin')
+                result = subprocess.run(['/bin/bash', '-c', script], cwd=project, capture_output=True, timeout=5)
+                with self.subTest(task=task):
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(b'AssertionError', result.stderr)
+                    self.assertFalse((project / 'patch-was-attempted').exists())
 
     def test_complete_patch_replays_without_writing_readonly_git_metadata(self):
         with tempfile.TemporaryDirectory() as temporary:

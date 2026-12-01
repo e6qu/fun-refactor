@@ -13,6 +13,18 @@ from agent_eval.selected_grade_probe import restore_dependency_cache
 
 
 class SelectedGradingTests(unittest.TestCase):
+    def test_only_behavior_tasks_can_deliver_new_docs_and_feature_tests(self):
+        paths = ['tests/test_feature.py', 'test_feature.py', 'API.md', 'docs/feature.rst',
+                 'package/new.py', 'pyproject.toml', '/tmp/test_escape.py',
+                 'tests/../../test_escape.py', '.git/escape.md', 'tests/.fr/test_escape.py']
+        prepared = {'original': {'package/original.py': {}}, 'requirement': {'family': 'behavior-change'}}
+        self.assertEqual(probe.product_patch_paths(prepared, paths),
+                         {'package/original.py', *paths[:4]})
+        for family in ('proof', 'refactoring', 'graph-analysis'):
+            prepared['requirement']['family'] = family
+            with self.subTest(family=family):
+                self.assertEqual(probe.product_patch_paths(prepared, paths), {'package/original.py'})
+
     def test_algorithm_grader_accepts_exact_named_snapshots_and_rejects_package_changes(self):
         from agent_eval import proof_algorithms as algorithms
         for directory in ('fixtures', 'interrupted-results', 'retained-fixtures'):

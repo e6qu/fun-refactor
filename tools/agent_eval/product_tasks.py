@@ -85,6 +85,10 @@ def private(operation, project, output, *arguments):
 
 
 def prepare(task, output):
+    if task in plan.TASKS['validation']:
+        plan.validation_release(ROOT)
+        from . import product_validation_tasks
+        return product_validation_tasks.prepare(task, output)
     tasks = plan.prepare(ROOT, 'P5-initial')['requirements']['tasks']
     require(task in tasks and not output.exists(), 'prepare one initial task in a fresh output directory')
     output.mkdir(parents=True)
@@ -171,6 +175,9 @@ def boundaries(project, prepared):
 
 
 def check(project, prepared, output):
+    if prepared['task'] in plan.TASKS['validation']:
+        from . import product_validation_tasks
+        return product_validation_tasks.check(project, prepared, output)
     output.mkdir(parents=True, exist_ok=False)
     try:
         changed = boundaries(project, prepared)
@@ -221,6 +228,9 @@ def check(project, prepared, output):
 def reference(project, prepared):
     """Qualification controls only; never call this when preparing a live seed."""
     task = prepared['task']
+    if task in plan.TASKS['validation']:
+        from . import product_validation_tasks
+        return product_validation_tasks.reference(project, prepared)
     if task == 'utils-rename':
         for name in prepared['renamed']:
             path = project / name
@@ -255,32 +265,10 @@ def reference(project, prepared):
         path.write_text(text)
 
 
-def qualify(task, output):
-    project, prepared = prepare(task, output)
-    original = check(project, prepared, output / 'unchanged')
-    require(not original['passed'], 'an unchanged task incorrectly passed')
-    candidate = output / 'reference'
-    common.checkout(project, candidate)
-    reference(candidate, prepared)
-    accepted = check(candidate, prepared, output / 'accepted')
-    require(accepted['passed'], 'reference answer failed: ' + str(accepted))
-    # Deliver exactly the candidate bytes to a fresh receiver, then reverse the
-    # patch. This tests patch completeness independently of working-directory state.
-    git = common.comparison_grade.BASE.git
-    git(candidate, 'add', '-A')
-    patch = git(candidate, 'diff', '--cached', '--binary')
-    patch_path = output / 'reference.patch'
-    patch_path.write_bytes(patch.stdout)
-    receiver = output / 'receiver'
-    common.checkout(project, receiver)
-    git(receiver, 'apply', str(patch_path.resolve()))
-    replayed = check(receiver, prepared, output / 'replayed')
-    require(replayed['passed'] and common.sources(receiver) == common.sources(candidate), 'delivered patch differs')
-    git(receiver, 'apply', '--reverse', str(patch_path.resolve()))
-    require(common.sources(receiver) == prepared['original'], 'reverse patch changed original source')
-    git(receiver, 'apply', str(patch_path.resolve()))
-    require(common.sources(receiver) == common.sources(candidate), 'patch replay is not reproducible')
-    controls = {'unchanged': original, 'reference': accepted, 'fresh_receiver': replayed}
+def control_mutations(task, project, prepared):
+    if task in plan.TASKS['validation']:
+        from . import product_validation_tasks
+        return product_validation_tasks.control_mutations(task, project, prepared)
     mutations = {}
     if task == 'utils-rename':
         mutations = {'compatibility-alias': ('python_utils/converters.py', lambda text: text + '\nto_int = parse_int\n'),
@@ -307,6 +295,39 @@ def qualify(task, output):
         mutations = {'unfinished': (PROOF, lambda _: (project / PROOF).read_text()),
                      'changed-program': (PROOF, lambda text: text.replace('then lower else', 'then upper else')),
                      'changed-claim': (PROOF, lambda text: text.replace('lower ≤ clamp lower upper value', '0 ≤ clamp lower upper value'))}
+    return mutations
+
+
+def qualify(task, output):
+    project, prepared = prepare(task, output)
+    original = check(project, prepared, output / 'unchanged')
+    require(not original['passed'], 'an unchanged task incorrectly passed')
+    candidate = output / 'reference'
+    common.checkout(project, candidate)
+    reference(candidate, prepared)
+    accepted = check(candidate, prepared, output / 'accepted')
+    require(accepted['passed'], 'reference answer failed: ' + str(accepted))
+    # Deliver exactly the candidate bytes to a fresh receiver, then reverse the
+    # patch. This tests patch completeness independently of working-directory state.
+    git = common.comparison_grade.BASE.git
+    git(candidate, 'add', '-A')
+    patch = git(candidate, 'diff', '--cached', '--binary')
+    patch_path = output / 'reference.patch'
+    patch_path.write_bytes(patch.stdout)
+    receiver = output / 'receiver'
+    common.checkout(project, receiver)
+    git(receiver, 'apply', str(patch_path.resolve()))
+    replayed = check(receiver, prepared, output / 'replayed')
+    require(replayed['passed'] and common.sources(receiver) == common.sources(candidate), 'delivered patch differs')
+    git(receiver, 'apply', '--reverse', str(patch_path.resolve()))
+    require(common.sources(receiver) == prepared['original'], 'reverse patch changed original source')
+    git(receiver, 'apply', str(patch_path.resolve()))
+    require(common.sources(receiver) == common.sources(candidate), 'patch replay is not reproducible')
+    controls = {'unchanged': original, 'reference': accepted, 'fresh_receiver': replayed}
+    from .product_runtime import accepted_controls
+    positives = accepted_controls(prepared['requirement'])
+    mutations = control_mutations(task, project, prepared)
+    require(positives - {'reference'} <= mutations.keys(), 'qualify every declared valid answer')
     for name, (path, transform) in mutations.items():
         bad = output / name
         common.checkout(project, bad)
@@ -314,10 +335,10 @@ def qualify(task, output):
         source = bad / path
         before = source.read_text()
         after = transform(before)
-        require(after != before, 'negative control did not change its intended input')
+        require(after != before, 'control did not change its intended input')
         source.write_text(after)
         verdict = check(bad, prepared, output / (name + '-check'))
-        require(not verdict['passed'], 'negative control passed: ' + name)
+        require(verdict['passed'] is (name in positives), 'control reached the wrong verdict: ' + name)
         controls[name] = verdict
         git(bad, 'add', '-A')
         (output / (name + '.patch')).write_bytes(git(bad, 'diff', '--cached', '--binary').stdout)
@@ -330,7 +351,7 @@ def qualify(task, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation', choices=('prepare', 'qualify'))
-    parser.add_argument('task', choices=plan.TASKS['initial'])
+    parser.add_argument('task', choices=[task for tasks in plan.TASKS.values() for task in tasks])
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     if args.operation == 'qualify':
