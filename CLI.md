@@ -829,7 +829,15 @@ fr proof check SPEC::OBLIGATION --draft FILE --bytes BYTES --timeout-seconds SEC
 fr proof save SPEC::OBLIGATION --draft FILE --bytes BYTES --timeout-seconds SECONDS
 ```
 
-`proof list` returns targets such as `specs/FrSpecs/Access.lean::allowedModel_access_rule`.
+`proof list` returns targets such as `specs/FrSpecs/Access.lean::FrSpecs.allowedModel_access_rule`.
+Copy `target` unchanged. `name` is the declared name; `qualified_name` includes its namespace.
+An unambiguous declared name or region marker remains a valid short alias.
+The catalog includes every explicit proof region, even without a debt label or after completing its proof.
+Its `discovery` counts distinguish unmarked theorems from scopes without theorems; `omitted` counts undisclosed targets.
+Proof editing requires paired `fr:proof-begin/end` comments around a named theorem's complete `by` body.
+Unmarked theorems remain outside this editing boundary. Discovery does not establish Lean acceptance.
+Package configuration and generated dependency directories are excluded from discovery; checking still binds package inputs.
+Discovery admits at most 256 files, 1 MiB per source and 8 MiB in total. Select a smaller scope on refusal.
 `proof show` explains that target's parameters, assumptions and conclusions.
 `proof start` creates a draft containing `skip` (a step that leaves the goal open),
 then asks Lean for the actual goal. It refuses to overwrite an existing draft.

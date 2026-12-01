@@ -39,7 +39,7 @@ fn checked_outcomes_retain_failures_and_replay_independent_behavior() {
     python(&[
         "tools/outcome-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/qualification-46273776829-checked-outcomes",
+        "tests/agent-eval/results/qualification-46488253224-checked-outcomes",
     ]);
 }
 
@@ -239,6 +239,6 @@ fn consumer_scopes_retain_exact_discovery_and_replay_checked_delivery() {
     python(&[
         "tools/change-scope-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/qualification-46280983646-change-scope",
+        "tests/agent-eval/results/qualification-46488253224-change-scope",
     ]);
 }

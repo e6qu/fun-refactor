@@ -687,7 +687,9 @@ enum ProofCommand {
         timeout_seconds: u64,
     },
 
-    #[command(about = "List the exact targets accepted by the proof commands.")]
+    #[command(
+        about = "List marked theorem targets, including completed proofs, with their discovery scope."
+    )]
     List {
         #[arg(required = true, num_args = 1.., help = "Lean files or folders to inspect.")]
         paths: Vec<PathBuf>,
@@ -1665,13 +1667,21 @@ fn cmd_spec_goals(
         );
     } else {
         for item in &report.catalog {
-            println!("{}::{}", item.spec.display(), item.name);
+            println!("{}", item.target);
         }
         println!(
             "Shown {} proof targets; {} omitted. Use --json for their identities.",
             report.catalog.len(),
             report.omitted
         );
+        println!(
+            "Inspected {} Lean files: {} theorems, {} without explicit proof regions. Source evidence fresh: {}.",
+            report.discovery.files, report.discovery.theorems,
+            report.discovery.unmarked_theorems, report.discovery.source_evidence_fresh
+        );
+        if report.discovery.status == "no-marked-regions" {
+            println!("Proof editing requires fr:proof-begin/end markers inside a named theorem's by body.");
+        }
     }
     Ok(())
 }

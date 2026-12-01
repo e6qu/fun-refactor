@@ -563,6 +563,7 @@ def lean_workflow(exercise, root):
     model = root / "specs/FrSpecs" / (plan["kernel"]["module"] + ".lean")
     exercise.values["<LEAN_TARGET>"] = str(model.relative_to(root)) + "::" + plan["properties"][0]["name"]
     exercise.values["<TARGET>"] = exercise.values["<LEAN_TARGET>"]
+    exercise.values["<LEAN_FILE_OR_PACKAGE>"] = str(model.relative_to(root))
     (root / ".fr/proof-tactics").write_text("rfl\n")
     original, original_program = model.read_bytes(), source.read_bytes()
     proof_examples = [(SKILL / "SKILL.md", command) for command in commands(SKILL / "SKILL.md")
@@ -588,7 +589,9 @@ def lean_workflow(exercise, root):
             value = exercise.example(root, example_path, command)
         if "proof" in command and "list" in command:
             goal, = value["catalog"]
-            assert goal["target"] == exercise.values["<LEAN_TARGET>"]
+            assert goal["name"] == plan["properties"][0]["name"]
+            exercise.values["<LEAN_TARGET>"] = goal["target"]
+            exercise.values["<TARGET>"] = goal["target"]
         if "proof" in command and "show" in command:
             assert value["claim"]["parameters"] == ["(value : Bool)"]
             part, = value["claim"]["parts"]

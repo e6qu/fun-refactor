@@ -588,10 +588,16 @@ mod tests {
 
     #[test]
     fn cursor_mapping_preserves_outer_lines_indentation_and_unicode() {
-        let checked = "theorem demo : True := by\n-- fr:proof-begin demo\n  have 😀 := True\n  trivial\n-- fr:proof-end demo\n";
+        let checked = "theorem demo : True := by\n-- fr:proof-begin demo\n  have text := \"😀\"\n  trivial\n-- fr:proof-end demo\n";
         assert_eq!(
-            checked_position("\n\nhave 😀 := True\ntrivial\n", checked, "demo", (3, 7)).unwrap(),
-            (2, 9)
+            checked_position(
+                "\n\nhave text := \"😀\"\ntrivial\n",
+                checked,
+                "demo",
+                (3, 16)
+            )
+            .unwrap(),
+            (2, 18)
         );
         assert!(checked_position("\ntrivial\n", checked, "demo", (1, 1)).is_err());
         assert!(checked_position("trivial\n", checked, "demo", (2, 1)).is_err());

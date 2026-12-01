@@ -9,7 +9,7 @@ Use the [coverage guides](README.md#find-supporting-details) for supported behav
 
 The support inventory now links semantic boundaries, independent checks and remaining owners through CLI, SDK, browser and audit reports.
 Its [qualification view](../CLI.md#fr-capabilities) distinguishes declared checks from passing evidence and broader completion claims.
-All 41 source-bound reports passed freshness checks; six unbound reports retain that label.
+Use the [evidence preflight](evidence-refresh.md) for current freshness; unbound reports retain that label.
 
 [PR #661](https://github.com/e6qu/fun-refactor/pull/661) introduced affected-evidence orchestration.
 The current qualification retained compatible collections after a source fix and completed the remaining families.
@@ -47,6 +47,8 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 Follow the [initial decision](../tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability):
 complete discovery, target selection, checking and delivery for existing Lean packages through the existing proof route.
 The proposal is recorded before product changes. It allows at most two deterministic diagnostic cycles.
+The [implementation record](../tests/agent-eval/product-validation/improvement/README.md) retains the reproduced failures and passing workflow qualification.
+Complete affected-evidence publication and full CI before admitting the reserved validation candidate.
 Freeze the implementation before opening reserved validation sources. Keep original verdicts and unknown costs intact.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
