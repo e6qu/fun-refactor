@@ -1,28 +1,45 @@
 # Reserved product validation
 
-The [implementation release](../validation-release.json) freezes merged commit
-`39690c2538accbcccffc4fb0c02ff2f516b5dd2d` (fr 0.110.0) before reserved project source inspection.
-It binds the unchanged [initial decision](../initial/results/decision.json), its complete summary,
-independent grading and checker source. The decision remains **revise**.
+All 48 reserved attempts ran once on December 1, 2026, following the unchanged
+[initial round](../initial/README.md). There were 44 delivered patches, 45 native session
+completions and three interrupted or timed-out sessions. Independent grading is pending;
+patch delivery and native completion do not establish acceptance.
 
-The improvement merged in [#665](https://github.com/e6qu/fun-refactor/pull/665), followed by
+The [implementation release](../validation-release.json) froze merged commit
+`39690c2538accbcccffc4fb0c02ff2f516b5dd2d` (fr 0.110.0) before reserved project source inspection.
+It binds the initial decision, summary and grading. That original decision remains **revise**.
+The correction merged in [#665](https://github.com/e6qu/fun-refactor/pull/665), followed by
 release integration [#666](https://github.com/e6qu/fun-refactor/pull/666).
+The [implementation record](../improvement/README.md) retains its qualification and full PR gate.
+
+## Qualification and execution freeze
+
 The integrated candidate passed [Deep validation](https://github.com/e6qu/fun-refactor/actions/runs/46568912648),
 [Release](https://github.com/e6qu/fun-refactor/actions/runs/46568912607) and
 [Pages](https://github.com/e6qu/fun-refactor/actions/runs/46568912639).
-The [implementation record](../improvement/README.md) retains its earlier qualification and full PR gate.
+The implementation freeze was published in `32c2571b5` before opening reserved sources.
+Product code, native inputs, SDK implementation and portable skill stayed fixed through validation.
 
-At the implementation freeze, reserved project sources were unopened and all 48 validation slots were unstarted.
-This release permits task authoring, not model calls. Product code, native inputs, SDK implementation
-and portable skill remain fixed. Task qualification, independent controls, all 24 hosted and local
-scripted admissions, and an exact execution freeze are still required before the one-pass collection.
-The [comparison protocol](../README.md) owns limits, accounting and the no-retry rule.
+[Hosted qualification](https://github.com/e6qu/fun-refactor/actions/runs/46582504810)
+passed all four task-control groups, 36 isolated private controls and 24 scripted native workflows.
+All 24 local workflows also passed with the exact hosted release executable and pinned clients.
+The [qualification receipt](qualification/qualification.json),
+[hosted admission](qualification/hosted-admission.json) and
+[local admission](qualification/local-admission.json) retain the source and tool bindings.
+The maximum sampled rehearsal RSS was 1,193.3 MiB hosted and 971.2 MiB locally.
+These are scripted controls, not evidence of live agent benefit or memory reduction.
 
-## Task preparation after the freeze
+The execution freeze used `684611df0548a2c9137d7a8ee6bb68abfd5e5df1` and plan
+`2ae94b6cfb9a9b0960f1cc24c1660c714ee89183036538a2ef4ba79340fe5475`.
+The [collection](results/collection.json) binds the schedule, qualified seeds, controls,
+instructions, binary identities and resource profile before the first live call.
+Both setups kept the [protocol's](../README.md) 150-second complete-attempt budget,
+768 MiB non-proof ceiling and approved 1.5 GiB proof ceiling. No slot was retried.
 
-The freeze was published in commit `32c2571b5` before source inspection. The subsequent
-[task definitions](tasks.json) use exactly the three reserved upstream revisions and the separately
-reserved authored `saturating-remaining` proof. No product or skill changes follow that inspection.
+## Reserved task boundaries
+
+The [task definitions](tasks.json) use exactly the three reserved upstream revisions and
+the separately reserved authored `saturating-remaining` proof.
 
 | Task | Requested result | Independent boundary |
 | --- | --- | --- |
@@ -40,7 +57,42 @@ Hosted artifacts retain original source archives and dependency wheels alongside
 Each task declares an alternative valid answer and at least three flawed-answer patches.
 Reference delivery must replay and reverse exactly in a fresh checkout; the isolated private checker
 also grades each valid, flawed, missing, empty and malformed delivery. These controls precede model calls.
-The 48 live slots remain unstarted until qualification, fresh hosted and local admissions, and the execution freeze pass.
+All controls and scripted admissions passed before the execution freeze and live collection.
+
+
+## Collection and interventions
+
+The measured attempt times sum to 56.89 minutes. Collection spanned 128.46 minutes,
+including review, approval and maintenance gaps; those gaps do not measure human labor.
+The largest sampled aggregate RSS was 979.0 MiB. No memory stop occurred.
+Provider charges, total preparation cost and human labor remain unknown.
+
+Two native sessions timed out. One delivered a patch before timing out; it remains incomplete
+even if that artifact passes grading. One controller was interrupted when shared free disk
+fell below the unchanged 64 GiB workstation floor. Authorized cleanup of unused local build
+cache and free-block trim restored headroom before the next unstarted slot. The interrupted
+slot was preserved. The outer batch controller also paused launches below a 65 GiB starting margin.
+
+Two completed sessions omitted valid delivery: one wrote its patch outside the required location;
+one stopped after an upstream instruction requested an unavailable external document.
+The misplaced artifact remains private and was never substituted for the missing delivery.
+Approval-review refusals occurred before launches and consumed no additional slots.
+All 96 originally scheduled attempts are now accounted for across the two rounds.
+
+Only reviewed records and exact delivered patches are published. Raw prompts, native streams,
+working directories, provider records and account exports remain private.
+
+The [contribution review](results/contribution-review.json) removes three earlier credits for
+lookups that repeated source already read by the agent. This correction was recorded before
+independent verdicts were available. Original observations remain preserved; the final summary
+will apply the same no-credit rule used for other redundant lookups and check listings.
+
+## Independent grading
+
+[Hosted grading](https://github.com/e6qu/fun-refactor/actions/runs/46668113762) checks every original
+slot against the original qualified private image and task archives. Its source is the
+[collection commit](https://github.com/e6qu/fun-refactor/commit/624c7bf1f1576b9148dc8f3ca8750eda8ca7c8a4),
+whose summary is ungraded. Final acceptance and the product decision will be published after that run.
 
 ## Preparation observations
 
