@@ -131,8 +131,8 @@ It reduces duplicated runner work with unchanged correctness and provenance chec
 ### R3. Unfamiliar-task evaluation
 
 Complete. The [protocol](tests/agent-eval/product-validation/README.md) owns the unchanged 96-slot schedule,
-limits and benefit rule. The initial result selected one evidence-led proof correction, which was
-implemented and frozen before opening the reserved sources. Both rounds retain every attempt and independent verdict.
+limits and benefit rule. The initial result selected one proof correction; its implementation and freeze
+preceded reserved source inspection. Both rounds retain every attempt and independent verdict.
 The [final decision](tests/agent-eval/product-validation/validation/README.md#decision-and-next-work)
 keeps that route for checked theorem selection, diagnostics and delivery. It does not establish general savings.
 
@@ -145,7 +145,7 @@ Do not add another wrapper or compiler experiment on this evidence. Retiring adv
 consumer mapping, parity checks and a migration decision; no such removal is implied by the study.
 
 **Done:** both rounds have complete accounting and independent grading, with a supported product decision.
-All 96 slots are used; a new live study would need its own authorization and protocol.
+The study used all 96 slots; a new live study would need its own authorization and protocol.
 
 ### R4. Complete missing workflows
 
