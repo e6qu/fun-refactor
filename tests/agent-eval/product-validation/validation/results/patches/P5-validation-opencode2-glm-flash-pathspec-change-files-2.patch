@@ -1,0 +1,205 @@
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..f606688 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,45 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) is the maximum number of matching
++		files to yield, counted after negation. A :data:`None` limit yields all
++		matching files. Validation is deferred until the returned iterator is
++		first advanced. Default is :data:`None`.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
++
++		Raises :exc:`TypeError` if *limit* is not an :class:`int` (bool is
++		rejected); :exc:`ValueError` if *limit* is negative.
+ 		"""
++		if limit is None:
++			if not _is_iterable(files):
++				raise TypeError(f"files:{files!r} is not an iterable.")
++
++			for orig_file in files:
++				norm_file = normalize_file(orig_file, separators)
++				include, _index = self._backend.match_file(norm_file)
++
++				if negate:
++					include = not include
++
++				if include:
++					yield orig_file
++			return
++
++		if isinstance(limit, bool) or not isinstance(limit, int):
++			raise TypeError(f"limit:{limit!r} is not an int or None.")
++
++		if limit < 0:
++			raise ValueError(f"limit:{limit!r} is not a non-negative integer.")
++
++		if limit == 0:
++			return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		count = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -453,6 +487,9 @@ class PathSpec(Generic[TPattern_co]):
+ 
+ 			if include:
+ 				yield orig_file
++				count += 1
++				if count >= limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/tests/test_10_match_files_limit.py b/tests/test_10_match_files_limit.py
+new file mode 100644
+index 0000000..cddc30f
+--- /dev/null
++++ b/tests/test_10_match_files_limit.py
+@@ -0,0 +1,102 @@
++"""
++Tests for the `limit` parameter of `PathSpec.match_files`.
++"""
++
++from __future__ import annotations
++
++import unittest
++
++from pathspec import PathSpec
++
++
++class LimitTest(unittest.TestCase):
++	"""Test the `limit` keyword-only parameter."""
++
++	def _spec(self) -> PathSpec:
++		return PathSpec.from_lines("gitwildmatch", ["*.py"])
++
++	def test_default_none_unlimited(self):
++		spec = self._spec()
++		files = ["a.py", "b.txt", "c.py", "d.py"]
++		self.assertEqual(list(spec.match_files(files)), ["a.py", "c.py", "d.py"])
++		self.assertEqual(list(spec.match_files(files, limit=None)), ["a.py", "c.py", "d.py"])
++
++	def test_limit_positive(self):
++		spec = self._spec()
++		files = ["a.py", "b.txt", "c.py", "d.py"]
++		self.assertEqual(list(spec.match_files(files, limit=2)), ["a.py", "c.py"])
++		self.assertEqual(list(spec.match_files(files, limit=1)), ["a.py"])
++
++	def test_limit_larger_than_matches(self):
++		spec = self._spec()
++		self.assertEqual(list(spec.match_files(["a.py", "b.txt"], limit=10)), ["a.py"])
++
++	def test_limit_zero_does_not_iterate_files(self):
++		spec = self._spec()
++
++		class Files:
++			def __iter__(self):  # pragma: no cover - must not be called
++				raise AssertionError("files was iterated")
++
++		self.assertEqual(list(spec.match_files(Files(), limit=0)), [])
++
++	def test_limit_zero_not_iterable_files(self):
++		# Zero returns even when files is not iterable.
++		spec = self._spec()
++		self.assertEqual(list(spec.match_files(42, limit=0)), [])
++
++	def test_stops_without_consuming_extra_input(self):
++		spec = self._spec()
++
++		def gen():
++			yield "a.py"
++			yield "b.txt"
++			yield "c.py"
++			raise AssertionError("input consumed past limit")
++
++		self.assertEqual(list(spec.match_files(gen(), limit=2)), ["a.py", "c.py"])
++
++	def test_limit_preserves_negate_duplicates_and_objects(self):
++		spec = PathSpec.from_lines("gitwildmatch", ["*.py"])
++		files = ["a.py", "a.py", "b.txt", "a.py"]
++		self.assertEqual(list(spec.match_files(files, limit=2)), ["a.py", "a.py"])
++
++		# Original path objects are returned, not normalized copies.
++		from pathlib import PurePosixPath
++
++		p1, p2 = PurePosixPath("x/a.py"), PurePosixPath("x/b.txt")
++		result = list(spec.match_files([p1, p2, PurePosixPath("x/c.py")], limit=1))
++		self.assertEqual(result, [p1])
++		self.assertIs(result[0], p1)
++
++		# Negation is applied before counting.
++		neg = PathSpec.from_lines("gitwildmatch", ["*.txt"])
++		self.assertEqual(list(neg.match_files(["a.py", "b.txt"], negate=True, limit=1)), ["a.py"])
++
++	def test_limit_validation_lazy(self):
++		spec = self._spec()
++		# No error raised before the iterator is advanced.
++		spec.match_files(["a.py"], limit=-1)
++		spec.match_files(["a.py"], limit=True)
++		with self.assertRaises(ValueError):
++			list(spec.match_files(["a.py"], limit=-1))
++		with self.assertRaises(ValueError):
++			list(spec.match_files(["a.py"], limit=-5))
++		with self.assertRaises(TypeError):
++			list(spec.match_files(["a.py"], limit=True))
++		with self.assertRaises(TypeError):
++			list(spec.match_files(["a.py"], limit="2"))
++		with self.assertRaises(TypeError):
++			list(spec.match_files(["a.py"], limit=1.0))
++
++	def test_limit_validated_before_files(self):
++		# Invalid limit raises even when files is not iterable.
++		spec = self._spec()
++		with self.assertRaises(TypeError):
++			list(spec.match_files(42, limit=True))
++		with self.assertRaises(ValueError):
++			list(spec.match_files(42, limit=-1))
++
++
++if __name__ == "__main__":
++	unittest.main()
+diff --git a/doc/source/match_files_limit.rst b/doc/source/match_files_limit.rst
+new file mode 100644
+index 0000000..9d5617a
+--- /dev/null
++++ b/doc/source/match_files_limit.rst
+@@ -0,0 +1,23 @@
++PathSpec.match_files ``limit`` parameter
++========================================
++
++``PathSpec.match_files()`` accepts a keyword-only *limit* parameter.
++
++- ``limit=None`` (default) yields all matching files, as before.
++- A nonnegative :class:`int` limits the number of yielded matching paths,
++  counted after *negate* is applied. Iteration stops as soon as the limit is
++  reached, without consuming further input items.
++- ``limit=0`` yields nothing and does not iterate *files*.
++- Validation is lazy: errors are raised when the returned iterator is first
++  advanced. :exc:`TypeError` for non-int values (including :class:`bool`),
++  :exc:`ValueError` for negative integers.
++
++Ordering, duplicate paths, the original path objects, and their separators
++are preserved.
++
++Example::
++
++    >>> import pathspec
++    >>> spec = pathspec.PathSpec.from_lines("gitwildmatch", ["*.py"])
++    >>> list(spec.match_files(["a.py", "b.txt", "c.py"], limit=1))
++    ['a.py']

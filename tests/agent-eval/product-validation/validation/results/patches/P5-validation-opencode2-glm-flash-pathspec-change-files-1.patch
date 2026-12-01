@@ -1,0 +1,216 @@
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..6a14e9b 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,31 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) is the maximum number of files
++		to yield, after negation is applied. It must be a nonnegative
++		:class:`int` (:class:`bool` is rejected). Invalid values raise
++		:exc:`TypeError` or :exc:`ValueError` when the returned iterator is
++		first advanced. Default is :data:`None` for no limit.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
+ 		"""
++		# Validate the limit lazily, before accessing the files.
++		if limit is None:
++			pass
++		elif isinstance(limit, bool) or not isinstance(limit, int):
++			raise TypeError(f"limit:{limit!r} is not an int or None.")
++		elif limit < 0:
++			raise ValueError(f"limit:{limit!r} must be nonnegative.")
++
++		# A limit of zero yields nothing without touching the files.
++		if limit == 0:
++			return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		count = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -453,6 +473,9 @@ class PathSpec(Generic[TPattern_co]):
+ 
+ 			if include:
+ 				yield orig_file
++				count += 1
++				if count == limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/tests/test_10_match_files_limit.py b/tests/test_10_match_files_limit.py
+new file mode 100644
+index 0000000..407043c
+--- /dev/null
++++ b/tests/test_10_match_files_limit.py
+@@ -0,0 +1,120 @@
++"""Tests for the keyword-only ``limit`` parameter of
++:meth:`.PathSpec.match_files`.
++"""
++from __future__ import annotations
++
++import unittest
++
++from pathspec import PathSpec
++from pathspec.patterns.gitwildmatch import GitWildMatchPattern
++
++
++class MatchFilesLimitTest(unittest.TestCase):
++	"""Tests limiting the number of matched files."""
++
++	@staticmethod
++	def _spec() -> PathSpec:
++		return PathSpec.from_lines(GitWildMatchPattern, ["*.py", "!hidden.py"])
++
++	def test_no_limit_preserves_all_matches(self):
++		files = ["a.py", "b.py", "hidden.py", "c.py", "a.py"]
++		self.assertEqual(
++			list(self._spec().match_files(files)),
++			["a.py", "b.py", "c.py", "a.py"],
++		)
++
++	def test_limit_none_is_unlimited(self):
++		files = ["a.py", "b.py", "hidden.py", "c.py", "a.py"]
++		self.assertEqual(
++			list(self._spec().match_files(files, limit=None)),
++			["a.py", "b.py", "c.py", "a.py"],
++		)
++
++	def test_limit_positive(self):
++		files = ["a.py", "b.py", "hidden.py", "c.py", "a.py"]
++		self.assertEqual(
++			list(self._spec().match_files(files, limit=2)),
++			["a.py", "b.py"],
++		)
++
++	def test_limit_stops_early_without_consuming_next_item(self):
++		spec = self._spec()
++
++		class Tracked:
++			def __init__(self, items):
++				self._iter = iter(items)
++				self.consumed = 0
++
++			def __iter__(self):
++				return self
++
++			def __next__(self):
++				self.consumed += 1
++				return next(self._iter)
++
++		tracked = Tracked(["a.py", "b.py", "c.py"])
++		matches = spec.match_files(tracked, limit=1)
++		self.assertEqual(next(matches), "a.py")
++		self.assertEqual(tracked.consumed, 1)
++
++	def test_limit_larger_than_matches(self):
++		self.assertEqual(
++			list(self._spec().match_files(["a.py"], limit=5)),
++			["a.py"],
++		)
++
++	def test_limit_zero_yields_nothing(self):
++		self.assertEqual(list(self._spec().match_files(["a.py"], limit=0)), [])
++
++	def test_limit_zero_does_not_request_iterator(self):
++		class NoIter:
++			def __iter__(self):
++				raise AssertionError("iter() must not be called")
++
++		self.assertEqual(list(self._spec().match_files(NoIter(), limit=0)), [])
++
++	def test_limit_zero_makes_no_matches_with_negate(self):
++		spec = PathSpec.from_lines(GitWildMatchPattern, ["*.py"])
++		self.assertEqual(
++			list(spec.match_files(["a.py"], negate=True, limit=0)),
++			[],
++		)
++
++	def test_negate_with_limit(self):
++		spec = PathSpec.from_lines(GitWildMatchPattern, ["*.py", "!b.py"])
++		self.assertEqual(
++			list(spec.match_files(["a.py", "b.py"], negate=True, limit=1)),
++			["b.py"],
++		)
++
++	def test_validation_is_lazy(self):
++		matches = self._spec().match_files(["a.py"], limit=True)
++		with self.assertRaises(TypeError):
++			next(matches)
++
++	def test_limit_bool_rejected(self):
++		for bad in (True, False):
++			with self.assertRaises(TypeError):
++				list(self._spec().match_files(["a.py"], limit=bad))
++
++	def test_limit_non_int_rejected(self):
++		for bad in ("2", 1.0, [2], object()):
++			with self.assertRaises(TypeError):
++				list(self._spec().match_files(["a.py"], limit=bad))
++
++	def test_limit_negative_rejected(self):
++		with self.assertRaises(ValueError):
++			list(self._spec().match_files(["a.py"], limit=-1))
++
++	def test_limit_preserves_duplicates_and_objects(self):
++		class MyPath(str):
++			pass
++
++		files = [MyPath("a.py"), MyPath("a.py")]
++		result = list(self._spec().match_files(files, limit=2))
++		self.assertEqual(len(result), 2)
++		self.assertTrue(all(isinstance(p, MyPath) for p in result))
++
++
++if __name__ == "__main__":
++	unittest.main()
+diff --git a/docs/match_files_limit.md b/docs/match_files_limit.md
+new file mode 100644
+index 0000000..07649b4
+--- /dev/null
++++ b/docs/match_files_limit.md
+@@ -0,0 +1,30 @@
++# `PathSpec.match_files(..., limit=...)`
++
++`PathSpec.match_files` accepts a keyword-only `limit` parameter that caps how
++many matching paths the returned iterator yields.
++
++- `limit=None` (default): unlimited, identical to the previous behavior.
++- `limit=<n>` for a nonnegative integer `n`: stop immediately after yielding
++  `n` matching paths, without pulling another item from `files`.
++
++## Semantics
++
++- The count is applied **after** `negate` is applied, so it limits the paths
++  actually yielded, not the raw pattern matches.
++- Ordering, duplicates, the original path objects, `separators`, and `negate`
++  behavior are unchanged.
++- Validation is lazy: errors are raised when the returned iterator is first
++  advanced.
++  - `bool` and non-`int` values raise `TypeError`.
++  - Negative integers raise `ValueError`.
++  - `limit` is validated before `files` is accessed.
++- `limit=0` returns an empty iterator without requesting an iterator from
++  `files`.
++
++## Examples
++
++```python
++spec = PathSpec.from_lines("gitwildmatch", ["*.py"])
++list(spec.match_files(["a.py", "b.py", "c.py"], limit=2))
++# ['a.py', 'b.py']
++```

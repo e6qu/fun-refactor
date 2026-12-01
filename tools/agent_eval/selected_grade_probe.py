@@ -43,6 +43,16 @@ def check_boundary(milestone):
             'network_interfaces': ['lo'], 'docker_socket_visible': False, 'readonly_mounts': readonly}
 
 
+def product_patch_paths(prepared, paths):
+    permitted = set(prepared['original'])
+    if prepared['requirement']['family'] == 'behavior-change':
+        permitted |= {path for path in paths if not Path(path).is_absolute() and
+            all(part not in {'.', '..'} and part not in tasks.IGNORED for part in Path(path).parts) and
+            (Path(path).suffix in {'.md', '.rst'} or
+             ((path.startswith('tests/') or path.startswith('test_')) and path.endswith('.py')))}
+    return permitted
+
+
 def run(task, milestone):
     require(Path('/.dockerenv').is_file(), 'the private grader requires its container')
     require(not any(name.startswith(('GITHUB_', 'ACTIONS_')) for name in os.environ),
@@ -105,12 +115,7 @@ def run(task, milestone):
     except UnicodeError:
         return {**result, 'reason': 'patch paths must be UTF-8'}
     if milestone in PRODUCT_STUDIES:
-        permitted = set(prepared['original'])
-        if task == 'slugify-bytes':
-            permitted |= {path for path in paths if not Path(path).is_absolute() and
-                all(part not in {'.', '..'} and part not in tasks.IGNORED for part in Path(path).parts) and
-                (Path(path).suffix in {'.md', '.rst'} or
-                 ((path.startswith('tests/') or path.startswith('test_')) and path.endswith('.py')))}
+        permitted = product_patch_paths(prepared, paths)
     elif milestone == 'M2':
         permitted = set(prepared['original']) | {path for path in paths if task == 'regex-escape-len'
             and path.startswith(('src/', 'regex-syntax/src/')) and path.endswith('.rs')

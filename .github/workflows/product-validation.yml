@@ -2,6 +2,11 @@ name: Unfamiliar product tasks
 on:
   workflow_dispatch:
     inputs:
+      study:
+        description: Qualify one frozen product round without model calls
+        type: choice
+        options: [P5-initial, P5-validation]
+        default: P5-initial
       native_environment_only:
         description: Diagnose the pinned Linux sandbox without builds, task preparation or model calls
         type: boolean
@@ -70,9 +75,13 @@ jobs:
     if: ${{ !inputs.native_environment_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      study: ${{ steps.round.outputs.study }}
+      tasks: ${{ steps.round.outputs.tasks }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -81,6 +90,22 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14.8'
+      - name: Validate the selected round before opening task sources
+        id: round
+        env:
+          PYTHONPATH: tools
+          PYTHONDONTWRITEBYTECODE: '1'
+          PRODUCT_STUDY: ${{ inputs.study || 'P5-validation' }}
+        run: |
+          python3 -B - <<'PY'
+          import json, os
+          from agent_eval.selected_plan import ROOT, prepare
+          study = os.environ['PRODUCT_STUDY']
+          schedule = prepare(ROOT, study)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('study=' + study + '\n')
+              output.write('tasks=' + json.dumps(list(schedule['requirements']['tasks'])) + '\n')
+          PY
       - name: Reject changed study inputs and premature validation
         env:
           PYTHONPATH: tools
@@ -88,6 +113,7 @@ jobs:
         run: >-
           python3 -B -m unittest agent_eval.test_product_plan agent_eval.test_product_report
           agent_eval.test_product_runtime agent_eval.test_product_results agent_eval.test_product_admission agent_eval.test_product_native_environment agent_eval.test_selected_plan agent_eval.test_selected_grading
+          agent_eval.test_product_validation
           agent_eval.test_selected_local agent_eval.test_algorithm_admission agent_eval.test_selected_guarded
           agent_eval.test_selected_provider
       - name: Check public task-checker syntax
@@ -110,15 +136,17 @@ jobs:
           retention-days: 30
   task-controls:
     if: ${{ !inputs.native_environment_only }}
+    needs: protocol
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        task: [utils-rename, sqlparse-graph, slugify-bytes, clamp-proof]
+        task: ${{ fromJSON(needs.protocol.outputs.tasks) }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -128,9 +156,9 @@ jobs:
         with:
           python-version: '3.14.8'
       - uses: ./.github/actions/lean-toolchain
-        if: matrix.task == 'clamp-proof'
+        if: endsWith(matrix.task, '-proof')
       - name: Install the pinned feature-test runner
-        if: matrix.task == 'slugify-bytes'
+        if: matrix.task == 'slugify-bytes' || matrix.task == 'pathspec-change'
         run: python3 -m pip install 'pytest==9.1.1'
       - name: Qualify fixed tasks and independently reject flawed answers
         env:
@@ -145,6 +173,8 @@ jobs:
             ${{ runner.temp }}/product-${{ matrix.task }}/**/*.json
             ${{ runner.temp }}/product-${{ matrix.task }}/original.tar.gz
             ${{ runner.temp }}/product-${{ matrix.task }}/*.patch
+            ${{ runner.temp }}/product-${{ matrix.task }}/upstream/source.tar.gz
+            ${{ runner.temp }}/product-${{ matrix.task }}/dependencies/*.whl
           retention-days: 14
   private-controls:
     needs: [protocol, task-controls]
@@ -153,6 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -183,6 +214,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
           python3 -B -m agent_eval.product_containers \
+            --study '${{ needs.protocol.outputs.study }}' \
             --inputs "$RUNNER_TEMP/product-controls" \
             --rust "$(rustup toolchain list -v | awk '$1 ~ /^1.99.1/ {print $NF}')" \
             --output "$RUNNER_TEMP/product-private"
@@ -201,7 +233,7 @@ jobs:
 
   native-admission:
     if: github.event_name == 'workflow_dispatch' && inputs.native_admission
-    needs: private-controls
+    needs: [protocol, private-controls]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -214,6 +246,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -263,6 +296,7 @@ jobs:
       - name: Complete all 24 scripted workflows or preserve the first stop
         run: >-
           python3 -B -m agent_eval.product_admission
+          --study '${{ needs.protocol.outputs.study }}'
           --fr target/release/fr --lean-root /opt/lean
           --inputs "${{ runner.temp }}/product-controls"
           --controls "${{ runner.temp }}/product-private/controls.json"

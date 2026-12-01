@@ -12,7 +12,7 @@ For example, fewer reply bytes cannot establish a cheaper complete bug fix.
 | Which Python behavior can I use? | [Python examples and limits](python-contract.md) and [original-package questions](original-package-questions.md) | Unsupported behavior and unfinished whole-package imports |
 | How much overhead does calling fr through Python add? | [Same-question CLI and Python comparison](project-session-cost.md) | Whether an agent completes unfamiliar tasks more cheaply |
 | Does saving work help after edits? | [Saved-work results](saved-work-cost-results.md) and [follow-up](saved-answer-improvement.md) | General savings beyond the tested projects and questions |
-| Does fr improve whole agent tasks? | [Initial unfamiliar-task comparison](../tests/agent-eval/product-validation/initial/README.md) | Complete acceptance was 9/24 with ordinary tools and 6/24 with fr; no profile met the benefit rule. Reserved validation remains unstarted |
+| Does fr improve whole agent tasks? | [Completed product comparison](../tests/agent-eval/product-validation/validation/README.md) | Validation complete acceptance was 19/24 ordinary and 15/24 with fr. All six fr proofs passed, but no profile met the benefit rule; no general savings demonstrated |
 | Does a proof cover the code users run? | [Proof guide](lean-specs.md) and [proof-writing milestone](../PLAN.md#r4-complete-missing-workflows) | Model proofs and source-implementation claims have separate completion conditions |
 
 The [measurement guide](benchmarks.md) explains each baseline, included work, units and missing costs.
@@ -32,10 +32,11 @@ It separates generated-program runtime, tool runtime, text sent to agents and co
 The [original plan](https://github.com/e6qu/fun-refactor/blob/f4d12b61ed140542c9f012dd97aebdcd92ef46fd/PLAN.md)
 retains exact milestone conditions and the merged implementation chronology.
 The [proof coverage guide](proof-coverage.md) distinguishes current product checks from these agent outcomes.
-The [product comparison](../tests/agent-eval/product-validation/README.md) owns the separately reserved 96-slot study.
+The [product comparison](../tests/agent-eval/product-validation/README.md) owns the completed 96-slot study.
 Its [initial report](../tests/agent-eval/product-validation/initial/README.md) retains all 48 attempts,
 the strict rename boundary, missing costs and the selected proof-workflow correction.
-It does not change the historical outcomes above.
+The [reserved report](../tests/agent-eval/product-validation/validation/README.md) retains the other 48,
+its qualified task boundaries and the keep decision. Neither round changes the historical outcomes above.
 Stopped CodeGraph and earlier broad studies stay stopped. Updating this index does not change their acceptance conditions or authorize calls.
 
 ## Evidence classes

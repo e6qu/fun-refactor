@@ -1,0 +1,114 @@
+diff --git a/README.rst b/README.rst
+index 9b81118..a03bec0 100644
+--- a/README.rst
++++ b/README.rst
+@@ -231,3 +231,7 @@ a `Ruby gem`_.
+ 
+ .. _`pathspec-ruby`: https://github.com/highb/pathspec-ruby
+ .. _`Ruby gem`: https://rubygems.org/gems/pathspec
++
++The ``PathSpec.match_files()`` method accepts a keyword-only ``limit`` to cap
++matching results. Use a nonnegative integer to yield at most that many matches;
++``None`` (the default) yields all matches.
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..b717560 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,25 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) optionally limits the number of
++		matching files yielded. It must be a nonnegative integer; :data:`None`
++		yields all matches.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
+ 		"""
++		if limit is not None:
++			if isinstance(limit, bool) or not isinstance(limit, int):
++				raise TypeError(f"limit:{limit!r} is not an integer.")
++			if limit < 0:
++				raise ValueError(f"limit:{limit!r} is negative.")
++			if limit == 0:
++				return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		yielded = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -453,6 +467,9 @@ class PathSpec(Generic[TPattern_co]):
+ 
+ 			if include:
+ 				yield orig_file
++				yielded += 1
++				if limit is not None and yielded >= limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/tests/test_05_pathspec.py b/tests/test_05_pathspec.py
+index a19635b..f62e5e1 100644
+--- a/tests/test_05_pathspec.py
++++ b/tests/test_05_pathspec.py
+@@ -1495,3 +1495,49 @@ class EscapedSlashTest(PathSpecMixin, TestCase):
+ 				result = spec.check_file('a/keep.txt')
+ 				self.assertIs(result.include, False)
+ 				self.assertEqual(result.index, 1)
++
++
++class MatchFilesLimitTest(TestCase):
++	"""Tests the optional result limit on ``PathSpec.match_files``."""
++
++	def setUp(self):
++		self.spec = PathSpec.from_lines('gitignore', ['*.txt'], backend='simple')
++
++	def test_limit_preserves_order_duplicates_and_objects(self):
++		first = Path('first.txt')
++		files = ['skip.bin', first, first, 'last.txt']
++		self.assertEqual(list(self.spec.match_files(files, limit=2)), [first, first])
++		self.assertIs(list(self.spec.match_files(files, limit=1))[0], first)
++		self.assertEqual(list(self.spec.match_files(files, negate=True, limit=2)), ['skip.bin', 'last.txt'])
++		self.assertEqual(list(self.spec.match_files(files, limit=None)), list(self.spec.match_files(files)))
++
++	def test_lazy_validation_and_zero_does_not_iterate(self):
++		class Unreadable:
++			def __iter__(self):
++				raise AssertionError('input was iterated')
++
++			def __repr__(self):
++				raise AssertionError('input was accessed')
++
++			def __bool__(self):
++				raise AssertionError('input was accessed')
++
++		result = self.spec.match_files(Unreadable(), limit='bad')
++		with self.assertRaises(TypeError):
++			next(result)
++		self.assertEqual(list(self.spec.match_files(Unreadable(), limit=0)), [])
++
++	def test_invalid_limits(self):
++		for limit in (True, False, '1', 1.5):
++			with self.subTest(limit=limit), self.assertRaises(TypeError):
++				next(self.spec.match_files([], limit=limit))
++		with self.assertRaises(ValueError):
++			next(self.spec.match_files([], limit=-1))
++
++	def test_stops_without_reading_past_last_match(self):
++		def files():
++			yield 'skip.bin'
++			yield 'match.txt'
++			raise AssertionError('input was consumed past the limit')
++
++		self.assertEqual(list(self.spec.match_files(files(), limit=1)), ['match.txt'])

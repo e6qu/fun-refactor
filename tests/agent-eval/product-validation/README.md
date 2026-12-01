@@ -2,7 +2,11 @@
 
 This is the product comparison, originally roadmap PR 5 and now [R3](../../../PLAN.md#r3-unfamiliar-task-evaluation). The user authorized at most 96 new live attempts: 48 initial
 attempts and 48 validation attempts on a separately reserved set.
-The [initial 48 attempts](initial/README.md) are complete and independently graded; all 48 validation slots remain locked and unstarted.
+The [initial 48 attempts](initial/README.md) are complete and independently graded.
+The [reserved validation](validation/README.md) completed the remaining 48 slots with independent grading.
+Complete acceptance was 19/24 with ordinary tools and 15/24 with fr; no profile met the benefit rule.
+All six fr proof attempts completed successfully. The decision keeps the corrected proof workflow,
+without claiming general time or cost savings. All 96 slots are accounted for; no further calls are implied.
 
 Each round compares three selected agents on four tasks with ordinary tools and
 ordinary tools plus fr, twice each. The tasks cover refactoring, code/call-graph
@@ -71,9 +75,14 @@ The original M3 gate, the stopped CodeGraph study and list reversal remain uncha
 
 ## Preparation and grading
 
-The `Unfamiliar product tasks` workflow prepares the four initial tasks on GitHub.
+The `Unfamiliar product tasks` workflow prepares one round's four tasks on GitHub.
+Select `study=P5-initial` or `study=P5-validation` on dispatch. Validation refuses
+until its committed release binds the frozen product and the original initial decision.
 Each task retains its unchanged seed, source hashes and license, then checks a
-reference solution and deliberately flawed answers. It replays the reference patch
+reference solution and deliberately flawed answers. Reserved task definitions also
+declare valid-answer variations; those must pass without reducing the minimum of
+three flawed-answer patches per task. Receipts cannot choose their own expected verdicts.
+Qualification replays the reference patch
 in a fresh checkout and verifies exact reversal and replay. The shared private grader
 also checks the delivered control patches without network access or runner credentials.
 Reference solutions and private observations are separate from the live seed archive.
@@ -87,7 +96,7 @@ Validation stays locked until the initial summary and independent grading receip
 are committed and the product implementation is frozen. The release binds both
 records and the checker source used to produce the independent verdicts.
 
-The initial round uses `selected_local` and `selected_guarded`, with the existing
+Both rounds use `selected_local` and `selected_guarded`, with the existing
 `algorithm_admission` scripted provider. Admission requires all 24 combinations of
 agent, task and setup to finish checking, patch delivery and accounting without a
 model call. Each admission keeps a 128 MiB memory reserve within its task-specific ceiling.
@@ -100,8 +109,8 @@ slot. The `Independently grade product comparisons` workflow restores the qualif
 private checker image and grades all 48 original patches. A valid patch delivered late
 remains a failed complete attempt. Neither exporter nor grader starts a model session.
 
-All 24 [hosted release rehearsals](memory/hosted-release-admission.json) passed on the recorded candidate.
-All 24 [local release receipts](memory/local-release-admission.json) also passed validation on the recorded candidate.
+All 24 initial-round [hosted release rehearsals](memory/hosted-release-admission.json) passed on their recorded candidate.
+All 24 initial-round [local release receipts](memory/local-release-admission.json) also passed validation on that candidate.
 The disk-floor stop was resolved by authorized cache cleanup, without changing limits.
 Revalidate source and runtime bindings at the live freeze; an earlier partial local result cannot substitute.
 The [memory record](memory/README.md) retains the original ceiling failures, platform diagnostics and current hosted qualification.
@@ -127,7 +136,8 @@ They clear that flag for non-proof tasks. The default workstation ceiling remain
 The guard retains its 180-second deadline, serial lock, CPU throttle, disk floor and target limit.
 A guard or process-monitor refusal stops local work; use hosted qualification without claiming local admission.
 
-The existing `Unfamiliar product tasks` workflow accepts `native_admission=true` on explicit dispatch.
+The existing `Unfamiliar product tasks` workflow accepts `native_admission=true` on explicit dispatch
+for the selected `study`. Use `study=P5-validation` for the reserved round.
 It first qualifies the task archives and independent checker, then runs the 24 native scripted workflows serially.
 It also builds the macOS candidate. Set `build_local_candidate=false` only when reusing a hosted artifact
 whose recorded native source inputs still match; the local build verifier enforces that identity.

@@ -1,0 +1,116 @@
+diff --git a/doc/source/api.rst b/doc/source/api.rst
+index be3d765..e464c7d 100644
+--- a/doc/source/api.rst
++++ b/doc/source/api.rst
+@@ -21,6 +21,10 @@ pathspec.pathspec
+ 
+ 	.. autoclass:: Self
+ 
++``PathSpec.match_files(..., limit=None)`` accepts an optional nonnegative
++integer ``limit`` to stop after that many matching paths (after ``negate`` is
++applied). ``None`` keeps the result unlimited; ``0`` yields no paths.
++
+ 
+ pathspec.gitignore
+ ------------------
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..b782112 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,24 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) optionally limits the number of
++		matched files yielded. A value of :data:`None` leaves the result unlimited.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
+ 		"""
++		if limit is not None:
++			if isinstance(limit, bool) or not isinstance(limit, int):
++				raise TypeError(f"limit:{limit!r} is not an integer or None.")
++			if limit < 0:
++				raise ValueError(f"limit:{limit!r} is negative.")
++			if limit == 0:
++				return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		matched = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -453,6 +466,9 @@ class PathSpec(Generic[TPattern_co]):
+ 
+ 			if include:
+ 				yield orig_file
++				matched += 1
++				if limit is not None and matched >= limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/tests/test_05_pathspec.py b/tests/test_05_pathspec.py
+index a19635b..9f8654d 100644
+--- a/tests/test_05_pathspec.py
++++ b/tests/test_05_pathspec.py
+@@ -584,6 +584,49 @@ class PathSpecTest(PathSpecMixin, TestCase):
+ 
+ 				self.assertEqual(single_files, multi_files, debug)
+ 
++	def test_match_files_limit(self):
++		"""The limit counts yielded matches and stops without over-consuming."""
++		class TrackedFiles:
++			def __init__(self):
++				self.requested = False
++				self.consumed = []
++
++			def __iter__(self):
++				self.requested = True
++				for item in ('a.txt', 'skip.bin', 'b.txt', 'c.txt'):
++					self.consumed.append(item)
++					yield item
++
++		spec = PathSpec.from_lines('gitwildmatch', ['*.txt'])
++		files = TrackedFiles()
++		self.assertEqual(list(spec.match_files(files, limit=2)), ['a.txt', 'b.txt'])
++		self.assertEqual(files.consumed, ['a.txt', 'skip.bin', 'b.txt'])
++
++		files = TrackedFiles()
++		self.assertEqual(list(spec.match_files(files, limit=0)), [])
++		self.assertFalse(files.requested)
++
++		files = TrackedFiles()
++		self.assertEqual(list(spec.match_files(files, limit=1, negate=True)), ['skip.bin'])
++		self.assertEqual(files.consumed, ['a.txt', 'skip.bin'])
++
++	def test_match_files_limit_validation(self):
++		"""Limit errors are lazy and take precedence over touching files."""
++		class ExplodingFiles:
++			def __iter__(self):
++				raise AssertionError('files iterator requested')
++
++		spec = PathSpec.from_lines('gitwildmatch', ['*'])
++		for limit in (True, False, 1.5, '1'):
++			result = spec.match_files(ExplodingFiles(), limit=limit)
++			with self.assertRaises(TypeError):
++				next(result)
++		for limit in (-1, -3):
++			result = spec.match_files(ExplodingFiles(), limit=limit)
++			with self.assertRaises(ValueError):
++				next(result)
++		self.assertEqual(list(spec.match_files(['x', 'y'])), ['x', 'y'])
++
+ 	def test_01_windows_current_dir_paths(self):
+ 		"""
+ 		Tests that paths referencing the current directory will be properly

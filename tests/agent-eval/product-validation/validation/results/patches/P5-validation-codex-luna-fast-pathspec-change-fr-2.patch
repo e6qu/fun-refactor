@@ -1,0 +1,124 @@
+diff --git a/pathspec/pathspec.py b/pathspec/pathspec.py
+index fd5a9a3..baf6498 100644
+--- a/pathspec/pathspec.py
++++ b/pathspec/pathspec.py
+@@ -421,6 +421,7 @@ class PathSpec(Generic[TPattern_co]):
+ 		separators: Optional[Collection[str]] = None,
+ 		*,
+ 		negate: Optional[bool] = None,
++		limit: Optional[int] = None,
+ 	) -> Iterator[TStrPath]:
+ 		"""
+ 		Matches the files to this path-spec.
+@@ -438,12 +439,24 @@ class PathSpec(Generic[TPattern_co]):
+ 		exclude the file rather than include it. Default is :data:`None` for
+ 		:data:`False`.
+ 
++		*limit* (:class:`int` or :data:`None`) optionally limits the number of
++		matched files yielded. Default is :data:`None` for no limit.
++
+ 		Returns the matched files (:class:`~collections.abc.Iterator` of
+ 		:class:`str` or :class:`os.PathLike`).
+ 		"""
++		if limit is not None:
++			if isinstance(limit, bool) or not isinstance(limit, int):
++				raise TypeError("limit must be a nonnegative integer or None.")
++			if limit < 0:
++				raise ValueError("limit must be nonnegative.")
++			if limit == 0:
++				return
++
+ 		if not _is_iterable(files):
+ 			raise TypeError(f"files:{files!r} is not an iterable.")
+ 
++		matched = 0
+ 		for orig_file in files:
+ 			norm_file = normalize_file(orig_file, separators)
+ 			include, _index = self._backend.match_file(norm_file)
+@@ -452,7 +465,10 @@ class PathSpec(Generic[TPattern_co]):
+ 				include = not include
+ 
+ 			if include:
++				matched += 1
+ 				yield orig_file
++				if limit is not None and matched >= limit:
++					return
+ 
+ 	def match_tree_entries(
+ 		self,
+diff --git a/docs/match_files_limit.rst b/docs/match_files_limit.rst
+new file mode 100644
+index 0000000..2acb3b5
+--- /dev/null
++++ b/docs/match_files_limit.rst
+@@ -0,0 +1,7 @@
++``PathSpec.match_files`` limit
++==============================
++
++``PathSpec.match_files`` accepts a keyword-only ``limit`` parameter. A
++nonnegative integer stops iteration after that many matching paths; ``None``
++leaves the iterator unlimited, and ``limit=0`` yields nothing. The limit applies
++after ``negate`` is evaluated.
+diff --git a/tests/test_10_match_files_limit.py b/tests/test_10_match_files_limit.py
+new file mode 100644
+index 0000000..c15194b
+--- /dev/null
++++ b/tests/test_10_match_files_limit.py
+@@ -0,0 +1,57 @@
++"""Tests for the ``PathSpec.match_files`` limit parameter."""
++
++from pathlib import Path
++from unittest import TestCase
++
++from pathspec import PathSpec
++
++
++class MatchFilesLimitTest(TestCase):
++	def setUp(self):
++		self.spec = PathSpec.from_lines('gitignore', ['*'])
++
++	def test_limit_validation_is_lazy_and_precedes_files(self):
++		class NoIteration:
++			def __iter__(self):
++				raise AssertionError("files should not be accessed")
++
++		for limit, error in ((True, TypeError), (1.5, TypeError), (-1, ValueError)):
++			with self.subTest(limit=limit):
++				matches = self.spec.match_files(NoIteration(), limit=limit)
++				with self.assertRaises(error):
++					next(matches)
++
++	def test_zero_does_not_request_iterator(self):
++		class NoIteration:
++			def __iter__(self):
++				raise AssertionError("zero limit requested an iterator")
++
++		self.assertEqual(list(self.spec.match_files(NoIteration(), limit=0)), [])
++
++	def test_limit_stops_without_consuming_another_item(self):
++		consumed = []
++
++		def files():
++			for value in ('a', 'b', 'c'):
++				consumed.append(value)
++				yield value
++
++		matches = self.spec.match_files(files(), limit=2)
++		self.assertEqual(next(matches), 'a')
++		self.assertEqual(next(matches), 'b')
++		self.assertEqual(consumed, ['a', 'b'])
++		with self.assertRaises(StopIteration):
++			next(matches)
++		self.assertEqual(consumed, ['a', 'b'])
++
++	def test_order_duplicates_original_objects_and_negate(self):
++		first = Path('one.tmp')
++		files = [first, first, Path('keep.txt')]
++		self.assertEqual(list(self.spec.match_files(files, limit=2)), [first, first])
++		self.assertIs(list(self.spec.match_files(files, limit=1))[0], first)
++		self.assertEqual(
++			list(PathSpec.from_lines('gitignore', ['*.tmp']).match_files(
++				['one.tmp', 'keep.txt'], negate=True, limit=1)),
++			['keep.txt'],
++		)
++
