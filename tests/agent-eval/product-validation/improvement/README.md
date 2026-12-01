@@ -2,8 +2,10 @@
 
 The [initial decision](../initial/results/decision.json) selected discovery, target identity,
 checking and delivery as one capability before any product change.
-The [initial results](../initial/README.md) remain unchanged. The integrated implementation is now
-[frozen for validation](../validation/README.md); all 48 reserved live slots remain unstarted.
+The [initial results](../initial/README.md) remain unchanged. The implementation was frozen before
+[reserved validation](../validation/README.md), which has now completed all 48 slots.
+All six fr proof attempts passed; ordinary tools also completed all six, with shorter matched times.
+The decision keeps this checked workflow without a general speed or cost claim.
 
 ## Diagnosis and correction
 
@@ -64,9 +66,9 @@ jobs stopped during checkout or setup, before their controls ran. Their original
 Release integration also received fresh saved-answer and project-replay evidence before that final gate.
 
 These deterministic controls do not establish an agent benefit.
-The proposed prediction remains fewer target-selection failures and more complete proof deliveries;
-reserved validation must test it after the implementation freeze.
-Keep the original timing, accounting, resource and no-retry rules.
+Reserved validation observed no canonical-target failure and accepted all six fr proof deliveries
+within the original limits. Different tasks between rounds prevent attributing the result solely
+to this correction. No profile met the frozen benefit rule; original outcomes and limits remain intact.
 
 ## Development observations and resources
 
@@ -77,8 +79,8 @@ These familiar development observations cannot establish unfamiliar-task time or
 The admitted fr parser also checked both repaired Unicode location fixtures under the guard: two files, no syntax errors, 0.13 seconds elapsed.
 The hosted skill check executed all 67 shell examples. Its Lean route uses 4,401 instruction bytes, versus 4,374 on main: an increase of 27 bytes.
 The largest Lean route uses 7,155 bytes, within the unchanged 7,168-byte bound.
-Proof commands retain their response and checking limits. Reserved validation must account for instructions and complete tool work together;
-these development measurements establish no reduction in agent cost.
+Proof commands retain their response and checking limits. The reserved report accounts for
+instructions and complete tool work together; these development measurements establish no reduction in agent cost.
 
 The local disk guard stopped formatting below 64 GiB free.
 Previously authorized cleanup removed 4.72 GiB of old regenerable Go cache and restored about 68 GiB free, without changing limits.

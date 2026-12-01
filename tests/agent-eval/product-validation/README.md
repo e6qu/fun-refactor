@@ -3,8 +3,10 @@
 This is the product comparison, originally roadmap PR 5 and now [R3](../../../PLAN.md#r3-unfamiliar-task-evaluation). The user authorized at most 96 new live attempts: 48 initial
 attempts and 48 validation attempts on a separately reserved set.
 The [initial 48 attempts](initial/README.md) are complete and independently graded.
-The [validation implementation](validation/README.md) is frozen and its tasks are drafted;
-all 48 reserved live slots remain unstarted, pending qualification and fresh admission.
+The [reserved validation](validation/README.md) completed the remaining 48 slots with independent grading.
+Complete acceptance was 19/24 with ordinary tools and 15/24 with fr; no profile met the benefit rule.
+All six fr proof attempts completed successfully. The decision keeps the corrected proof workflow,
+without claiming general time or cost savings. All 96 slots are accounted for; no further calls are implied.
 
 Each round compares three selected agents on four tasks with ordinary tools and
 ordinary tools plus fr, twice each. The tasks cover refactoring, code/call-graph

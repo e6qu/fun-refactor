@@ -24,33 +24,29 @@ The [Gruszka package check](gruszka-checks.md) is available through checked deli
 Its generated-package qualification passed under 1 GiB on Linux and ARM macOS.
 Lean remains the frontend; full-Std reference export remains unqualified at that ceiling.
 
-## Operational blockers
+## Operational state
 
-The [initial comparison](../tests/agent-eval/product-validation/initial/README.md) completed 48 of 96 scheduled attempts.
-[Independent grading](https://github.com/e6qu/fun-refactor/actions/runs/46384190329) accepted 17 artifacts and 15 complete attempts.
-Ordinary tools completed 9/24; fr completed 6/24. No profile met the benefit rule.
-All 48 validation slots remain unstarted, pending qualification and admission; initial failures are retained without retries.
-The [hosted release qualification](https://github.com/e6qu/fun-refactor/actions/runs/46297611019) passed all 24 scripted workflows.
-This includes six proof rehearsals under the revised ceiling. Original failures remain in the [memory record](../tests/agent-eval/product-validation/memory/README.md).
-The approved [proof profile](../tests/agent-eval/product-validation/README.md#proof-resource-profile) allows 1.5 GiB with a 128 MiB reserve.
-All 24 [local release receipts](../tests/agent-eval/product-validation/memory/local-release-admission.json) passed validation
-after authorized cache cleanup restored disk headroom. They bind the source, qualified archives, local tools and guard.
-Those bindings were revalidated at the initial freeze; hosted checks alone cannot admit local client binaries.
-The [validation implementation freeze](../tests/agent-eval/product-validation/validation/README.md)
-was committed before opening reserved sources. The drafted tasks now require hosted qualification and fresh admissions.
+The [initial comparison](../tests/agent-eval/product-validation/initial/README.md) and
+[reserved validation](../tests/agent-eval/product-validation/validation/README.md) account for all 96 original slots.
+Validation independently accepted 35 artifacts and 34 complete attempts: 19/24 ordinary, 15/24 with fr.
+No profile met the benefit rule. All six fr proof attempts completed; ordinary tools also completed all six faster.
+The final decision keeps the corrected checked proof route without general time, cost or memory claims.
+Failures and unknown costs remain visible. No further model calls follow from this completed protocol.
 
-Use the mandatory guard with working process monitoring for local rehearsals.
-The [workstation rules](development.md#working-on-a-shared-desktop) own disk, CPU, memory and deadline limits.
+Both candidates passed 24 hosted and 24 local scripted admissions.
+The [validation receipts](../tests/agent-eval/product-validation/validation/README.md#qualification-and-execution-freeze)
+bind the latest source and exact local tools. The approved proof profile allows 1.5 GiB with a 128 MiB reserve.
+The reserved round had no memory stop and one retained disk-floor interruption. Authorized cache cleanup
+restored headroom before proceeding to the next unstarted slot; no attempt was retried.
+Use the mandatory guard and the [workstation rules](development.md#working-on-a-shared-desktop).
 Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
+Proceed with [R2 qualification cost and recovery](../PLAN.md#next-work).
 The existing-package proof workflow merged in [#665](https://github.com/e6qu/fun-refactor/pull/665)
-after affected-evidence publication and full CI. The
-[implementation record](../tests/agent-eval/product-validation/improvement/README.md) retains the diagnosis and qualification.
-Proceed with [R3 reserved validation](../PLAN.md#next-work). Post-merge checks and the implementation freeze
-are complete; task qualification, fresh scripted admissions and independent grading remain.
-Keep the product and skill fixed after that freeze, and preserve original verdicts and unknown costs.
+and has completed its reserved validation. The
+[implementation record](../tests/agent-eval/product-validation/improvement/README.md) owns its diagnosis and qualification.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
 Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
 Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.

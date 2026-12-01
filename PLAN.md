@@ -47,33 +47,33 @@ Lean still supplies elaboration and tactics. The complete pipeline did not reduc
 Its original 768 MiB failure remains recorded. All 24 hosted and all 24
 [local release rehearsals](tests/agent-eval/product-validation/memory/README.md#native-workflow-qualification) passed.
 Local admission resumed after authorized cache cleanup restored the required disk headroom; no limits changed.
-The [initial comparison](tests/agent-eval/product-validation/initial/README.md) completed all 48 slots.
-Independent grading accepted 17 artifacts; 15 attempts also completed within limits.
-Complete acceptance was 9/24 with ordinary tools and 6/24 with fr. No profile met the benefit rule.
-The 48 reserved validation slots remain unstarted.
-[Earlier results](docs/evaluations.md#historical-agent-milestones) establish no general agent time or cost savings.
+The [initial comparison](tests/agent-eval/product-validation/initial/README.md) and
+[reserved validation](tests/agent-eval/product-validation/validation/README.md) completed all 96 slots.
+Initial complete acceptance was 9/24 with ordinary tools and 6/24 with fr; validation was 19/24 and 15/24.
+No profile met the frozen benefit rule in either round. All six validation fr proof attempts completed,
+but matched proof times were longer than ordinary tools. Keep the corrected checked workflow;
+claim no general agent time, cost or memory savings. Different tasks between rounds do not isolate its effect.
+[Earlier results](docs/evaluations.md#historical-agent-milestones) retain their original limits and outcomes.
 
 ## Next work
 
-Complete R3's reserved validation as one substantial PR. The improvement selected by the
-[initial decision](tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability)
-merged in [#665](https://github.com/e6qu/fun-refactor/pull/665): discover an existing Lean theorem,
-preserve its identity through checking, and deliver the checked patch.
-The [implementation record](tests/agent-eval/product-validation/improvement/README.md) retains qualification and full CI.
+Complete R2's runner-cost and interrupted-collector recovery gates as one substantial PR.
+Build on the coordinator merged in [#661](https://github.com/e6qu/fun-refactor/pull/661),
+whose successful qualifications still hold a runner while waiting for children.
+The shared runner queue makes that waiting cost a concrete development obstacle.
 
-The [implementation freeze](tests/agent-eval/product-validation/validation/README.md) records the integrated
-candidate's passing post-merge gates before source inspection. Qualify the four drafted reserved tasks
-with independent checkers, wrong answers and valid variations,
-and obtain all 24 current hosted and local scripted admissions. Freeze exact inputs before the first call.
-Run the remaining 48 slots once, independently grade every delivered patch and publish complete accounting
-with the keep, revise or discard decision. Keep product code and skill instructions fixed throughout validation.
-The initial rename result has an exact-text boundary limitation; make the new task boundaries explicit
-without changing any original verdict. Do not retry failed slots or expand resource limits.
+Measure complete runner occupancy, child work, queue delay and artifact storage on a representative
+qualification. Separate those measurements from billed cost. Reduce avoidable coordinator occupancy
+and duplicated work while preserving exact source bindings, independent audits and sequential publication.
+Exercise an interrupted collector, retained successful siblings, recovery after publication and stale-source refusal.
+Deliver the orchestration change, failure controls, measured comparison, operating guide and fresh evidence together.
+Do not add another publication system or weaken a gate to shorten the run.
 
-R2 follows this product decision: measure runner cost and qualify interrupted-collector recovery on the
-orchestration merged in [#661](https://github.com/e6qu/fun-refactor/pull/661).
-R4's other advertised obligations remain open; linked checks alone do not establish candidate qualification.
-R5 qualifies the integrated release after these decisions and checks.
+R3 is closed with a [keep decision](tests/agent-eval/product-validation/validation/results/decision.json)
+for the corrected existing-package proof route, not a general acceleration claim.
+All 96 live slots are exhausted. Preserve failures, unknown costs and the original source freezes;
+this roadmap does not authorize another round.
+R4's other advertised obligations remain open. R5 qualifies the integrated release after those decisions and checks.
 
 Deliver each complete capability in one PR.
 Include implementation, interface behavior, examples, independent checks, affected evidence and documentation. Avoid syntax-sized PRs and unrelated bundles.
@@ -84,10 +84,10 @@ Keep their evidence together and preserve the protocol order.
 
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
-| R1. Support contract and usable proof admission | Inventory linked; hosted and local admission passed | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
+| R1. Support contract and usable proof admission | Complete within the declared profile | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
-| R3. Unfamiliar-task evaluation and product decision | Initial 48 graded; implementation frozen; reserved task qualification underway | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
-| R4. Complete the missing product workflows | Existing-package proof route merged with passing full CI; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
+| R3. Unfamiliar-task evaluation and product decision | Complete: all 96 accounted for; keep the corrected proof route, no general benefit demonstrated | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
+| R4. Complete the missing product workflows | Existing-package proof route qualified and validated; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission
@@ -100,23 +100,17 @@ Keep three proof claims distinct: a theorem about a model, a checked operational
 and a proof covering source semantics. Record the existing Rust scalar connection as achieved within its trust boundary.
 Keep broader extraction and source-proof obligations open until their own checks pass.
 
-Resolve native proof admission with complete client, controller, frontend, exporter and checker measurements.
-The approved proof ceiling is 1.5 GiB, with the existing 128 MiB admission reserve.
-Non-proof attempts retain 768 MiB; both tool setups use the same task profile.
-The [profile revision](tests/agent-eval/product-validation/README.md#proof-resource-profile) preserves all other study limits.
-Freeze it before measurement and retain the original failed 768 MiB results.
-Do not raise workstation limits or reinterpret an old result under a new protocol.
-All 24 native rehearsals must pass on the candidate before live calls.
-The hosted and [local release runs](tests/agent-eval/product-validation/memory/README.md#native-workflow-qualification)
-each passed all 24 cases, including six proof rehearsals. Local receipts bind the current tools, source and qualified archives.
-Revalidate these bindings when freezing live work; earlier partial local receipts cannot substitute.
+Native admission passed all 24 hosted and all 24 local workflows for both the initial candidate
+and reserved-validation candidate. The [validation receipts](tests/agent-eval/product-validation/validation/README.md#qualification-and-execution-freeze)
+bind the latter source, archives, clients, checkers and guard. Proofs use the approved 1.5 GiB ceiling
+with a 128 MiB admission reserve; non-proof attempts retain 768 MiB. The higher ceiling is not a memory reduction.
+The [memory record](tests/agent-eval/product-validation/memory/README.md) preserves the original 768 MiB failures.
 
-Investigate another compiler or allocator only after allocation or mapping evidence identifies a plausible saving.
-Two failed diagnostic cycles require a hypothesis review. A repeated refusal keeps admission blocked;
-it does not prevent independent product or CI work.
+Revalidate admission only when a future authorized workflow requires it. Do not restart the completed study.
+Investigate another compiler or allocator only when allocation or mapping evidence identifies a plausible saving.
 
 **Done:** the support inventory has no unowned promise, proof claims match their evidence,
-and complete native admission passes under the reviewed profile. Historical failures remain visible.
+and complete native admission passes under the reviewed profile. Broader source-proof obligations remain R4 work.
 
 ### R2. Repeatable qualification
 
@@ -136,23 +130,22 @@ It reduces duplicated runner work with unchanged correctness and provenance chec
 
 ### R3. Unfamiliar-task evaluation
 
-The existing [product protocol](tests/agent-eval/product-validation/README.md) owns tasks, limits and admission.
-It reserves 48 initial and 48 validation slots across refactoring, graph/analysis, behavior changes and proof work.
-This plan neither restarts stopped studies nor authorizes additional calls.
+Complete. The [protocol](tests/agent-eval/product-validation/README.md) owns the unchanged 96-slot schedule,
+limits and benefit rule. The initial result selected one evidence-led proof correction, which was
+implemented and frozen before opening the reserved sources. Both rounds retain every attempt and independent verdict.
+The [final decision](tests/agent-eval/product-validation/validation/README.md#decision-and-next-work)
+keeps that route for checked theorem selection, diagnostics and delivery. It does not establish general savings.
 
-Freeze checks, exact profiles, task order, decision rules and budgets before the initial round.
-Count all outcomes and complete costs, including instructions, setup, child processes, retries and human intervention.
-Report correctness, completion within limits, matched successful times and spending per success separately.
-Keep unavailable charges unknown. Preserve failed and unstarted slots.
+No profile met the benefit rule. A valid late artifact remains incomplete; unavailable charges remain unknown.
+The final report preserves a pre-verdict correction of three redundant-lookup contribution credits,
+with unchanged acceptance counts and benefit decisions. Different tasks across rounds prevent causal attribution.
 
-Use initial evidence to select R4's highest-value improvement, or record why no change is justified.
-Keep validation projects unread until the initial decision and candidate implementation are frozen.
-Run the reserved validation round without tuning on it. Publish negative and inconclusive outcomes.
-An old timing failure stays an old timing failure; any prospective completion rule needs its own frozen protocol.
+Use these results to choose complete workflows and remove redundant calls from development practice.
+Do not add another wrapper or compiler experiment on this evidence. Retiring advertised behavior still needs
+consumer mapping, parity checks and a migration decision; no such removal is implied by the study.
 
 **Done:** both rounds have complete accounting and independent grading, with a supported product decision.
-If no benefit emerges, state which audience or workflow remains justified and which complexity to remove.
-Do not claim general savings from a successful familiar example or smaller replies.
+All 96 slots are used; a new live study would need its own authorization and protocol.
 
 ### R4. Complete missing workflows
 
@@ -174,7 +167,7 @@ Cover original imports, renamed/moved variants, error ordering, cache invalidati
 Use the [critical review](docs/completion-review.md) to decide whether to extend, simplify or replace an implementation.
 
 **Done:** the R1 inventory has no missing promised workflow. Any scope change includes its rationale and consumer migration.
-Keep unrelated obligations moving even when the live study is blocked.
+Keep independent obligations moving when another workflow is blocked.
 
 ### R5. Integrated release acceptance
 

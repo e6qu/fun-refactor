@@ -2,7 +2,8 @@
 
 All 48 initial attempts ran on November 30, 2026. Independent grading accepted 17 artifacts;
 15 attempts also completed within all requirements. Complete acceptance was 9/24 with ordinary tools
-and 6/24 with fr. No agent met the frozen benefit rule. All 48 reserved validation slots remain unstarted.
+and 6/24 with fr. No agent met the frozen benefit rule. At this report's freeze, all 48 reserved
+validation slots were unstarted; the later [validation report](../validation/README.md) owns their outcomes.
 
 **Decision: revise the existing Lean proof workflow.** Improve discovery, target selection, checking
 and delivery as one capability, then freeze the implementation before reserved validation.

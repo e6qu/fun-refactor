@@ -2,8 +2,10 @@
 
 This review supports the [completion roadmap](../PLAN.md#completion-roadmap).
 It incorporates the dictionary milestone and [#661's qualification orchestration](https://github.com/e6qu/fun-refactor/pull/661).
-The [initial unfamiliar-task comparison](../tests/agent-eval/product-validation/initial/README.md)
-now adds 48 independently graded attempts and a frozen proposal for the next complete capability.
+The [completed product comparison](../tests/agent-eval/product-validation/validation/README.md)
+adds 96 accounted-for attempts, an evidence-led proof correction and reserved validation.
+No profile met the benefit rule. The corrected proof route remains useful for explicit checking and delivery;
+general agent time and cost savings are unproven.
 The findings below distinguish measured results from engineering hypotheses.
 They identify work to investigate; they do not remove public functionality or change frozen study limits.
 
@@ -27,14 +29,14 @@ Record a scope decision and consumer migration before retiring any advertised be
 | Dogfooding | The repository itself exercises Rust, Python tooling, proofs, packaging and recovery | Use fr on suitable development tasks and retain friction, fallbacks and independent checks. Feed observed gaps into R1/R4; familiar self-use cannot replace reserved validation |
 | Language breadth versus depth | The capability registry lists 24 families; drivers exercise chosen forms. Python's detailed contract has much deeper semantic coverage | Extend the existing inventory with supported forms and complete task checks. Pick a language expansion from a blocked task, not parser coverage or example counts. R1/R4 |
 | Agent instructions and command routes | The skill entry repeated the proof reference; the installation guide also repeated editing and delivery procedures | Keep the skill as a task router and the installation guide as installation guidance. Retain commands and refusal details in their owning references. Measure complete-task effects before adding another route. R3/R4 |
-| Existing-package proof route | Ordinary tools completed 6/6 proof attempts; fr completed 3/6. Five fr attempts encountered empty discovery, while one integrated check-and-deliver route succeeded | Select discovery, canonical targets, diagnostics and checked delivery as the next complete R4 capability. Preserve the successful route and fixed claims; freeze implementation before reserved validation |
+| Existing-package proof route | Initial fr completion was 3/6 with discovery failures. After the frozen correction, reserved validation completed all six fr proofs and all six ordinary proofs; matched fr times were longer | Keep canonical targets, checked drafts and delivery for users needing those operations. Different tasks do not isolate the correction’s effect; do not claim general savings or add another route |
 | Initial rename checker | All twelve submissions changed related test names outside the exact-text boundary | Preserve original rejections. They do not establish broken API behavior. Make permitted variation explicit in future task freezes; do not relax the original oracle |
-| Search and delivery friction | Recursive search included original source in fr history; truncated replies lost handles; agents guessed check commands and sometimes omitted patch delivery | Retain these as observed workflow gaps. Investigate within their owning routes when selected; the initial study does not isolate their timing cost |
+| Search and delivery friction | The two rounds retained redundant source reads, mere check listings, truncated handles, missing delivery and malformed patches | Credit useful work, not invocation counts. Use ordinary tools when the source is already available; use fr when it adds an operation. Investigate delivery gaps within existing routes without attributing all failures to fr |
 | Saved answers and SDK process overhead | In the recorded three-project sessions, direct CLI calls were fastest; saved answers added time and storage | Keep recovery correctness. Stop treating persistence as a default performance improvement. Require a workload with enough reuse to repay validation, startup and storage costs before optimizing further. R3/R4 |
 | Python semantic implementation | Collection effects span `flow_lists`, `flow_sequences`, `flow_mappings`, `flow_mapping_iteration`, calls, exceptions and summaries | Investigate shared effect/error/alias representations when a new task exposes duplicated rules. First retain independent behavior cases; replace one coherent semantic boundary at a time. R4 |
 | Proof backend | Gruszka's standalone kernel is smaller, but the complete Lean/export/kernel pipeline did not reduce memory | Keep independent kernel checking for its trust value. Stop treating it as a complete Lean frontend replacement. Require allocation or mapping evidence before another compiler experiment. R1 |
 | Source-proof claims | Rust scalar connections have quantified obligations but trust parsing, extraction and semantic rules | Show achieved model connections explicitly. Separate extraction correctness from theorem acceptance; do not erase the remaining source-proof obligation. R1/R4 |
-| Qualification orchestration | The affected-evidence coordinator passed qualification; it still occupies a runner while waiting | Run cheap global checks before dispatching collectors. Keep independent audits; measure complete runner work and recovery before claiming lower CI cost. R2 |
+| Qualification orchestration | The qualified coordinator still occupies a runner while children wait; the shared runner queue delayed reserved grading | Next, measure and reduce avoidable runner occupancy and duplicated work, with interrupted-collector recovery and unchanged independent audits in one complete R2 change |
 | Scoped file plans | Dogfooding a literal documentation edit refused after edits outside its target file because the saved plan binds the whole project revision | Investigate narrower inputs for literal file operations while preserving changed-target and recovery refusals. R4 |
 | Recovery after a source fix | [The R1 collection stopped at the prose gate](https://github.com/e6qu/fun-refactor/actions/runs/46273776829); its checkpoint refuses changed branches | Retain compatible successful collections through existing audited publishers. Consider authenticated reuse across reviewed plans before adding automatic retries. R2 |
 | Native admission inputs | Admission binds every Python tool, including tests whose report selectors evidence publication rewrites | Publish evidence before final admission. Investigate a proven runtime dependency set before narrowing bindings; preserve stale-source, checker and client refusal tests. R2 |
@@ -60,7 +62,8 @@ That breadth can serve different users, but it may also make agents spend time c
 The initial study observed repeated discovery and command-selection errors, but does not isolate their timing cost.
 
 The [initial decision](../tests/agent-eval/product-validation/initial/README.md#decision-and-next-capability)
-selects proof discovery and target continuity from those observations, with at most two deterministic diagnostic cycles.
+selected proof discovery and target continuity. The correction passed deterministic qualification and
+[reserved validation](../tests/agent-eval/product-validation/validation/README.md), with no general benefit demonstrated.
 Prefer improving the existing discovery-to-edit-to-check path over introducing another wrapper or command family.
 Keep direct commands available for known tasks. A default should earn its place through correctness,
 complete task time and instruction cost, including unsuccessful attempts.
@@ -91,7 +94,7 @@ All 24 hosted and all 24 local release rehearsals passed after disk headroom was
 The higher ceiling does not establish a memory reduction.
 The [memory record](../tests/agent-eval/product-validation/memory/README.md) owns the measurements.
 
-The initial live round had no memory stop. Its selected correction addresses proof discovery and delivery.
+Neither live round had a memory stop. The selected correction addressed proof discovery and delivery.
 If a future workflow fails on memory, attribute the peak across frontend imports, export, kernel and orchestration.
 Choose a replacement only if it addresses the dominant stage without weakening the fixed proof or package checks.
 Keep trust improvement and performance improvement as separate acceptance criteria.
@@ -128,7 +131,8 @@ Keep original study artifacts unchanged; update current descriptions and generat
 
 ## Release decision
 
-R3 may show that fr helps only particular workflows, or that some layers cost more than they save.
-Use that result to improve the core, change defaults or propose retiring unhelpful surfaces with a migration path.
+R3 is complete. It supports retaining the explicit checked proof route, while matched successful tasks
+were slower with fr and no profile met the benefit rule. Stop adding redundant calls or new command layers
+without a concrete blocked task. Any proposal to retire a surface still needs a consumer migration path.
 R4 still owns the remaining advertised capabilities unless an explicit scope decision changes them.
 Publish measured benefits and limits. Neither a larger test suite nor successful packaging substitutes for this decision.
