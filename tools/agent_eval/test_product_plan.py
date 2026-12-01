@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -162,6 +163,30 @@ class ProductPlanTests(unittest.TestCase):
             records['decision.json'] = json.dumps(wrong_evidence).encode()
             with self.assertRaisesRegex(ValueError, 'preserve the initial decision'):
                 product.validation_release(self.root)
+
+    def test_batched_bindings_check_committed_bytes_and_refuse_missing_or_changed_objects(self):
+        repository = self.root / 'binding-fixture'
+        repository.mkdir()
+
+        def git(*args, **kwargs):
+            return subprocess.check_output(['git', '-C', str(repository), *args], **kwargs)
+
+        git('init', '-q')
+        (repository / 'nested').mkdir()
+        contents = {'empty': b'', 'nested/checker.py': b'first\n\x00last\n', 'unicode.py': 'value = "é"\n'.encode()}
+        for name, data in contents.items():
+            (repository / name).write_bytes(data)
+        git('add', '.')
+        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+            'commit', '-qm', 'Create binding fixture')
+        revision = git('rev-parse', 'HEAD', text=True).strip()
+        bindings = {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()}
+        (repository / 'nested/checker.py').write_bytes(b'changed working tree')
+        product.verify_committed_bindings(repository, revision, bindings)
+        for invalid in ({**bindings, 'empty': '0' * 64}, {'missing': '0' * 64},
+                        {'nested': '0' * 64}, {'empty\nother': '0' * 64}):
+            with self.subTest(bindings=invalid), self.assertRaises(ValueError):
+                product.verify_committed_bindings(repository, revision, invalid)
 
     def test_reserved_task_plan_requires_valid_answer_variations_before_calls(self):
         projects = product.read(self.root, product.DIRECTORY / 'reservation.json')['projects']

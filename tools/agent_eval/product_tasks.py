@@ -341,7 +341,10 @@ def qualify(task, output):
         require(verdict['passed'] is (name in positives), 'control reached the wrong verdict: ' + name)
         controls[name] = verdict
         git(bad, 'add', '-A')
-        (output / (name + '.patch')).write_bytes(git(bad, 'diff', '--cached', '--binary').stdout)
+        delivered = git(bad, 'diff', '--cached', '--binary').stdout
+        require(task not in plan.TASKS['validation'] or delivered,
+                'reserved flawed-answer controls must exercise a nonempty delivered patch')
+        (output / (name + '.patch')).write_bytes(delivered)
     result = {'schema': 'fr-product-task-controls-1', 'task': task, 'passed': True, 'live_calls': 0,
               'seed_sha256': common.digest(output / 'original.tar.gz'), 'controls': controls}
     common.save(output / 'controls.json', result)

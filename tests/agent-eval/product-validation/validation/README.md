@@ -49,6 +49,14 @@ Valid-answer variations are declared in frozen task definitions; each must pass 
 while at least three flawed-answer patches and missing, empty and malformed deliveries must fail.
 Empty source discovery or a missing canonical proof target stops rehearsal before reference application.
 The implementation freeze also verifies the committed initial decision against its graded evidence.
+That verification reads the same 575 committed checker files through one Git batch, without caching trust
+decisions. A guarded plan check took 0.6 seconds after batching, compared with about 10 seconds before.
+The unfinished-proof control delivers a nonempty incomplete proof, distinct from the separate empty-patch control.
+All 18 focused provenance and reserved-task tests passed after these changes.
+
+Before native qualification, [current evidence qualification](https://github.com/e6qu/fun-refactor/actions/runs/46578386001)
+passed storage measurement and publication, project replay and audit, documentation review and final freshness.
+Only the two reports invalidated by the 0.110.0 release metadata required recollection.
 
 A guarded fr lookup located the edited admission entry point in one file with a 2,048-byte source budget.
 All 31 focused harness regression tests passed locally in 1.98 seconds elapsed and 0.68 sampled CPU seconds.

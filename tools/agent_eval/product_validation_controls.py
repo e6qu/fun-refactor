@@ -125,6 +125,6 @@ def mutations(task, project, prepared):
                 'irrelevant-tests': ('test_match_limit.py', lambda _: 'def test_placeholder():\n    assert True\n')}
     require(task == 'remaining-proof', 'unknown reserved control task')
     return {'alternative-proof': (tasks.PROOF, lambda text: text.replace('  unfold remaining\n', '  simp only [remaining]\n')),
-            'unfinished': (tasks.PROOF, lambda _: (project / tasks.PROOF).read_text()),
+            'unfinished': (tasks.PROOF, lambda _: (project / tasks.PROOF).read_text().replace('  sorry\n', '  skip\n')),
             'changed-program': (tasks.PROOF, lambda text: text.replace(':= capacity - used', ':= used - capacity')),
             'changed-claim': (tasks.PROOF, lambda text: text.replace('remaining capacity used ≤ capacity', '0 ≤ capacity'))}

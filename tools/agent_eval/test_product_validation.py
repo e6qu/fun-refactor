@@ -184,6 +184,18 @@ class PathSpec:
         self.assertNotIn('def text_observations', source)
         self.assertNotIn('def graph_answer', source)
 
+    def test_unfinished_proof_is_a_nonempty_change_with_original_claim_and_program(self):
+        source = (tasks.ROOT / tasks.DIRECTORY / 'fixtures/Stock.lean').read_text()
+        self.write(tasks.PROOF, source)
+        candidate = source.replace('  sorry\n', '  unfold remaining\n  omega\n')
+        name, transform = controls.mutations('remaining-proof', self.root, {})['unfinished']
+        unfinished = transform(candidate)
+        self.assertEqual(name, tasks.PROOF)
+        self.assertNotEqual(unfinished, source)
+        self.assertNotEqual(unfinished, candidate)
+        self.assertEqual(tasks.masked_proof(unfinished), tasks.masked_proof(source))
+        self.assertIn('  skip\n', unfinished)
+
 
 if __name__ == '__main__':
     unittest.main()

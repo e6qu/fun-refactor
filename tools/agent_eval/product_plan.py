@@ -55,6 +55,31 @@ def production_trees(root):
     return result
 
 
+def verify_committed_bindings(root, revision, bindings):
+    """Verify every original byte in one Git process, without caching trust decisions."""
+    if not bindings:
+        return
+    require(re.fullmatch(r'[0-9a-f]{40}', revision) and
+            all(isinstance(name, str) and name and not any(char in name for char in '\n\r\0')
+                for name in bindings), 'use exact committed file identities')
+    queries = ''.join(revision + ':' + name + '\n' for name in bindings).encode()
+    data = subprocess.check_output(['git', '-C', str(root), 'cat-file', '--batch'], input=queries, timeout=10)
+    offset = 0
+    for name, digest in bindings.items():
+        end = data.find(b'\n', offset)
+        require(end >= offset, 'missing committed object header: ' + name)
+        header = data[offset:end].split()
+        require(len(header) == 3 and header[1] == b'blob' and header[2].isdigit(),
+                'committed checker is missing or is not a file: ' + name)
+        start, size = end + 1, int(header[2])
+        offset = start + size
+        require(offset < len(data) and data[offset:offset + 1] == b'\n' and
+                hashlib.sha256(data[start:offset]).hexdigest() == digest,
+                'the grading source differs from its recorded hosted inputs: ' + name)
+        offset += 1
+    require(offset == len(data), 'unexpected committed object data')
+
+
 def validation_release(root):
     path = root / DIRECTORY / 'validation-release.json'
     require(path.is_file(), 'validation source stays reserved until the initial decision and implementation are frozen')
@@ -91,11 +116,8 @@ def validation_release(root):
             decision.get('grading_sha256') == value['initial_grading_sha256'],
             'preserve the initial decision and its exact independently graded evidence')
     grading = validate_grading(summary, json.loads(grading_bytes))
-    for name, digest in grading['checker_bindings'].items():
-        checked = subprocess.check_output(['git', '-C', str(root), 'show',
-            grading['source_commit'] + ':' + name], timeout=10)
-        require(hashlib.sha256(checked).hexdigest() == digest,
-                'the grading source differs from its recorded hosted inputs')
+    if grading['checker_bindings']:
+        verify_committed_bindings(root, grading['source_commit'], grading['checker_bindings'])
     require(summary.get('round') == 'initial' and len(summary.get('attempts', [])) == 48 and
             {row['id'] for row in summary['attempts']} ==
             {row['id'] for row in campaign(root)['attempts'] if row['round'] == 'initial'} and
