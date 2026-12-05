@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Preview affected families or execute the complete qualification
+        description: Preview, advance without waiting, or execute the complete qualification
         type: choice
-        options: [plan, execute]
+        options: [plan, advance, execute]
         default: plan
       prefix:
         description: Optional new evidence prefix; execution otherwise uses the run ID
@@ -55,6 +55,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   controls:
+    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'advance' || inputs.resume_run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -90,7 +91,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   qualification:
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    if: >-
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' &&
+          (needs.controls.result == 'success' ||
+           (needs.controls.result == 'skipped' && inputs.operation == 'advance' && inputs.resume_run != '')) }}
     needs: controls
     runs-on: ubuntu-24.04
     timeout-minutes: 360

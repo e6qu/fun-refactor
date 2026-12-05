@@ -13,7 +13,9 @@ Use the [evidence preflight](evidence-refresh.md) for current freshness; unbound
 
 [PR #661](https://github.com/e6qu/fun-refactor/pull/661) introduced affected-evidence orchestration.
 The current qualification retained compatible collections after a source fix and completed the remaining families.
-The coordinator still occupies a runner while waiting; lower total CI cost remains unproven.
+Blocking mode holds a runner while children wait. Checkpoint mode releases it between passes.
+The [matched hosted run](evidence-refresh.md#matched-hosted-comparison) reduced runner occupancy
+on one workload without demonstrating a wall-time or billed-cost advantage.
 
 [PR #659](https://github.com/e6qu/fun-refactor/pull/659) merged dictionary iteration and live views,
 tuple keys and indexed in-place updates as one feature.
@@ -43,13 +45,13 @@ Full builds, full gates and large evidence regeneration run on GitHub.
 
 ## Prepare the next complete change
 
-Proceed with [R2 qualification cost and recovery](../PLAN.md#next-work).
+Choose the next [R4 workflow](../PLAN.md#next-work) by the user task or advertised promise it unblocks.
 The existing-package proof workflow merged in [#665](https://github.com/e6qu/fun-refactor/pull/665)
 and has completed its reserved validation. The
 [implementation record](../tests/agent-eval/product-validation/improvement/README.md) owns its diagnosis and qualification.
 The [coordinator](evidence-refresh.md) now has affected-family planning, resumable collection and audited publication.
-Its end-to-end qualification passed. R2 still requires measured cost reduction and interrupted-collector recovery.
-Read its acceptance gate and the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
+Checkpoint recovery and freshness passed in the matched qualification and its hosted controls.
+Read the [dogfooding loop](development.md#dogfood-fr-on-its-own-development) before choosing an exercise.
 Use the [portable skill](../skills/fr/SKILL.md) where fr supports the task.
 The [proof guide](agent-formalization.md), [checked workflow](agent-workflow-guide.md)
 and [recovery guide](host-recovery.md) own command behavior; keep examples there.

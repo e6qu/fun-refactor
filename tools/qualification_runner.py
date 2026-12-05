@@ -72,7 +72,7 @@ class GitHub:
     def publication(self, run_id):
         return self.artifact(run_id, 'qualification-publication')
 
-    def costs(self, run_id):
+    def costs(self, run_id, *, created_at=None):
         jobs = []
         for page in range(1, 6):
             current = self.api(f'actions/runs/{run_id}/jobs?filter=latest&per_page=100&page={page}')['jobs']
@@ -85,9 +85,14 @@ class GitHub:
             return max(0, (datetime.fromisoformat(job['completed_at'].replace('Z', '+00:00'))
                            - datetime.fromisoformat(job['started_at'].replace('Z', '+00:00'))).total_seconds())
         artifacts = self.api(f'actions/runs/{run_id}/artifacts?per_page=100')['artifacts']
-        return {'job_seconds': sum(seconds(job) for job in jobs),
-                'artifact_bytes': sum(entry['size_in_bytes'] for entry in artifacts),
-                'billing': 'unknown', 'scope': 'Job elapsed time and compressed artifact bytes; not CPU time or billed cost.'}
+        result = {'job_seconds': sum(seconds(job) for job in jobs),
+                  'artifact_bytes': sum(entry['size_in_bytes'] for entry in artifacts),
+                  'billing': 'unknown', 'scope': 'Job elapsed time and compressed artifact bytes; not CPU time or billed cost.'}
+        starts = [job['started_at'] for job in jobs if job.get('started_at') and job['conclusion'] != 'skipped']
+        if created_at and starts:
+            result['first_job_delay_seconds'] = max(0, (datetime.fromisoformat(min(starts))
+                                                        - datetime.fromisoformat(created_at)).total_seconds())
+        return result
 
 
 def verify_run(run, *, repository, branch, workflow, revision, title):
@@ -173,6 +178,13 @@ class Runner:
                        'revision': self.state['expected_head'], 'run_id': 0}
             self.state['ci'] = request
             self.persist()
+            prior = self.github.find('ci.yml', request['title'])
+            if prior:
+                verify_run(prior, repository=self.plan['repository'], branch=self.plan['branch'],
+                           workflow='ci.yml', revision=request['revision'], title=request['title'])
+                request.update(run_id=prior['id'], url=prior['html_url'])
+                self.persist()
+                return
             self.github.dispatch('ci.yml', {'qualification_id': request['title']})
         require(request['revision'] == self.state['expected_head'], 'CI request source changed')
         for _ in range(8):
@@ -216,7 +228,15 @@ class Runner:
         self.persist()
         arguments = inputs_for(stage, self.successful_runs())
         arguments['qualification_id'] = attempt['title']
-        # Persist the intent first. An interrupted POST is recovered by its unique title, never blindly repeated.
+        # Reconcile a previously accepted POST before sending another from a retained checkpoint.
+        prior = self.github.find(stage['workflow'], attempt['title'])
+        if prior:
+            self.verify(stage, attempt, prior)
+            attempt['run_id'] = prior['id']
+            row['status'] = 'running'
+            self.persist()
+            print('Recovered ' + stage['id'] + ' as ' + attempt['title'], flush=True)
+            return
         self.github.dispatch(stage['workflow'], arguments)
         self.recover_dispatch(stage, attempt)
         print('Dispatched ' + stage['id'] + ' as ' + attempt['title'], flush=True)
@@ -246,7 +266,7 @@ class Runner:
             return
         attempt['conclusion'] = run['conclusion']
         attempt['url'] = run['html_url']
-        attempt['costs'] = self.github.costs(run['id'])
+        attempt['costs'] = self.github.costs(run['id'], created_at=run.get('created_at'))
         if run['conclusion'] == 'success':
             if stage['publishes']:
                 self.accept_publication(stage, attempt)
@@ -283,12 +303,15 @@ class Runner:
         self.state.pop('error', None)
         self.persist()
 
-    def execute(self):
+    def execute(self, *, wait=True):
+        """Reconcile and dispatch ready work, optionally leaving waits off the runner."""
         try:
             while True:
                 require(self.clock() < self.deadline, 'coordinator deadline reached; resume the retained checkpoint')
                 active = [stage for stage in self.plan['stages']
                           if self.state['stages'][stage['id']]['status'] in ('running', 'dispatching')]
+                if not wait and not any(stage['publishes'] for stage in active):
+                    self.check_head()
                 for stage in active:
                     self.poll(stage)
                 failed = [key for key, row in self.state['stages'].items() if row['status'] == 'failed']
@@ -313,6 +336,9 @@ class Runner:
                     require(all(self.state['stages'][key]['status'] == 'passed' for key in stage['needs']),
                             'publisher dependencies are not ready')
                     self.launch(stage)
+                if not wait:
+                    self.state['status'] = 'waiting'
+                    return self.state
                 self.sleep(self.poll_seconds)
         except BaseException as error:
             self.state['status'] = 'stopped'

@@ -41,6 +41,7 @@ def summary(state, output):
              '| Stage | Outcome | Runs |', '| --- | --- | --- |']
     seconds = 0
     size = 0
+    first_job_delays = []
     for stage in plan['stages']:
         row = state['stages'][stage['id']]
         runs = []
@@ -51,11 +52,20 @@ def summary(state, output):
             costs = attempt.get('costs', {})
             seconds += costs.get('job_seconds', 0)
             size += costs.get('artifact_bytes', 0)
+            if 'first_job_delay_seconds' in costs:
+                first_job_delays.append(costs['first_job_delay_seconds'])
         lines.append(f'| {stage["id"]} | {row["status"]} | {", ".join(runs)} |')
     lines += ['', f'Recorded child job time: {seconds:.1f} seconds. Compressed artifacts: {size} bytes.',
               f'Coordinator execution: {state["coordinator_seconds"]:.1f} seconds across retained attempts.',
               'Job duration includes setup and waiting; it is not processor work. Billing is unknown.',
               'These totals include failed child runs observed by this coordinator; running or unobserved work remains unmeasured.']
+    if first_job_delays:
+        lines += ['', f'Observed child dispatch-to-first-job intervals total {sum(first_job_delays):.1f} '
+                  f'seconds across {len(first_job_delays)} runs. Intervals can overlap and include scheduling overhead.']
+    if state.get('coordinator_runs'):
+        lines += ['', 'Coordinator run IDs: ' + ', '.join(map(str, state['coordinator_runs'])) + '.']
+    if state['status'] == 'waiting':
+        lines += ['', 'The coordinator has released its runner. Continue from this checkpoint after a child completes.']
     if state.get('error'):
         lines += ['', 'Stopped: ' + state['error']]
     if state.get('ci'):
@@ -92,12 +102,17 @@ def execute(args):
         prefix = args.prefix or 'qualification-' + os.environ['GITHUB_RUN_ID']
         selected = plan(report, repository=repository, branch=branch, revision=revision, prefix=prefix)
         state = new_state(selected, int(os.environ['GITHUB_RUN_ID']), report)
+    if 'GITHUB_RUN_ID' in os.environ:
+        state.setdefault('coordinator_runs', []).append(int(os.environ['GITHUB_RUN_ID']))
+    state['run_ci_requested'] = args.run_ci or state.get('run_ci_requested', False)
     save(args.output, state)
     runner = Runner(state, github, args.output, concurrency=args.concurrency)
     try:
         if args.resume_run:
             runner.resume()
-        runner.execute()
+        runner.execute(wait=args.operation != 'advance')
+        if state['status'] == 'waiting':
+            return
         git('fetch', '--no-tags', 'origin', state['expected_head'])
         git('checkout', '--detach', state['expected_head'])
         require(github.head() == state['expected_head'], 'branch changed before final freshness check')
@@ -105,7 +120,7 @@ def execute(args):
         state['final_preflight'] = final
         require(final['passed'], 'published evidence is still stale; preserve this run and review the remaining dependencies')
         state['status'] = 'qualified'
-        if args.run_ci or state.get('ci'):
+        if state['run_ci_requested'] or state.get('ci'):
             runner.request_ci()
     except BaseException as error:
         state['status'] = 'stopped'
@@ -121,7 +136,7 @@ def execute(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['plan', 'execute', 'publication'])
+    parser.add_argument('operation', choices=['plan', 'advance', 'execute', 'publication'])
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--prefix', default='')
     parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'e6qu/fun-refactor'))
@@ -134,7 +149,7 @@ def main():
     try:
         if args.operation == 'publication':
             publication(args.output, args.request)
-        elif args.operation == 'execute':
+        elif args.operation in ('advance', 'execute'):
             execute(args)
         else:
             report = preflight.compute(ROOT)
