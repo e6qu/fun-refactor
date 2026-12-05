@@ -57,17 +57,15 @@ claim no general agent time, cost or memory savings. Different tasks between rou
 
 ## Next work
 
-Complete R2's runner-cost and interrupted-collector recovery gates as one substantial PR.
-Build on the coordinator merged in [#661](https://github.com/e6qu/fun-refactor/pull/661),
-whose successful qualifications still hold a runner while waiting for children.
-The shared runner queue makes that waiting cost a concrete development obstacle.
+Choose one [R4 workflow](#r4-complete-missing-workflows) from a blocked user task
+or a promised operation that lacks a complete check. A narrow Rust implementation
+with a checked source-to-model connection is a candidate. Keep the existing proof
+delivery route and its explicit trust boundary.
 
-Measure complete runner occupancy, child work, queue delay and artifact storage on a representative
-qualification. Separate those measurements from billed cost. Reduce avoidable coordinator occupancy
-and duplicated work while preserving exact source bindings, independent audits and sequential publication.
-Exercise an interrupted collector, retained successful siblings, recovery after publication and stale-source refusal.
-Deliver the orchestration change, failure controls, measured comparison, operating guide and fresh evidence together.
-Do not add another publication system or weaken a gate to shorten the run.
+R2's [matched hosted comparison](docs/evidence-refresh.md#matched-hosted-comparison)
+qualified checkpoint execution on one report refresh. Use it when runner occupancy
+matters and a handoff can wait. Use blocking execution when avoiding another queue
+matters more.
 
 R3 is closed with a [keep decision](tests/agent-eval/product-validation/validation/results/decision.json)
 for the corrected existing-package proof route, not a general acceleration claim.
@@ -85,7 +83,7 @@ Keep their evidence together and preserve the protocol order.
 | Milestone | State | Complete outcome |
 | --- | --- | --- |
 | R1. Support contract and usable proof admission | Complete within the declared profile | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
-| R2. Repeatable qualification at controlled CI cost | Orchestration qualified; cost and recovery gates open | One affected-evidence workflow produces audited, fresh reports before the full gate |
+| R2. Repeatable qualification at controlled CI cost | Qualified on one matched hosted workload, with recovery controls | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Complete: all 96 accounted for; keep the corrected proof route, no general benefit demonstrated | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Existing-package proof route qualified and validated; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
@@ -117,6 +115,9 @@ and complete native admission passes under the reviewed profile. Broader source-
 Build on the [evidence preflight](docs/evidence-refresh.md) and existing collectors.
 The affected-evidence coordinator now selects families, saves resumable execution state and authenticates publication receipts.
 Its hosted controls cover failed collection, interrupted dispatch and unexpected branch changes.
+The [matched hosted comparison](docs/evidence-refresh.md#matched-hosted-comparison) confirms
+checkpoint execution can release the runner between child jobs and still pass final freshness.
+Cancellation and stale-source tests exercise the coordinator with controlled GitHub responses.
 Declare report dependencies once; include current reports outside the earlier A–D catalog.
 Orchestrate affected collection, independent audit, sequential publication and final freshness checks.
 Reuse compatible builds with exact source and toolchain identities. A skipped affected report must fail the gate.

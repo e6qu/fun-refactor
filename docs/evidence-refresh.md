@@ -85,6 +85,37 @@ The dispatch-to-first-job interval includes scheduling overhead and is not pure 
 Job duration is not CPU work or billed cost. `advance` releases the runner during child waits,
 but a late continuation can increase wall time.
 
+## Matched hosted comparison
+
+Both modes started from `df3c6ca6ac65c1602f79b58c6448a79018b680e2`. An SDK version
+change made one saved-answer storage report stale. Both modes ran the same collector,
+the independent storage audit and the documentation review. Both passed final freshness
+on the published branch.
+
+| Measurement | Blocking `execute` | Checkpoint `advance` |
+| --- | ---: | ---: |
+| Coordinator runner time, including controls and setup | 117m 0s | 3m 0s |
+| Child runner time | 22m 53s | 23m 3s |
+| Total runner time | 139m 53s | 26m 3s |
+| Total job queue time, summed across jobs | 100m 33s | 88m 32s |
+| End-to-end elapsed time | 120m 50s | 209m 47s |
+| Compressed artifacts, bytes | 7,018,164 | 7,015,921 |
+
+Checkpoint mode reduced total runner time by 81.4% in this run and left child work
+nearly unchanged. The elapsed time includes a 98m 13s operator pause between
+storage publication and the next dispatch. Job queue intervals can overlap. The run
+does not establish a wall-time or billed-cost advantage.
+
+The [blocking run](https://github.com/e6qu/fun-refactor/actions/runs/47528547775) and the checkpoint passes
+([dispatch](https://github.com/e6qu/fun-refactor/actions/runs/47528762760), [retain](https://github.com/e6qu/fun-refactor/actions/runs/47530605371),
+[review](https://github.com/e6qu/fun-refactor/actions/runs/47547909641), [freshness](https://github.com/e6qu/fun-refactor/actions/runs/47548738267))
+retain the source commit, child IDs and audit results. Totals use GitHub job creation,
+start and completion timestamps and the compressed artifact sizes for each run.
+The checkpoint run reused its successful collector and adopted both publication receipts.
+[Hosted controls](https://github.com/e6qu/fun-refactor/actions/runs/47525503743) inject a cancelled collector,
+retain its successful sibling and reject changed source. The matched runs did not
+cancel a live collector.
+
 ## Scope and maintenance
 
 The [planner](../tools/qualification_plan.py) maps the preflight's active selectors to existing workflow families.
