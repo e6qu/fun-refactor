@@ -13,7 +13,7 @@ The `qualification-state` artifact contains the complete plan, reasons and depen
 
 ```sh
 gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=plan
-gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=execute
+gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=advance
 ```
 
 Before this workflow reaches the default branch, use **Refresh refinement evidence** with
@@ -31,6 +31,20 @@ Unexpected branch changes stop execution. Keep the branch idle until qualificati
 The final documentation refresh follows publication, then preflight checks the resulting commit.
 The coordinator runs on GitHub; local execution of publication is disabled.
 
+Use `advance` when runner capacity is tight. Each pass reconciles existing child runs,
+dispatches ready work, saves a checkpoint and releases its runner. A successful GitHub run with
+a **waiting** summary is a handoff, not a passed gate. Once a child finishes, continue from the
+latest completed coordinator run on the same branch:
+
+```sh
+gh workflow run qualify-evidence.yml --ref YOUR_BRANCH -f operation=advance -f resume_run=RUN_ID
+```
+
+Continue one pass at a time until the summary says **qualified**. A pass that resumes a
+checkpoint does not repeat the initial control job. Use `operation=execute` to wait on one
+runner instead, or to continue a checkpoint without further handoffs. Both modes use the same
+source bindings, collectors, publication audits and final freshness check.
+
 Keep `run_ci=false` when opening the PR will start its full gate.
 For deliberate revalidation without opening a PR, `run_ci=true` requests full CI once after freshness passes.
 The checkpoint records its run identity. A successful qualification does not establish full CI success.
@@ -38,7 +52,8 @@ The checkpoint records its run identity. A successful qualification does not est
 ## Resume and diagnose
 
 Download `qualification-state` and read `qualification-summary` after a stopped run.
-Resume the completed run on the same branch:
+A cancelled collector stays recorded as a failed attempt. Resume the latest completed
+coordinator run on the same branch, using the same operation as before:
 
 ```sh
 gh workflow run qualify-evidence.yml --ref YOUR_BRANCH \
@@ -62,9 +77,13 @@ Do not edit a checkpoint to mark work successful. Do not cancel or rerun childre
 Stopping a coordinator does not cancel children already submitted; account for those runs before retrying.
 
 Checkpoints expire after 30 days. Final reports remain in the repository under their existing retention rules.
-The summary records observed child job duration, compressed artifact bytes, failed attempts and coordinator time.
-Job duration is not CPU work or billed cost. A waiting coordinator consumes a runner slot;
-compare complete runs before claiming reduced CI cost.
+The summary records observed child job duration, dispatch-to-first-job delay, compressed
+artifact bytes, failed attempts and coordinator execution time. For a cost comparison, add
+the occupied job time from every coordinator run ID, including setup and controls. Compare
+that total, child work, end-to-end wall time and artifact bytes on the same qualification.
+The dispatch-to-first-job interval includes scheduling overhead and is not pure queue time.
+Job duration is not CPU work or billed cost. `advance` releases the runner during child waits,
+but a late continuation can increase wall time.
 
 ## Scope and maintenance
 

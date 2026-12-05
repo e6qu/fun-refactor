@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import qualification_plan as planner
-from qualification_runner import Runner, new_state, validate_state, verify_run
+from qualification_runner import GitHub, Runner, new_state, validate_state, verify_run
 
 REVISION = 'a' * 40
 REPOSITORY = 'e6qu/fun-refactor'
@@ -149,9 +149,24 @@ class FakeGitHub:
                 'run_id': run_id, 'source': row['head_sha'], 'head': head, 'parent': row['head_sha']}
         return copy.deepcopy(self.publications[run_id])
 
-    def costs(self, run_id):
+    def costs(self, run_id, *, created_at=None):
         self.cost_calls.append(run_id)
         return {'job_seconds': 10, 'artifact_bytes': 123, 'billing': 'unknown'}
+
+
+class Measurements(unittest.TestCase):
+    def test_child_costs_include_first_job_delay_without_counting_skipped_jobs(self):
+        github = GitHub(REPOSITORY, BRANCH)
+        github.api = lambda path: {'jobs': [
+            {'conclusion': 'skipped', 'started_at': '2026-12-01T04:51:01Z', 'completed_at': '2026-12-01T04:51:01Z'},
+            {'conclusion': 'success', 'started_at': '2026-12-01T04:51:10Z', 'completed_at': '2026-12-01T04:52:00Z'},
+            {'conclusion': 'failure', 'started_at': '2026-12-01T04:51:30Z', 'completed_at': '2026-12-01T04:52:12Z'},
+        ]} if '/jobs?' in path else {'artifacts': [{'size_in_bytes': 123}]}
+        result = github.costs(1, created_at='2026-12-01T04:51:00Z')
+        self.assertEqual(result['job_seconds'], 92)
+        self.assertEqual(result['first_job_delay_seconds'], 10)
+        self.assertEqual(result['artifact_bytes'], 123)
+        self.assertEqual(result['billing'], 'unknown')
 
 
 class Execution(unittest.TestCase):
@@ -206,6 +221,61 @@ class Execution(unittest.TestCase):
         self.assertIn('fr-qualification-999-language-behavior-2', titles)
         self.assertEqual(len(next_runner.state['stages']['language-behavior']['attempts']), 2)
 
+    def test_advance_resumes_cancelled_collector_and_keeps_successful_sibling(self):
+        state = self.state('python-contract', 'checked-translation')
+        self.github.auto_complete = False
+
+        def advance(resume=True):
+            current = json.loads(self.checkpoint.read_text()) if resume else state
+            runner = self.runner(current)
+            if resume:
+                runner.resume()
+            return runner.execute(wait=False)
+
+        self.assertEqual(advance(resume=False)['status'], 'waiting')
+        self.assertEqual(self.now, 0)
+        self.assertEqual(len(self.github.dispatches), 2)
+        self.github.runs[1].update(status='completed', conclusion='success')
+        self.github.runs[2].update(status='completed', conclusion='cancelled')
+        with self.assertRaisesRegex(ValueError, 'collection failed'):
+            advance()
+        self.assertEqual(len(self.github.dispatches), 2)
+
+        paused = advance()
+        self.assertEqual(paused['stages']['python-contract']['status'], 'passed')
+        self.assertEqual(paused['stages']['language-behavior']['attempts'][0]['conclusion'], 'cancelled')
+        self.assertEqual(len(paused['stages']['language-behavior']['attempts']), 2)
+        self.assertEqual(len(self.github.dispatches), 3)
+        self.github.runs[3].update(status='completed', conclusion='success')
+        self.assertEqual(advance()['status'], 'waiting')
+        self.assertEqual(len(self.github.dispatches), 4)
+
+        # The publisher finishes after the coordinator releases its runner.
+        self.github.runs[4].update(status='completed', conclusion='success')
+        receipt = self.github.publication(4)
+        self.assertEqual(advance()['expected_head'], receipt['head'])
+        self.assertEqual(self.github.dispatches[-1][2], receipt['head'])
+        self.assertEqual(len(self.github.dispatches), 5)
+        self.assertEqual(self.now, 0)
+
+    def test_advance_refuses_a_stale_source_before_launching_more_work(self):
+        state = self.state('python-contract')
+        self.github.auto_complete = False
+        self.runner(state).execute(wait=False)
+        self.github.tip = 'b' * 40
+        with self.assertRaisesRegex(ValueError, 'branch changed'):
+            self.runner(json.loads(self.checkpoint.read_text())).resume()
+        self.assertEqual(len(self.github.dispatches), 1)
+
+    def test_recover_visible_dispatch_from_before_the_checkpoint(self):
+        state = self.state('python-contract')
+        stage = state['plan']['stages'][0]
+        self.github.dispatch(stage['workflow'], {'qualification_id': 'fr-qualification-999-python-contract-1'})
+        self.github.auto_complete = False
+        self.runner(state).execute(wait=False)
+        self.assertEqual(len(self.github.dispatches), 1)
+        self.assertEqual(state['stages']['python-contract']['attempts'][0]['run_id'], 1)
+
     def test_lost_dispatch_reply_is_recovered_without_another_post(self):
         state = self.state('python-contract')
         self.github.fail_post = True
@@ -235,6 +305,27 @@ class Execution(unittest.TestCase):
         self.assertEqual(len(self.github.dispatches), 1)
         self.assertEqual(runner.state['ci']['run_id'], 1)
 
+    def test_advance_persists_ci_request_without_running_freshness_or_ci_early(self):
+        self.github.api = lambda path: {'default_branch': 'main'}
+        self.github.auto_complete = False
+        command = planner.load('qualify-evidence')
+        args = SimpleNamespace(operation='advance', resume_run=None, output=self.checkpoint,
+                               concurrency=1, run_ci=True, prefix='qualification-test')
+        env = {'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+               'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_RUN_ID': '999', 'GITHUB_REPOSITORY': REPOSITORY,
+               'GITHUB_REF_NAME': BRANCH, 'GITHUB_REF': 'refs/heads/' + BRANCH}
+        with patch.dict(os.environ, env, clear=True), patch.object(command, 'GitHub', return_value=self.github), \
+                patch.object(command, 'git', return_value=REVISION) as git, \
+                patch.object(command.preflight, 'compute', return_value=report(state='current')) as preflight:
+            command.execute(args)
+        state = json.loads(self.checkpoint.read_text())
+        self.assertEqual(state['status'], 'waiting')
+        self.assertEqual(state['coordinator_runs'], [999])
+        self.assertTrue(state['run_ci_requested'])
+        self.assertIsNone(state['ci'])
+        self.assertEqual(preflight.call_count, 1)
+        git.assert_called_once_with('rev-parse', 'HEAD')
+
     def test_cli_resume_recovers_existing_ci_without_repeating_the_flag(self):
         state = self.state()
         self.runner(state).execute()
@@ -248,7 +339,7 @@ class Execution(unittest.TestCase):
         self.github.api = lambda path: {'default_branch': 'main'}
         self.github.artifact = lambda run_id, name: copy.deepcopy(state)
         command = planner.load('qualify-evidence')
-        args = SimpleNamespace(resume_run=999, output=self.checkpoint, concurrency=1, run_ci=False)
+        args = SimpleNamespace(operation='execute', resume_run=999, output=self.checkpoint, concurrency=1, run_ci=False)
         environment = {'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
                        'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_REPOSITORY': REPOSITORY,
                        'GITHUB_REF_NAME': BRANCH, 'GITHUB_REF': 'refs/heads/' + BRANCH}
