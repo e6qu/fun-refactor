@@ -115,6 +115,31 @@ It does not prove the Rust compiler or authenticate the source repository.
 The broad `source_implementation_proved` flag remains false.
 Historical proof-writing reports retain their original, weaker source connection and their original timing outcomes.
 
+### Check the exact page-count source
+
+One case goes further. The [independent Lean reader](../tests/fixtures/scalar/source-connection.lean)
+starts from the raw bytes of the [existing Rust fixture](../tests/agent-eval/proof-writing/fixtures/src/pages.rs).
+It checks the whole two-argument function and resolves the local binding without fr's
+parser or typed extraction. Lean checks that the result is the fixed scalar term,
+then checks the existing arithmetic argument for every pair of signed 64-bit inputs.
+
+The reader admits one ASCII function with two guards, a local binding and direct returns.
+It implements the relevant precedence and signed arithmetic rules. It refuses other
+syntax, including method calls and additional items, rather than approximating it.
+The hosted test also compiles the exact file with Rust and checks boundary examples.
+The case trusts file reading and byte delivery, the declared semantics of this Rust
+fragment, the Rust compiler and runtime, and Lean. It does not verify the compiler.
+
+The [hosted controls](../tests/fixtures/scalar/source_connection.rs) accept a renamed
+function with fresh evidence, reject a fresh proof for wrong rounding, and expire
+the receipt after a source or proof-module edit. A receipt binds the checked bytes,
+complete Lean module and toolchain identities. It is not a signature or a replacement for replay.
+
+The proof-connections workflow retains the source, complete Lean module and receipt in
+the `page-count-source` directory of its `scalar-proofs` artifact. Replay the module
+with the recorded Lean version using `lean -j 1 -DwarningAsError=true PageCountSource.lean`.
+This evidence applies to the fixture and does not change fr's general source-proof flag.
+
 ## Direct evaluation and Python mirror
 
 This complete Python fragment needs the installed client and a matching `fr` binary.
