@@ -9,7 +9,15 @@ const SOURCE: &[u8] = include_bytes!("../../agent-eval/proof-writing/fixtures/sr
 const CHECKER: &str = include_str!("source-connection.lean");
 const TACTICS: &str = include_str!("page-count.tactics");
 const LEAN_FILE: &str = "PageCountSource.lean";
-const RUST_FILE: &str = "subject.rs";
+pub(super) const RUST_FILE: &str = "subject.rs";
+pub(super) const RECEIPT_FILE: &str = "receipt.json";
+const PAGE_CASES: &[(i64, i64)] = &[(21, 10), (20, 10), (-1, 0), (i64::MAX, 1)];
+const PAGE_PROOF: SourceProof = SourceProof {
+    module: LEAN_FILE,
+    claim: "RustPageSource.sourceBehavior",
+    schema: "fr-rust-page-source-proof-1",
+    render: proof_module,
+};
 
 const CLAIM: &str = r#"
 namespace RustPageSource
@@ -37,7 +45,7 @@ theorem sourceBehavior (items size : Int)
 end RustPageSource
 "#;
 
-fn transcript(output: &Output) -> String {
+pub(super) fn transcript(output: &Output) -> String {
     format!(
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
@@ -45,7 +53,7 @@ fn transcript(output: &Output) -> String {
     )
 }
 
-fn must_succeed(output: Output) -> Output {
+pub(super) fn must_succeed(output: Output) -> Output {
     assert!(output.status.success(), "{}", transcript(&output));
     output
 }
@@ -55,13 +63,13 @@ fn version(program: &str) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
-struct Toolchains {
+pub(super) struct Toolchains {
     lean: String,
     rustc: String,
 }
 
 impl Toolchains {
-    fn current() -> Self {
+    pub(super) fn current() -> Self {
         let lean = version("lean");
         let pinned = spec::LEAN_TOOLCHAIN.rsplit_once(":v").unwrap().1;
         assert!(lean.contains(&format!("version {pinned},")), "{lean}");
@@ -72,7 +80,7 @@ impl Toolchains {
     }
 }
 
-fn proof_input(source: &[u8]) -> String {
+pub(super) fn proof_input(source: &[u8]) -> String {
     // Decimal numerals carry the bytes to Lean without Rust string interpretation
     // or interpolation of any Rust identifier, syntax or extracted term.
     let bytes = source
@@ -96,11 +104,11 @@ fn proof_module(source: &[u8]) -> String {
     )
 }
 
-fn lean(root: &Path, module: &str) -> Output {
-    fs::write(root.join(LEAN_FILE), module).unwrap();
+pub(super) fn lean(root: &Path, file: &str, module: &str) -> Output {
+    fs::write(root.join(file), module).unwrap();
     Command::new("lean")
         .current_dir(root)
-        .args(["-j", "1", "-DwarningAsError=true", LEAN_FILE])
+        .args(["-j", "1", "-DwarningAsError=true", file])
         .output()
         .unwrap()
 }
@@ -109,65 +117,82 @@ fn sha256(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-fn inputs(source: &[u8], module: &str, tools: &Toolchains) -> Value {
-    json!({
-        "schema": "fr-rust-page-source-proof-1",
-        "claim": "RustPageSource.sourceBehavior",
-        "source_sha256": sha256(source),
-        "proof_module_sha256": sha256(module.as_bytes()),
-        "lean": tools.lean,
-        "rustc": tools.rustc,
-    })
+pub(super) struct SourceProof {
+    pub(super) module: &'static str,
+    pub(super) claim: &'static str,
+    pub(super) schema: &'static str,
+    pub(super) render: fn(&[u8]) -> String,
 }
 
-fn check(root: &Path, tools: &Toolchains) -> Result<Value, String> {
-    let source = fs::read(root.join(RUST_FILE)).unwrap();
-    let module = proof_module(&source);
-    let output = lean(root, &module);
-    let messages = transcript(&output);
-    if !output.status.success() {
-        return Err(messages);
+impl SourceProof {
+    fn inputs(&self, source: &[u8], module: &str, tools: &Toolchains) -> Value {
+        json!({
+            "schema": self.schema,
+            "claim": self.claim,
+            "source_sha256": sha256(source),
+            "proof_module_sha256": sha256(module.as_bytes()),
+            "lean": tools.lean,
+            "rustc": tools.rustc,
+        })
     }
-    assert!(
-        messages.contains("RustPageSource.sourceBehavior"),
-        "{messages}"
-    );
-    assert!(!messages.contains("sorryAx"), "{messages}");
-    Ok(inputs(&source, &module, tools))
-}
 
-fn checked(root: &Path, tools: &Toolchains) -> Value {
-    check(root, tools).unwrap_or_else(|error| {
+    pub(super) fn check(&self, root: &Path, tools: &Toolchains) -> Result<Value, String> {
         let source = fs::read(root.join(RUST_FILE)).unwrap();
-        let probe = format!(
-            "{}\n#eval RustPageSource.parseSource RustPageSource.sourceBytes\n",
-            proof_input(&source)
-        );
-        fs::write(root.join("ReaderProbe.lean"), probe).unwrap();
-        let output = Command::new("lean")
-            .current_dir(root)
-            .args(["-j", "1", "ReaderProbe.lean"])
-            .output()
-            .unwrap();
-        panic!("{error}\nReader diagnostic:\n{}", transcript(&output));
-    })
+        let module = (self.render)(&source);
+        let output = lean(root, self.module, &module);
+        let messages = transcript(&output);
+        if !output.status.success() {
+            return Err(messages);
+        }
+        assert!(messages.contains(self.claim), "{messages}");
+        assert!(!messages.contains("sorryAx"), "{messages}");
+        Ok(self.inputs(&source, &module, tools))
+    }
+
+    pub(super) fn checked(&self, root: &Path, tools: &Toolchains) -> Value {
+        self.check(root, tools).unwrap_or_else(|error| {
+            let source = fs::read(root.join(RUST_FILE)).unwrap();
+            let probe = format!(
+                "{}\n#eval RustPageSource.parseSource RustPageSource.sourceBytes\n",
+                proof_input(&source)
+            );
+            let output = lean(root, "ReaderProbe.lean", &probe);
+            panic!("{error}\nReader diagnostic:\n{}", transcript(&output));
+        })
+    }
+
+    pub(super) fn current(&self, root: &Path, receipt: &Value, tools: &Toolchains) -> bool {
+        let source = fs::read(root.join(RUST_FILE)).unwrap();
+        let Ok(module) = fs::read_to_string(root.join(self.module)) else {
+            return false;
+        };
+        module == (self.render)(&source) && *receipt == self.inputs(&source, &module, tools)
+    }
 }
 
-fn current(root: &Path, receipt: &Value, tools: &Toolchains) -> bool {
-    let source = fs::read(root.join(RUST_FILE)).unwrap();
-    let Ok(module) = fs::read_to_string(root.join(LEAN_FILE)) else {
-        return false;
-    };
-    module == proof_module(&source) && *receipt == inputs(&source, &module, tools)
+pub(super) fn write_receipt(root: &Path, receipt: &Value) {
+    let mut bytes = serde_json::to_vec_pretty(receipt).unwrap();
+    bytes.push(b'\n');
+    fs::write(root.join(RECEIPT_FILE), bytes).unwrap();
 }
 
-fn rust_sample(root: &Path, symbol: &str, expected: &[u8]) {
+pub(super) fn retain(root: &Path, name: &str, files: &[&str]) {
+    if let Some(directory) = std::env::var_os("FR_SCALAR_ARTIFACTS") {
+        let output = Path::new(&directory).join(name);
+        fs::create_dir_all(&output).unwrap();
+        for file in files {
+            fs::copy(root.join(file), output.join(file)).unwrap();
+        }
+    }
+}
+
+pub(super) fn rust_sample(root: &Path, symbol: &str, cases: &[(i64, i64)], expected: &[u8]) {
     fs::write(
         root.join("runtime.rs"),
         format!(
             "include!(\"{RUST_FILE}\");\n\
              fn main() {{\n\
-               for (items, size) in [(21, 10), (20, 10), (-1, 0), (i64::MAX, 1)] {{\n\
+               for (items, size) in {cases:?} {{\n\
                  println!(\"{{}}\", {symbol}(items, size));\n\
                }}\n\
              }}\n"
@@ -195,10 +220,11 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
     let tools = Toolchains::current();
     let original = tempfile::tempdir().unwrap();
     fs::write(original.path().join(RUST_FILE), SOURCE).unwrap();
-    let receipt = checked(original.path(), &tools);
+    let receipt = PAGE_PROOF.checked(original.path(), &tools);
     rust_sample(
         original.path(),
         "page_count",
+        PAGE_CASES,
         b"3\n2\n-1\n9223372036854775807\n",
     );
 
@@ -207,8 +233,8 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
     for file in [RUST_FILE, LEAN_FILE] {
         fs::copy(original.path().join(file), replay.path().join(file)).unwrap();
     }
-    assert!(current(replay.path(), &receipt, &tools));
-    assert_eq!(checked(replay.path(), &tools), receipt);
+    assert!(PAGE_PROOF.current(replay.path(), &receipt, &tools));
+    assert_eq!(PAGE_PROOF.checked(replay.path(), &tools), receipt);
 
     let source = String::from_utf8_lossy(SOURCE);
     // A name and layout change has the same semantics, but it is a new source.
@@ -220,31 +246,28 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
         .replace("pub fn", "pub  fn");
     assert_ne!(renamed.as_bytes(), SOURCE);
     fs::write(replay.path().join(RUST_FILE), renamed.as_bytes()).unwrap();
-    assert!(!current(replay.path(), &receipt, &tools));
-    let renewed = checked(replay.path(), &tools);
-    assert!(current(replay.path(), &renewed, &tools));
+    assert!(!PAGE_PROOF.current(replay.path(), &receipt, &tools));
+    let renewed = PAGE_PROOF.checked(replay.path(), &tools);
+    assert!(PAGE_PROOF.current(replay.path(), &renewed, &tools));
     assert_ne!(receipt["source_sha256"], renewed["source_sha256"]);
     rust_sample(
         replay.path(),
         "required_pages",
+        PAGE_CASES,
         b"3\n2\n-1\n9223372036854775807\n",
     );
 
     let mut module = proof_module(renamed.as_bytes());
     module.push_str("\n-- A changed checker artifact also invalidates the receipt.\n");
     fs::write(replay.path().join(LEAN_FILE), module).unwrap();
-    assert!(!current(replay.path(), &renewed, &tools));
+    assert!(!PAGE_PROOF.current(replay.path(), &renewed, &tools));
 
-    if let Some(directory) = std::env::var_os("FR_SCALAR_ARTIFACTS") {
-        let output = Path::new(&directory).join("page-count-source");
-        fs::create_dir_all(&output).unwrap();
-        for file in [RUST_FILE, LEAN_FILE] {
-            fs::copy(original.path().join(file), output.join(file)).unwrap();
-        }
-        let mut bytes = serde_json::to_vec_pretty(&receipt).unwrap();
-        bytes.push(b'\n');
-        fs::write(output.join("receipt.json"), bytes).unwrap();
-    }
+    write_receipt(original.path(), &receipt);
+    retain(
+        original.path(),
+        "page-count-source",
+        &[RUST_FILE, LEAN_FILE, RECEIPT_FILE],
+    );
 }
 
 #[test]
@@ -258,6 +281,7 @@ fn rust_page_source_proof_rejects_fresh_wrong_rounding_and_unknown_syntax() {
     rust_sample(
         root.path(),
         "page_count",
+        PAGE_CASES,
         b"2\n2\n-1\n9223372036854775807\n",
     );
 
@@ -268,8 +292,8 @@ fn rust_page_source_proof_rejects_fresh_wrong_rounding_and_unknown_syntax() {
          = some (.int 2) := by rfl\n",
         proof_input(wrong.as_bytes())
     );
-    must_succeed(lean(root.path(), &admitted));
-    let error = check(root.path(), &tools).unwrap_err();
+    must_succeed(lean(root.path(), LEAN_FILE, &admitted));
+    let error = PAGE_PROOF.check(root.path(), &tools).unwrap_err();
     assert!(
         error.contains("rfl") && error.contains("pageModelTerm"),
         "{error}"
@@ -284,12 +308,13 @@ fn rust_page_source_proof_rejects_fresh_wrong_rounding_and_unknown_syntax() {
         rust_sample(
             root.path(),
             "page_count",
+            PAGE_CASES,
             b"3\n2\n-1\n9223372036854775807\n",
         );
         let refused = format!(
             "{}\nexample : RustPageSource.parseSource RustPageSource.sourceBytes = none := by rfl\n",
             proof_input(unsupported.as_bytes())
         );
-        must_succeed(lean(root.path(), &refused));
+        must_succeed(lean(root.path(), LEAN_FILE, &refused));
     }
 }
