@@ -1,3 +1,3 @@
 """Distribution version shared with the native release."""
 
-VERSION = "0.110.2"  # x-release-please-version
+VERSION = "0.111.0"  # x-release-please-version
