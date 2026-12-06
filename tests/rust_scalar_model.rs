@@ -4,6 +4,9 @@ use std::process::Command;
 #[path = "fixtures/scalar/source_connection.rs"]
 mod source_connection;
 
+#[path = "fixtures/scalar/last_page_source.rs"]
+mod last_page_source;
+
 fn plan(source: &str, symbol: &str) -> (tempfile::TempDir, spec::FormalPlan) {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("subject.rs"), source).unwrap();

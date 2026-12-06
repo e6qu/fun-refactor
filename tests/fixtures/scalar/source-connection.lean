@@ -124,6 +124,9 @@ private def sum (names : Names) : Read Term := fun tokens => do
   | .plus :: tail => do
     let (right, tail) ← product names tail
     return (.binary .add left right, tail)
+  | .minus :: tail => do
+    let (right, tail) ← product names tail
+    return (.binary .sub left right, tail)
   | _ => return (left, rest)
 
 private def comparisonOperator : Token → Option Operator
@@ -161,6 +164,14 @@ private def earlyReturn (names : Names) : Read (Term × Term) := fun tokens => d
   let (_, tokens) ← consume .rightBrace tokens
   return ((test, value), tokens)
 
+private def afterBinding (names : Names) : Read Term := fun tokens => do
+  match tokens with
+  | .kwIf :: _ =>
+    let ((test, yes), tokens) ← earlyReturn names tokens
+    let (no, tokens) ← returning names tokens
+    return (.ite test yes no, tokens)
+  | _ => returning names tokens
+
 private def readFunction (tokens : Tokens) : Option Term := do
   let (_, tokens) ← consume .kwPub tokens
   let (_, tokens) ← consume .kwFn tokens
@@ -186,13 +197,9 @@ private def readFunction (tokens : Tokens) : Option Term := do
       let (_, tokens) ← consume .assign tokens
       let (value, tokens) ← sum names tokens
       let (_, tokens) ← consume .semicolon tokens
-      let names := binding :: names
-      let ((nextTest, nextReturn), tokens) ← earlyReturn names tokens
-      let (lastReturn, tokens) ← returning names tokens
+      let (rest, tokens) ← afterBinding (binding :: names) tokens
       let (_, tokens) ← consume .rightBrace tokens
-      if tokens.isEmpty then
-        some (.ite initialTest initialReturn (.letE value (.ite nextTest nextReturn lastReturn)))
-      else none
+      if tokens.isEmpty then some (.ite initialTest initialReturn (.letE value rest)) else none
 
 def parseSource (bytes : List Nat) : Option Term :=
   if bytes.length ≤ 1024 then do

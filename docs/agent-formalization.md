@@ -123,7 +123,7 @@ It checks the whole two-argument function and resolves the local binding without
 parser or typed extraction. Lean checks that the result is the fixed scalar term,
 then checks the existing arithmetic argument for every pair of signed 64-bit inputs.
 
-The reader admits one ASCII function with two guards, a local binding and direct returns.
+The reader admits one ASCII function with a guard, a local binding, an optional second guard and direct returns.
 It implements the relevant precedence and signed arithmetic rules. It refuses other
 syntax, including method calls and additional items, rather than approximating it.
 The hosted test also compiles the exact file with Rust and checks boundary examples.
@@ -139,6 +139,27 @@ The proof-connections workflow retains the source, complete Lean module and rece
 the `page-count-source` directory of its `scalar-proofs` artifact. Replay the module
 with the recorded Lean version using `lean -j 1 -DwarningAsError=true PageCountSource.lean`.
 This evidence applies to the fixture and does not change fr's general source-proof flag.
+
+### Specify and deliver a new last-page function
+
+[LastPageIndexSpec](../tests/fixtures/scalar/last-page-index-spec.lean) names the
+zero-based page containing the last item. For 20 items at 10 per page that is
+page 1. Empty input and invalid page sizes return `-1`. The specification uses
+mathematical page bounds and precedes the [Rust implementation](../tests/fixtures/scalar/last-page-index.rs).
+
+The [Lean proof](../tests/fixtures/scalar/last-page-index-proof.lean) connects the
+exact new source to that independent specification for every signed 64-bit input
+pair. It also checks that evaluated arithmetic cannot fail. An off-by-one
+variant compiles, but has a checked counterexample at 20 items and 10 per page.
+The same reader still checks the original page-count case. Both cases retain
+the trust assumptions above.
+
+The hosted test delivers a patch with the source, specification, Lean module
+and receipt, applies it in a fresh Git workspace, and reruns the proof and Rust
+examples. Editing the delivered source or specification makes the receipt stale.
+Find the files and patch in `last-page-index-source` in the `scalar-proofs` artifact.
+Replay the Lean module with `lean -j 1 -DwarningAsError=true LastPageIndexSource.lean`.
+This case adds no production CLI behavior.
 
 ## Direct evaluation and Python mirror
 
