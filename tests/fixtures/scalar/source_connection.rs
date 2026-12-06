@@ -1,5 +1,5 @@
 use fun_refactor::{formal_kernel, spec};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
@@ -106,7 +106,7 @@ fn lean(root: &Path, module: &str) -> Output {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    hex::encode(Sha256::digest(bytes))
 }
 
 fn inputs(source: &[u8], module: &str, tools: &Toolchains) -> Value {
@@ -179,7 +179,11 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
     let original = tempfile::tempdir().unwrap();
     fs::write(original.path().join(RUST_FILE), SOURCE).unwrap();
     let receipt = check(original.path(), &tools).unwrap();
-    rust_sample(original.path(), "page_count", b"3\n2\n-1\n9223372036854775807\n");
+    rust_sample(
+        original.path(),
+        "page_count",
+        b"3\n2\n-1\n9223372036854775807\n",
+    );
 
     // Replay the delivered bytes in a fresh directory, without the original test tree.
     let replay = tempfile::tempdir().unwrap();
@@ -234,7 +238,11 @@ fn rust_page_source_proof_rejects_fresh_wrong_rounding_and_unknown_syntax() {
     assert_ne!(wrong.as_bytes(), SOURCE);
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join(RUST_FILE), wrong.as_bytes()).unwrap();
-    rust_sample(root.path(), "page_count", b"2\n2\n-1\n9223372036854775807\n");
+    rust_sample(
+        root.path(),
+        "page_count",
+        b"2\n2\n-1\n9223372036854775807\n",
+    );
 
     // The bad Rust compiles and the reader accepts it. The fresh proof fails
     // because of the behavior change, not a stale receipt or a parse refusal.
@@ -256,7 +264,11 @@ fn rust_page_source_proof_rejects_fresh_wrong_rounding_and_unknown_syntax() {
     ] {
         assert_ne!(unsupported.as_bytes(), SOURCE);
         fs::write(root.path().join(RUST_FILE), unsupported.as_bytes()).unwrap();
-        rust_sample(root.path(), "page_count", b"3\n2\n-1\n9223372036854775807\n");
+        rust_sample(
+            root.path(),
+            "page_count",
+            b"3\n2\n-1\n9223372036854775807\n",
+        );
         let refused = format!(
             "{}\nexample : RustPageSource.parseSource RustPageSource.sourceBytes = none := by rfl\n",
             proof_input(unsupported.as_bytes())
