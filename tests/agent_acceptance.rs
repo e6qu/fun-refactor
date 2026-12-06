@@ -239,6 +239,6 @@ fn consumer_scopes_retain_exact_discovery_and_replay_checked_delivery() {
     python(&[
         "tools/change-scope-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/python-popitem-r4-01102-change-scope",
+        "tests/agent-eval/results/typescript-namespace-r4-01110-change-scope",
     ]);
 }
