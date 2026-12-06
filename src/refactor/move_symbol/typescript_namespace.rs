@@ -11,26 +11,38 @@ fn refuse(detail: &str) -> anyhow::Error {
 
 fn explicit_js(path: &str) -> Result<bool> {
     let relative = path.starts_with("./") || path.starts_with("../");
-    match (relative, Path::new(path).extension().and_then(|ext| ext.to_str())) {
+    match (
+        relative,
+        Path::new(path).extension().and_then(|ext| ext.to_str()),
+    ) {
         (true, Some("js")) => Ok(true),
         (true, None) => Ok(false),
-        _ => Err(refuse("needs a relative namespace import with no extension or .js")),
+        _ => Err(refuse(
+            "needs a relative namespace import with no extension or .js",
+        )),
     }
 }
 
 fn forwarded_module(source: &Path, destination: &Path, js: bool) -> Result<String> {
-    let dir = source.parent().ok_or_else(|| refuse("needs a source directory"))?;
+    let dir = source
+        .parent()
+        .ok_or_else(|| refuse("needs a source directory"))?;
     let stem = destination
         .file_stem()
         .and_then(|stem| stem.to_str())
         .filter(|stem| {
             !stem.is_empty()
-                && stem.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+                && stem
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
         })
         .ok_or_else(|| refuse("needs a simple module name"))?;
     if source.extension().and_then(|ext| ext.to_str()) != Some("ts")
         || destination.extension().and_then(|ext| ext.to_str()) != Some("ts")
-        || source.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.ends_with(".d.ts"))
+        || source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".d.ts"))
         || destination.parent() != Some(dir)
     {
         return Err(refuse("needs a new sibling .ts file"));
@@ -40,13 +52,23 @@ fn forwarded_module(source: &Path, destination: &Path, js: bool) -> Result<Strin
         return Err(refuse("needs a new sibling .ts file"));
     }
     let prefix = format!("{stem}.");
-    if siblings.iter().filter_map(|path| path.file_name()?.to_str()).any(|name| {
-        name.eq_ignore_ascii_case(stem)
-            || name.get(..prefix.len()).is_some_and(|start| start.eq_ignore_ascii_case(&prefix))
-    }) {
+    if siblings
+        .iter()
+        .filter_map(|path| path.file_name()?.to_str())
+        .any(|name| {
+            name.eq_ignore_ascii_case(stem)
+                || name
+                    .get(..prefix.len())
+                    .is_some_and(|start| start.eq_ignore_ascii_case(&prefix))
+        })
+    {
         return Err(refuse("found an ambiguous destination module name"));
     }
-    Ok(if js { format!("./{stem}.js") } else { format!("./{stem}") })
+    Ok(if js {
+        format!("./{stem}.js")
+    } else {
+        format!("./{stem}")
+    })
 }
 
 fn any_node<'tree>(node: Node<'tree>, mut predicate: impl FnMut(Node<'tree>) -> bool) -> bool {
@@ -91,10 +113,25 @@ fn closed_function(function: Node<'_>, name: &str, source: &str) -> bool {
 
     !any_node(function, |node| match node.kind() {
         "identifier" => !locals.contains(Span::from(node).text(source)),
-        "function_declaration" | "formal_parameters" | "required_parameter" | "type_annotation"
-        | "predefined_type" | "statement_block" | "return_statement" | "parenthesized_expression"
-        | "binary_expression" | "unary_expression" | "ternary_expression" | "number" | "string"
-        | "string_fragment" | "escape_sequence" | "true" | "false" | "null" | "comment" => false,
+        "function_declaration"
+        | "formal_parameters"
+        | "required_parameter"
+        | "type_annotation"
+        | "predefined_type"
+        | "statement_block"
+        | "return_statement"
+        | "parenthesized_expression"
+        | "binary_expression"
+        | "unary_expression"
+        | "ternary_expression"
+        | "number"
+        | "string"
+        | "string_fragment"
+        | "escape_sequence"
+        | "true"
+        | "false"
+        | "null"
+        | "comment" => false,
         _ => true,
     })
 }
@@ -115,10 +152,11 @@ pub(super) fn plan(
             .into_iter()
             .flat_map(|info| &info.imports)
             .filter_map(move |import| {
-            (super::re_exports_under_one_name(import)
-                && index.resolve_import_path(file, &import.path).as_deref() == Some(sym.file.as_path()))
+                (super::re_exports_under_one_name(import)
+                    && index.resolve_import_path(file, &import.path).as_deref()
+                        == Some(sym.file.as_path()))
                 .then_some(import.path.as_str())
-        })
+            })
     });
     let Some(first) = specifiers.next() else {
         return Ok(None);
@@ -142,7 +180,8 @@ pub(super) fn plan(
     let export = function
         .parent()
         .filter(|node| {
-            node.kind() == "export_statement" && node.parent() == Some(root)
+            node.kind() == "export_statement"
+                && node.parent() == Some(root)
                 && !has_child(*node, "default")
         })
         .ok_or_else(bad_export)?;
@@ -152,12 +191,16 @@ pub(super) fn plan(
 
     let span = Span::from(export);
     if !closed_function(function, &sym.name, source) {
-        return Err(refuse("cannot exclude a module dependency or unchecked syntax in the function"));
+        return Err(refuse(
+            "cannot exclude a module dependency or unchecked syntax in the function",
+        ));
     }
     if any_node(root, |node| {
         matches!(
             node.kind(),
-            "identifier" | "type_identifier" | "shorthand_property_identifier"
+            "identifier"
+                | "type_identifier"
+                | "shorthand_property_identifier"
                 | "shorthand_property_identifier_pattern"
         ) && !span.contains(Span::from(node))
             && {
@@ -179,7 +222,11 @@ pub(super) fn plan(
     );
     plan.edits.add(
         destination.to_path_buf(),
-        Edit::new(Span::new(0, 0), format!("{}\n", span.text(source)), format!("move {} in", sym.name)),
+        Edit::new(
+            Span::new(0, 0),
+            format!("{}\n", span.text(source)),
+            format!("move {} in", sym.name),
+        ),
     );
     Ok(Some(plan))
 }

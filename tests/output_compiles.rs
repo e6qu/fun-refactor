@@ -392,7 +392,10 @@ fn run_namespace_command(mut command: Command) -> Vec<u8> {
 
 fn namespace_fr(ws: &Workspace, args: &[&str]) -> Vec<u8> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_fr"));
-    command.args(["--no-cache", "-C"]).arg(ws.path("")).args(args);
+    command
+        .args(["--no-cache", "-C"])
+        .arg(ws.path(""))
+        .args(args);
     run_namespace_command(command)
 }
 
@@ -417,7 +420,11 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
     if !Toolchain::Tsc.is_available() {
         missing.push("tsc".to_owned());
     }
-    if !Command::new("node").arg("--version").output().is_ok_and(|r| r.status.success()) {
+    if !Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|r| r.status.success())
+    {
         missing.push("node".to_owned());
     }
     common::require_on_ci("TypeScript namespace move", &missing);
@@ -460,7 +467,10 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
         assert_eq!(before, "holder init\n11 3 true true calculate,version\n");
         let location = format!("{holder_path}:2:17");
         let save = |project| {
-            let plan = namespace_fr(project, &["--json", "--save-plan", "move", &location, &target]);
+            let plan = namespace_fr(
+                project,
+                &["--json", "--save-plan", "move", &location, &target],
+            );
             let plan: serde_json::Value = serde_json::from_slice(&plan).unwrap();
             assert_eq!(plan["files_changed"], 2);
             assert_eq!(plan["applied"], false);
@@ -479,7 +489,9 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
                 &forward,
             )
         );
-        assert!(ws.read(&target).contains("// Keep this implementation comment."));
+        assert!(ws
+            .read(&target)
+            .contains("// Keep this implementation comment."));
         assert_eq!(ws.read(&facade_path), api);
         assert_eq!(ws.read("src/main.ts"), reader);
         assert_eq!(namespace_runtime(&ws), before);
@@ -488,7 +500,9 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
         std::fs::write(patch_file.path(), patch).unwrap();
         for args in [&["apply", "--check"][..], &["apply"][..]] {
             let mut git = Command::new("git");
-            git.current_dir(fresh.path("")).args(args).arg(patch_file.path());
+            git.current_dir(fresh.path(""))
+                .args(args)
+                .arg(patch_file.path());
             run_namespace_command(git);
         }
         assert_eq!(fresh.read(&holder_path), ws.read(&holder_path));
@@ -496,7 +510,11 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
         assert_eq!(namespace_runtime(&fresh), before);
 
         let stale_tx = save(&stale);
-        std::fs::write(stale.path(&facade_path), api.replace("as tools", "as different")).unwrap();
+        std::fs::write(
+            stale.path(&facade_path),
+            api.replace("as tools", "as different"),
+        )
+        .unwrap();
         let refused = Command::new(env!("CARGO_BIN_EXE_fr"))
             .args(["--no-cache", "-C"])
             .arg(stale.path(""))
