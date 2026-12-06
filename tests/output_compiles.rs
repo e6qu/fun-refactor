@@ -433,7 +433,15 @@ fn typescript_namespace_move_preserves_runtime_and_replays() {
             "export * as tools from \"./{source}.js\";\nexport {{ calculate as direct }} from \"./{source}.js\";\n"
         );
         let reader = format!(
-            "import {{ tools as pricing, direct }} from './{facade}.js';\nimport {{ calculate as raw }} from './{source}.js';\nconsole.log(pricing.calculate(3, 5), pricing.version, raw === direct, raw === pricing.calculate, Object.keys(pricing).join(','));\n"
+            concat!(
+                "import {{ tools as pricing, direct }} from './{facade}.js';\n",
+                "import {{ calculate as raw }} from './{source}.js';\n",
+                "console.log(pricing.calculate(3, 5), pricing.version, ",
+                "raw === direct, raw === pricing.calculate, ",
+                "Object.keys(pricing).join(','));\n",
+            ),
+            facade = facade,
+            source = source,
         );
         let holder_path = format!("src/{source}.ts");
         let facade_path = format!("src/{facade}.ts");
@@ -512,6 +520,11 @@ fn typescript_namespace_move_refuses_unchecked_dependencies_and_destinations() {
         ),
         (
             "export function calculate(n: number) { return n * 2; }\nexport const example = calculate(1);\n",
+            None,
+            "local use",
+        ),
+        (
+            "export function calculate(n: number) { return n * 2; }\nexport const callbacks = { calculate };\n",
             None,
             "local use",
         ),
