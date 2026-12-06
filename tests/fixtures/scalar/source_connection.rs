@@ -136,6 +136,23 @@ fn check(root: &Path, tools: &Toolchains) -> Result<Value, String> {
     Ok(inputs(&source, &module, tools))
 }
 
+fn checked(root: &Path, tools: &Toolchains) -> Value {
+    check(root, tools).unwrap_or_else(|error| {
+        let source = fs::read(root.join(RUST_FILE)).unwrap();
+        let probe = format!(
+            "{}\n#eval RustPageSource.parseSource RustPageSource.sourceBytes\n",
+            proof_input(&source)
+        );
+        fs::write(root.join("ReaderProbe.lean"), probe).unwrap();
+        let output = Command::new("lean")
+            .current_dir(root)
+            .args(["-j", "1", "ReaderProbe.lean"])
+            .output()
+            .unwrap();
+        panic!("{error}\nReader diagnostic:\n{}", transcript(&output));
+    })
+}
+
 fn current(root: &Path, receipt: &Value, tools: &Toolchains) -> bool {
     let source = fs::read(root.join(RUST_FILE)).unwrap();
     let Ok(module) = fs::read_to_string(root.join(LEAN_FILE)) else {
@@ -178,7 +195,7 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
     let tools = Toolchains::current();
     let original = tempfile::tempdir().unwrap();
     fs::write(original.path().join(RUST_FILE), SOURCE).unwrap();
-    let receipt = check(original.path(), &tools).unwrap();
+    let receipt = checked(original.path(), &tools);
     rust_sample(
         original.path(),
         "page_count",
@@ -191,7 +208,7 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
         fs::copy(original.path().join(file), replay.path().join(file)).unwrap();
     }
     assert!(current(replay.path(), &receipt, &tools));
-    assert_eq!(check(replay.path(), &tools).unwrap(), receipt);
+    assert_eq!(checked(replay.path(), &tools), receipt);
 
     let source = String::from_utf8_lossy(SOURCE);
     // A name and layout change has the same semantics, but it is a new source.
@@ -204,7 +221,7 @@ fn rust_page_source_proof_replays_and_expires_on_exact_inputs() {
     assert_ne!(renamed.as_bytes(), SOURCE);
     fs::write(replay.path().join(RUST_FILE), renamed.as_bytes()).unwrap();
     assert!(!current(replay.path(), &receipt, &tools));
-    let renewed = check(replay.path(), &tools).unwrap();
+    let renewed = checked(replay.path(), &tools);
     assert!(current(replay.path(), &renewed, &tools));
     assert_ne!(receipt["source_sha256"], renewed["source_sha256"]);
     rust_sample(
