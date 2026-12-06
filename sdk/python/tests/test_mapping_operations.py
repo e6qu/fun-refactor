@@ -237,15 +237,19 @@ def test_imported_popitem_failure_preserves_work_and_invalidates_saved_trace(tmp
 
     relative = path.relative_to(tmp_path).as_posix()
     events = [event for event in direct['events'] if event.get('exception') == 'KeyError']
-    assert len(events) == 1
-    event, = events
-    assert event['kind'] == 'sequence-error' and event['certain']
-    occurrence = event['occurrence']
-    assert occurrence['path'] == relative
-    span = occurrence['location']['span']
+    assert events
     expected = 'queue.popitem()' if moved else 'table.popitem()'
-    assert path.read_bytes()[span['start']:span['end']].decode() == expected
-    assert occurrence['location']['range']['start']['line'] == 5
+    # Summary solving can visit a site more than once. Every event must locate
+    # the same certain failure, not an earlier pop or work after the error.
+    locations = set()
+    for event in events:
+        assert event['kind'] == 'sequence-error' and event['certain']
+        occurrence = event['occurrence']
+        location = occurrence['location']
+        span = location['span']
+        selected = path.read_bytes()[span['start']:span['end']].decode()
+        locations.add((occurrence['path'], location['range']['start']['line'], selected))
+    assert locations == {(relative, 5, expected)}
 
     client = FrClient(tmp_path, executable=str(ROOT / 'target/debug/fr'), max_output_bytes=1048576)
     cache = FlowCache(MemoryObjectStore())
