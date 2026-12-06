@@ -1,6 +1,9 @@
 use fun_refactor::{formal_kernel, spec};
 use std::process::Command;
 
+#[path = "fixtures/scalar/source_connection.rs"]
+mod source_connection;
+
 fn plan(source: &str, symbol: &str) -> (tempfile::TempDir, spec::FormalPlan) {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("subject.rs"), source).unwrap();
