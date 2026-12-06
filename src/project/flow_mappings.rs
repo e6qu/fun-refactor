@@ -330,6 +330,17 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     .view = Some(View { mapping: id, kind });
             }
             return lists::through_alias(env.lists.borrow().contents(&refs.ids), &receiver);
+        } else if method == "popitem" && count == 0 {
+            let Some(item) = value.items.pop() else {
+                self.sequence_error(node, env, "KeyError");
+                return Flow::new();
+            };
+            let key = value.keys.as_mut().unwrap().pop().unwrap();
+            value.minimum = value.items.len();
+            value.revision = value.revision.saturating_add(1);
+            env.lists.borrow_mut().objects.insert(id, value);
+            let flow = self.allocate_mapping_pair(node, &key, item, env);
+            return lists::through_alias(flow, &receiver);
         } else if method == "clear" && count == 0 {
             if !value.items.is_empty() {
                 value.revision = value.revision.saturating_add(1);
@@ -395,7 +406,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         } else {
             if matches!(
                 method.as_str(),
-                "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "setdefault"
+                "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "popitem" | "setdefault"
             ) {
                 self.sequence_error(node, env, "TypeError");
             } else {
