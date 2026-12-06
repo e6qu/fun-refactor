@@ -74,6 +74,19 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         }
     }
 
+    pub(super) fn allocate_mapping_pair(
+        &mut self,
+        node: Node<'t>,
+        key: &Key,
+        value: Element,
+        env: &Environment,
+    ) -> Flow {
+        self.list_sites.push("item-key".into());
+        let key = self.key_element(node, key, env);
+        self.list_sites.pop();
+        self.allocate_sequence(node, vec![key, value], env, true)
+    }
+
     fn view_item(
         &mut self,
         node: Node<'t>,
@@ -86,10 +99,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             ViewKind::Values => value,
             ViewKind::Keys => self.key_element(node, key, env),
             ViewKind::Items => {
-                self.list_sites.push("item-key".into());
-                let key = self.key_element(node, key, env);
-                self.list_sites.pop();
-                let flow = self.allocate_sequence(node, vec![key, value], env, true);
+                let flow = self.allocate_mapping_pair(node, key, value, env);
                 self.list_element(node, flow, env)
             }
         }

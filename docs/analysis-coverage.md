@@ -155,6 +155,14 @@ Reads, writes, deletion, `get`, `pop`, `setdefault`, `update` and `clear` suppor
 literal string, integer, Boolean and `None` keys. Missing reads, deletions and `pop`
 without a default raise `KeyError`; handlers and cleanup see earlier mutations.
 
+A plain dictionary's `popitem()` removes and returns the last inserted pair.
+The returned tuple keeps the value's nested aliases and the dictionary loses the
+entry through every alias. An empty dictionary raises `KeyError` without undoing
+earlier removals. Invalid arguments run before the call raises `TypeError`, with no
+removal by that call. Unknown insertion order and unchecked receivers stay incomplete.
+The [imported dispatch checks](../sdk/python/tests/test_mapping_operations.py) compare
+the caller's normal and error paths with Python and recheck saved answers after a helper edit.
+
 ```python
 def clear_input(**options):
     options["items"][0] = 0
