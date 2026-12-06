@@ -1,0 +1,3110 @@
+{
+  "assignment_control": {
+    "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+    "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+    "evaluation": "Evaluate the RHS once before writing targets.",
+    "implicit_exceptions": false,
+    "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+    "schema": "fr-scalar-assignment"
+  },
+  "assumptions": [
+    "Scalar values, bounded shared collections and standard built-ins; no monkey patching or implicit flows.",
+    "branch feasibility unchecked",
+    "external rules are caller-supplied contracts.",
+    "Error paths follow inputs.completion_control; caught-error names preserve origins. Other implicit errors, custom classes and resource effects remain unchecked.",
+    "finite origin sets; joins lose branch correlation; traces are derivations, not executable paths.",
+    "Selected standard-library models assume standard CPython imports and operations on scalars, bounded dictionaries and immutable dates; standard-library implementation source is outside this check."
+  ],
+  "budget": {
+    "call_depth": 8,
+    "response_bytes": 262144,
+    "steps": 4096,
+    "used": 46
+  },
+  "call_binding": {
+    "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+    "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+    "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+    "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+    "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+    "implicit_exceptions": false,
+    "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+    "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+    "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+    "schema": "fr-call-binding",
+    "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+  },
+  "claim": "possible-value-propagation",
+  "complete": false,
+  "completion": {
+    "may_raise": false,
+    "normal_return": true
+  },
+  "context": "html",
+  "context_basis": "frcb1:4e382a45a678b5ccdff77c391f6f2f3e4e27965a0694b6da4fd39ecc8425bdd2",
+  "control_flow": {
+    "moved/customer.py::customer_entry": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "entry",
+          "to": 2
+        }
+      ],
+      "entry": 3,
+      "exceptional_exit": 1,
+      "function": "moved/customer.py::customer_entry",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+              "id": "fro1:5945d9ec421b251068b81767aeab488cd97185b883f70b91bbb89334dc48a15f",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 50,
+                    "line": 5
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 5
+                  }
+                },
+                "span": {
+                  "end": 134,
+                  "start": 89
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+              "id": "fro1:461f608fb26e2d5f5ba9372f67791ca623af9f87f948c28166ef9e7588d33376",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 50,
+                    "line": 5
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 4
+                  }
+                },
+                "span": {
+                  "end": 134,
+                  "start": 63
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    },
+    "moved/customer.py::maybe_text": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "true",
+          "to": 2
+        },
+        {
+          "from": 3,
+          "rule": "false",
+          "to": 0
+        },
+        {
+          "from": 4,
+          "rule": "entry",
+          "to": 3
+        }
+      ],
+      "entry": 4,
+      "exceptional_exit": 1,
+      "function": "moved/customer.py::maybe_text",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+              "id": "fro1:b64c1843c76db1e4708cad75000758ab83588da298c48620a9e96c5c4a1a7ec3",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 26,
+                    "line": 3
+                  },
+                  "start": {
+                    "col": 9,
+                    "line": 3
+                  }
+                },
+                "span": {
+                  "end": 62,
+                  "start": 45
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "condition",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+              "id": "fro1:b2a8e2845a1736229ba5d270043033ff82a6128b0cda2236297e099597e42191",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 13,
+                    "line": 2
+                  },
+                  "start": {
+                    "col": 8,
+                    "line": 2
+                  }
+                },
+                "span": {
+                  "end": 35,
+                  "start": 30
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 4,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+              "id": "fro1:ecd9af749b5e848e931e78e68330f067e538c5ea5a8399c2ffbac8b757b0df27",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 26,
+                    "line": 3
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 1
+                  }
+                },
+                "span": {
+                  "end": 62,
+                  "start": 0
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    }
+  },
+  "coverage": {
+    "architecture": "not inferred",
+    "files_by_gap": {},
+    "hierarchy": "directories and lexical spans",
+    "indexed_files": 2,
+    "manifests": {
+      "discovered": 0,
+      "ecosystems": 4,
+      "gaps": 0,
+      "parsed": 0,
+      "scope": "selected scan root"
+    },
+    "max_file_bytes": 4194304,
+    "respect_ignore": true,
+    "skipped_files": 0,
+    "skipped_symlinks": 0,
+    "unresolved_references": 4,
+    "unsupported_files": 0
+  },
+  "cutoffs": [
+    "string-receiver-unchecked"
+  ],
+  "effect_limits": [
+    {
+      "kind": "dynamic-call",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:821d074dcb278ba3bacceb2369843d2bacd1bf498ef5b7b8e58eacb596516810",
+        "location": {
+          "range": {
+            "end": {
+              "col": 49,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 133,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "unchecked-effect"
+      },
+      "reason": "This check cannot establish a plain-str receiver; an object may replace this method."
+    }
+  ],
+  "events": [
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:cf777d22a07861b947809345dee2ed0c6e2b7aa043df6ac6a3cc2e7ee117275d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 1,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 63
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:7ba1407bf379840fe28b240588e6b45817c0e1f3bc2a13e4ac35c1cf07195621",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 89
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:fa768e1d319dcfab40b87ae63dd2c9c2a38d21eecb860d65e66e4345e93f99ab",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 12,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 96
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:1ec6f07543b88f62e2bdc8d66d92bc3dcd6d9881a08f9bf2ff5bed40c5678b08",
+        "location": {
+          "range": {
+            "end": {
+              "col": 49,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 133,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:cf777d22a07861b947809345dee2ed0c6e2b7aa043df6ac6a3cc2e7ee117275d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 1,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 63
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:7ba1407bf379840fe28b240588e6b45817c0e1f3bc2a13e4ac35c1cf07195621",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 89
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:fa768e1d319dcfab40b87ae63dd2c9c2a38d21eecb860d65e66e4345e93f99ab",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 12,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 96
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:1ec6f07543b88f62e2bdc8d66d92bc3dcd6d9881a08f9bf2ff5bed40c5678b08",
+        "location": {
+          "range": {
+            "end": {
+              "col": 49,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 133,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:a9b1894cb75b31ddf0ccc231591d096c35df08f44b633e9a043cde90db73f81a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 1,
+              "line": 1
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 0
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:5bfb8fff5c2de9576fb02342c9139cbcba5370cd4e2f49809e1f2226b3445f4e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:130834fbd421288d72df6f22c4e339496862f1606119949bf87ff9295f40f35f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:83d76012513fa71367debfc48e0bcdc6c458260654fc845e90f46d714df7591d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 9,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 45
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:3012483c5b4e1ab3400f19d830ac11a7d4078596103b5d273c4e2a6666d3487a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 16,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 52
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 3
+            },
+            "start": {
+              "col": 20,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 61,
+            "start": 56
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:cf777d22a07861b947809345dee2ed0c6e2b7aa043df6ac6a3cc2e7ee117275d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 1,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 63
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:7ba1407bf379840fe28b240588e6b45817c0e1f3bc2a13e4ac35c1cf07195621",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 89
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:fa768e1d319dcfab40b87ae63dd2c9c2a38d21eecb860d65e66e4345e93f99ab",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 12,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 96
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:1ec6f07543b88f62e2bdc8d66d92bc3dcd6d9881a08f9bf2ff5bed40c5678b08",
+        "location": {
+          "range": {
+            "end": {
+              "col": 49,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 133,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:a9b1894cb75b31ddf0ccc231591d096c35df08f44b633e9a043cde90db73f81a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 1,
+              "line": 1
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 0
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:5bfb8fff5c2de9576fb02342c9139cbcba5370cd4e2f49809e1f2226b3445f4e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:130834fbd421288d72df6f22c4e339496862f1606119949bf87ff9295f40f35f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:83d76012513fa71367debfc48e0bcdc6c458260654fc845e90f46d714df7591d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 9,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 45
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:3012483c5b4e1ab3400f19d830ac11a7d4078596103b5d273c4e2a6666d3487a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 16,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 52
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 3
+            },
+            "start": {
+              "col": 20,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 61,
+            "start": 56
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:cf777d22a07861b947809345dee2ed0c6e2b7aa043df6ac6a3cc2e7ee117275d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 1,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 63
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:7ba1407bf379840fe28b240588e6b45817c0e1f3bc2a13e4ac35c1cf07195621",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 89
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:fa768e1d319dcfab40b87ae63dd2c9c2a38d21eecb860d65e66e4345e93f99ab",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 12,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 96
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:1ec6f07543b88f62e2bdc8d66d92bc3dcd6d9881a08f9bf2ff5bed40c5678b08",
+        "location": {
+          "range": {
+            "end": {
+              "col": 49,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 133,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:f311b60a7a4a9cc0527638741d3bcfc079942c02f825a8cb7497cc7b32f8370a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 5
+            },
+            "start": {
+              "col": 17,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 125,
+            "start": 101
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::customer_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:a803ef01e727af563eab140e59b64cb13aff0f98289b0c2be68cc049ea7a0771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 40,
+              "line": 5
+            },
+            "start": {
+              "col": 28,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 124,
+            "start": 112
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:a9b1894cb75b31ddf0ccc231591d096c35df08f44b633e9a043cde90db73f81a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 1,
+              "line": 1
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 0
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:5bfb8fff5c2de9576fb02342c9139cbcba5370cd4e2f49809e1f2226b3445f4e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:130834fbd421288d72df6f22c4e339496862f1606119949bf87ff9295f40f35f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 2
+            },
+            "start": {
+              "col": 8,
+              "line": 2
+            }
+          },
+          "span": {
+            "end": 35,
+            "start": 30
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:83d76012513fa71367debfc48e0bcdc6c458260654fc845e90f46d714df7591d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 9,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 45
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:3012483c5b4e1ab3400f19d830ac11a7d4078596103b5d273c4e2a6666d3487a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 3
+            },
+            "start": {
+              "col": 16,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 62,
+            "start": 52
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved/customer.py::maybe_text",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+        "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 3
+            },
+            "start": {
+              "col": 20,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 61,
+            "start": 56
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "use"
+      }
+    }
+  ],
+  "exceptional_returns": {},
+  "execution": {
+    "analysis_steps": 46,
+    "kind": "analyzed",
+    "reason": "no-retained-result"
+  },
+  "expression_control": {
+    "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+    "comparisons": "ordered operands; each comparison result may be true or false.",
+    "effects": "join normal, sink and explicit-raise alternatives.",
+    "evaluation": "left-to-right; each operand once per expression transfer.",
+    "path_feasibility": false,
+    "schema": "fr-expression-control",
+    "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+    "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+  },
+  "function_summaries": {
+    "claim": "may-value derivations in the declared model; neither feasible paths nor runtime termination.",
+    "context": "symbolic explicit parameters; bind each call independently and fill omitted immutable scalar defaults.",
+    "converged": true,
+    "effects": "Scalar returns, sinks and modeled raises. Known list arguments use bounded context-specific helper evaluation.",
+    "enabled": true,
+    "function_limit": 64,
+    "functions": {
+      "moved/customer.py::customer_entry": {
+        "callees": [
+          "moved/customer.py::maybe_text"
+        ],
+        "evaluations": 4,
+        "exceptional_returns": {},
+        "may_raise": false,
+        "normal_return": true,
+        "parameters": [],
+        "returns": {
+          "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                "id": "fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 40,
+                      "line": 5
+                    },
+                    "start": {
+                      "col": 28,
+                      "line": 5
+                    }
+                  },
+                  "span": {
+                    "end": 124,
+                    "start": 112
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "source"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 21,
+                      "line": 1
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 1
+                    }
+                  },
+                  "span": {
+                    "end": 20,
+                    "start": 15
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                "id": "fro1:cf1e38479d3d13af315a929069151728135aeaf4c4de88ab57d223f406748dc3",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 21,
+                      "line": 1
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 1
+                    }
+                  },
+                  "span": {
+                    "end": 20,
+                    "start": 15
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 25,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 20,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 61,
+                    "start": 56
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:6b904e3dd74dbef1e69afec43929f3578b1a6a7ffa6cd894f5f8a29fe9ab35f4",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 26,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 62,
+                    "start": 52
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:afc011f2c2a37e0cf7fbdabf43f8a596f593d0ce30c5821e5dbd402a05cfdfff",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 26,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 62,
+                    "start": 45
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "return"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                "id": "fro1:e3176bcf0fbe6d31e758c5ef767010d9c64e86ea15a1e37e55caf3a847cde9a1",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 41,
+                      "line": 5
+                    },
+                    "start": {
+                      "col": 17,
+                      "line": 5
+                    }
+                  },
+                  "span": {
+                    "end": 125,
+                    "start": 101
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "call-result"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                "id": "fro1:0373d99f50e2c496f90d595948e8e336f5c6c971ad57c409aad302d097b33005",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 50,
+                      "line": 5
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 5
+                    }
+                  },
+                  "span": {
+                    "end": 134,
+                    "start": 89
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "return"
+              }
+            ],
+            "origin": "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+          }
+        },
+        "signature": [],
+        "sinks": {
+          "fro1:df9626bfe41cb3923de69bea9bef8590f68a7cd68c2cb5e053c5f328be25dbd7": {
+            "flow": {
+              "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5": {
+                "occurrences": [
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                    "id": "fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 40,
+                          "line": 5
+                        },
+                        "start": {
+                          "col": 28,
+                          "line": 5
+                        }
+                      },
+                      "span": {
+                        "end": 124,
+                        "start": 112
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "source"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                    "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 21,
+                          "line": 1
+                        },
+                        "start": {
+                          "col": 16,
+                          "line": 1
+                        }
+                      },
+                      "span": {
+                        "end": 20,
+                        "start": 15
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "summary-parameter"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                    "id": "fro1:cf1e38479d3d13af315a929069151728135aeaf4c4de88ab57d223f406748dc3",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 21,
+                          "line": 1
+                        },
+                        "start": {
+                          "col": 16,
+                          "line": 1
+                        }
+                      },
+                      "span": {
+                        "end": 20,
+                        "start": 15
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "parameter"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                    "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 25,
+                          "line": 3
+                        },
+                        "start": {
+                          "col": 20,
+                          "line": 3
+                        }
+                      },
+                      "span": {
+                        "end": 61,
+                        "start": 56
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "use"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                    "id": "fro1:6b904e3dd74dbef1e69afec43929f3578b1a6a7ffa6cd894f5f8a29fe9ab35f4",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 26,
+                          "line": 3
+                        },
+                        "start": {
+                          "col": 16,
+                          "line": 3
+                        }
+                      },
+                      "span": {
+                        "end": 62,
+                        "start": 52
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "standard-call-result"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                    "id": "fro1:afc011f2c2a37e0cf7fbdabf43f8a596f593d0ce30c5821e5dbd402a05cfdfff",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 26,
+                          "line": 3
+                        },
+                        "start": {
+                          "col": 9,
+                          "line": 3
+                        }
+                      },
+                      "span": {
+                        "end": 62,
+                        "start": 45
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "return"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                    "id": "fro1:e3176bcf0fbe6d31e758c5ef767010d9c64e86ea15a1e37e55caf3a847cde9a1",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 41,
+                          "line": 5
+                        },
+                        "start": {
+                          "col": 17,
+                          "line": 5
+                        }
+                      },
+                      "span": {
+                        "end": 125,
+                        "start": 101
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "call-result"
+                  },
+                  {
+                    "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+                    "id": "fro1:df9626bfe41cb3923de69bea9bef8590f68a7cd68c2cb5e053c5f328be25dbd7",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 50,
+                          "line": 5
+                        },
+                        "start": {
+                          "col": 12,
+                          "line": 5
+                        }
+                      },
+                      "span": {
+                        "end": 134,
+                        "start": 96
+                      }
+                    },
+                    "path": "moved/customer.py",
+                    "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                    "role": "sink"
+                  }
+                ],
+                "origin": "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+              }
+            },
+            "sink": "emit",
+            "site": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+              "id": "fro1:df9626bfe41cb3923de69bea9bef8590f68a7cd68c2cb5e053c5f328be25dbd7",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 50,
+                    "line": 5
+                  },
+                  "start": {
+                    "col": 12,
+                    "line": 5
+                  }
+                },
+                "span": {
+                  "end": 134,
+                  "start": 96
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "sink"
+            }
+          }
+        }
+      },
+      "moved/customer.py::maybe_text": {
+        "callees": [],
+        "evaluations": 3,
+        "exceptional_returns": {},
+        "may_raise": false,
+        "normal_return": true,
+        "parameters": [
+          "argument:moved/customer.py::maybe_text:0"
+        ],
+        "returns": {
+          "argument:moved/customer.py::maybe_text:0": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 21,
+                      "line": 1
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 1
+                    }
+                  },
+                  "span": {
+                    "end": 20,
+                    "start": 15
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+                "id": "fro1:cf1e38479d3d13af315a929069151728135aeaf4c4de88ab57d223f406748dc3",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 21,
+                      "line": 1
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 1
+                    }
+                  },
+                  "span": {
+                    "end": 20,
+                    "start": 15
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 25,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 20,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 61,
+                    "start": 56
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:6b904e3dd74dbef1e69afec43929f3578b1a6a7ffa6cd894f5f8a29fe9ab35f4",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 26,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 62,
+                    "start": 52
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+                "id": "fro1:afc011f2c2a37e0cf7fbdabf43f8a596f593d0ce30c5821e5dbd402a05cfdfff",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 26,
+                      "line": 3
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 3
+                    }
+                  },
+                  "span": {
+                    "end": 62,
+                    "start": 45
+                  }
+                },
+                "path": "moved/customer.py",
+                "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+                "role": "return"
+              }
+            ],
+            "origin": "argument:moved/customer.py::maybe_text:0"
+          }
+        },
+        "signature": [
+          {
+            "default": null,
+            "kind": "positional-or-keyword",
+            "name": "value",
+            "site": {
+              "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+              "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 21,
+                    "line": 1
+                  },
+                  "start": {
+                    "col": 16,
+                    "line": 1
+                  }
+                },
+                "span": {
+                  "end": 20,
+                  "start": 15
+                }
+              },
+              "path": "moved/customer.py",
+              "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+              "role": "summary-parameter"
+            }
+          }
+        ],
+        "sinks": {}
+      }
+    },
+    "mutation_authority": false,
+    "recursion": "monotone least fixed point over finite origin and effect sets.",
+    "rounds": 4,
+    "schema": "fr-function-summaries"
+  },
+  "handle_prefix": "frp1:b039a599f3556969a5f20cc98e01d0ad:",
+  "initialization": {
+    "by_file": {},
+    "omitted": 0,
+    "sites": []
+  },
+  "input_digest": "775cdccdae073370a9a2cb3b1c18731cc3f5cb692dbdee7e6e66c0a1fa81ca8d",
+  "inputs": {
+    "analyzer": "2c371158c11bc6150cdefdb19208f2cf93f6e428203367b1db097c59041c91a5",
+    "assignment_control": {
+      "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+      "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+      "evaluation": "Evaluate the RHS once before writing targets.",
+      "implicit_exceptions": false,
+      "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+      "schema": "fr-scalar-assignment"
+    },
+    "budget": {
+      "bytes": 262144,
+      "depth": 8,
+      "steps": 4096
+    },
+    "call_binding": {
+      "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+      "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+      "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+      "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+      "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+      "implicit_exceptions": false,
+      "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+      "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+      "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+      "schema": "fr-call-binding",
+      "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+    },
+    "completion_control": {
+      "block_limit": 512,
+      "classes": [
+        "IndexError",
+        "KeyError",
+        "LookupError",
+        "ValueError",
+        "TypeError",
+        "RuntimeError",
+        "Exception",
+        "BaseException"
+      ],
+      "except": "Ordered builtin handlers; delete local error names on exit.",
+      "finally": "Capture values before cleanup; nested cleanup may replace exits.",
+      "handler_nodes": 128,
+      "implicit_exceptions": false,
+      "integer_conversion": "Known-string base-ten conversion may raise ValueError.",
+      "list_errors": "Known bounds: IndexError; zero step or extended-slice length mismatch: ValueError. Retain earlier mutations.",
+      "local_call_raises": true,
+      "reraise": "Lexically active known error.",
+      "schema": "fr-scalar-completion"
+    },
+    "configuration": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "context": "html",
+    "dependency_scope": "static module closure, import candidates including missing paths, configuration, rules and analyzer.",
+    "expression_control": {
+      "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+      "comparisons": "ordered operands; each comparison result may be true or false.",
+      "effects": "join normal, sink and explicit-raise alternatives.",
+      "evaluation": "left-to-right; each operand once per expression transfer.",
+      "path_feasibility": false,
+      "schema": "fr-expression-control",
+      "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+      "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+    },
+    "modules": {
+      "complete": true,
+      "cutoffs": [],
+      "entry": {
+        "admitted": true,
+        "candidates": {
+          "moved": {
+            "status": "directory"
+          },
+          "moved.py": {
+            "status": "missing"
+          },
+          "moved.pyi": {
+            "status": "missing"
+          },
+          "moved/__init__.py": {
+            "status": "missing"
+          },
+          "moved/__init__.pyi": {
+            "status": "missing"
+          },
+          "moved/customer": {
+            "status": "missing"
+          },
+          "moved/customer.py": {
+            "digest": "b4794955cae249845c762ccc2c76fc6073415f112c1e87e8a816e0cce94e7cfd",
+            "status": "source"
+          },
+          "moved/customer.pyi": {
+            "status": "missing"
+          },
+          "moved/customer/__init__.py": {
+            "status": "missing"
+          },
+          "moved/customer/__init__.pyi": {
+            "status": "missing"
+          }
+        },
+        "module": "moved.customer",
+        "namespaces": [
+          "moved"
+        ],
+        "opaque_candidates": [],
+        "packages": [],
+        "target": "moved/customer.py"
+      },
+      "files": {
+        "moved/customer.py": "b4794955cae249845c762ccc2c76fc6073415f112c1e87e8a816e0cce94e7cfd"
+      },
+      "function_aliases": [],
+      "limits": {
+        "binding_chain": 16,
+        "imports": 128,
+        "module_components": 16,
+        "modules": 16,
+        "names_per_import": 128,
+        "source_bytes": 262144
+      },
+      "lookups": [],
+      "metadata_imports": [],
+      "namespaces": [
+        "moved"
+      ],
+      "policy": "Single-root modules/packages; local from-import names share a provider search. Child searches use the same budget. Explicit standard model bindings each use one lookup and require absent local candidates. Proved missing sibling imports may select literal metadata handlers. Unused plain module attribute hooks defer; required missing-member hooks stay unchecked. Cycles require available names in execution order. Supported future directives need absent local __future__ candidates. Imported non-entry modules may omit one exact main guard without other __name__ uses or alternatives. Dynamic imports, merged namespaces and search paths stay unchecked.",
+      "schema": "fr-flow-modules",
+      "standard_imports": [],
+      "standard_library": {
+        "boundary": "Standard CPython library and builtins, scalars, bounded dictionaries and immutable dates; no replacement import hooks, monkey patching or overloaded protocols. Known-string base-ten integer conversion has a possible ValueError path; other implicit exceptions remain unchecked.",
+        "calls": "Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.",
+        "imports": "Explicit selected standard modules; competing local source, package, stub, directory, bytecode and extension candidates must be absent, including transitive standard-library names.",
+        "modules": {
+          "builtins": [
+            "abs",
+            "int",
+            "float",
+            "str",
+            "bool",
+            "round",
+            "min",
+            "max",
+            "ValueError",
+            "IndexError",
+            "KeyError",
+            "dict",
+            "list",
+            "tuple",
+            "LookupError",
+            "TypeError",
+            "RuntimeError",
+            "Exception",
+            "BaseException"
+          ]
+        },
+        "namespace_digest": "d566d3f7ccca2afddbade52d5b5afb71254a383076b78a995dcbc9430b422eb7",
+        "runtime": "CPython 3.14.8",
+        "schema": "fr-python-standard-library",
+        "string_methods": {
+          "arguments": "Positional text arguments only; stripping also accepts None, and replacement counts require literal integers.",
+          "boundary": "Unknown receivers, expanded arguments and unsupported signatures remain incomplete. These calls do not establish runtime exception safety.",
+          "evaluation": "Receiver once, then arguments left-to-right; preserve all possible origins without mutating the receiver.",
+          "methods": [
+            [
+              "lower",
+              0,
+              0
+            ],
+            [
+              "upper",
+              0,
+              0
+            ],
+            [
+              "casefold",
+              0,
+              0
+            ],
+            [
+              "capitalize",
+              0,
+              0
+            ],
+            [
+              "swapcase",
+              0,
+              0
+            ],
+            [
+              "title",
+              0,
+              0
+            ],
+            [
+              "strip",
+              0,
+              1
+            ],
+            [
+              "lstrip",
+              0,
+              1
+            ],
+            [
+              "rstrip",
+              0,
+              1
+            ],
+            [
+              "removeprefix",
+              1,
+              1
+            ],
+            [
+              "removesuffix",
+              1,
+              1
+            ],
+            [
+              "replace",
+              2,
+              3
+            ]
+          ],
+          "receiver": "Plain str from literals, checked str conversions, local bindings and normal helper summaries; annotations do not establish runtime types.",
+          "receiver_nodes": 128
+        }
+      },
+      "standard_shadowing": [],
+      "value_aliases": [],
+      "value_bindings": []
+    },
+    "rule_file": "rules.json",
+    "rules": "00dab7b0bf7938ed020d4229afeab234b0b663d8bca8f7bc6d43c1cf6145abec",
+    "selection": {
+      "name": "customer_entry",
+      "span": {
+        "end": 134,
+        "start": 63
+      }
+    },
+    "source": {
+      "digest": "b4794955cae249845c762ccc2c76fc6073415f112c1e87e8a816e0cce94e7cfd",
+      "path": "moved/customer.py"
+    },
+    "summary_mode": true
+  },
+  "origins": {
+    "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5": {
+      "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+      "id": "fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5",
+      "location": {
+        "range": {
+          "end": {
+            "col": 40,
+            "line": 5
+          },
+          "start": {
+            "col": 28,
+            "line": 5
+          }
+        },
+        "span": {
+          "end": 124,
+          "start": 112
+        }
+      },
+      "path": "moved/customer.py",
+      "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+      "role": "source"
+    }
+  },
+  "returns": {
+    "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5": {
+      "occurrences": [
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+          "id": "fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5",
+          "location": {
+            "range": {
+              "end": {
+                "col": 40,
+                "line": 5
+              },
+              "start": {
+                "col": 28,
+                "line": 5
+              }
+            },
+            "span": {
+              "end": 124,
+              "start": 112
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "source"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+          "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+          "location": {
+            "range": {
+              "end": {
+                "col": 21,
+                "line": 1
+              },
+              "start": {
+                "col": 16,
+                "line": 1
+              }
+            },
+            "span": {
+              "end": 20,
+              "start": 15
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "summary-parameter"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+          "id": "fro1:cf1e38479d3d13af315a929069151728135aeaf4c4de88ab57d223f406748dc3",
+          "location": {
+            "range": {
+              "end": {
+                "col": 21,
+                "line": 1
+              },
+              "start": {
+                "col": 16,
+                "line": 1
+              }
+            },
+            "span": {
+              "end": 20,
+              "start": 15
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "parameter"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+          "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+          "location": {
+            "range": {
+              "end": {
+                "col": 25,
+                "line": 3
+              },
+              "start": {
+                "col": 20,
+                "line": 3
+              }
+            },
+            "span": {
+              "end": 61,
+              "start": 56
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "use"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+          "id": "fro1:6b904e3dd74dbef1e69afec43929f3578b1a6a7ffa6cd894f5f8a29fe9ab35f4",
+          "location": {
+            "range": {
+              "end": {
+                "col": 26,
+                "line": 3
+              },
+              "start": {
+                "col": 16,
+                "line": 3
+              }
+            },
+            "span": {
+              "end": 62,
+              "start": 52
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "standard-call-result"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+          "id": "fro1:afc011f2c2a37e0cf7fbdabf43f8a596f593d0ce30c5821e5dbd402a05cfdfff",
+          "location": {
+            "range": {
+              "end": {
+                "col": 26,
+                "line": 3
+              },
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            },
+            "span": {
+              "end": 62,
+              "start": 45
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "return"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+          "id": "fro1:e3176bcf0fbe6d31e758c5ef767010d9c64e86ea15a1e37e55caf3a847cde9a1",
+          "location": {
+            "range": {
+              "end": {
+                "col": 41,
+                "line": 5
+              },
+              "start": {
+                "col": 17,
+                "line": 5
+              }
+            },
+            "span": {
+              "end": 125,
+              "start": 101
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "call-result"
+        },
+        {
+          "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+          "id": "fro1:0373d99f50e2c496f90d595948e8e336f5c6c971ad57c409aad302d097b33005",
+          "location": {
+            "range": {
+              "end": {
+                "col": 50,
+                "line": 5
+              },
+              "start": {
+                "col": 5,
+                "line": 5
+              }
+            },
+            "span": {
+              "end": 134,
+              "start": 89
+            }
+          },
+          "path": "moved/customer.py",
+          "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+          "role": "return"
+        }
+      ],
+      "origin": "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+    }
+  },
+  "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+  "rules_digest": "00dab7b0bf7938ed020d4229afeab234b0b663d8bca8f7bc6d43c1cf6145abec",
+  "runtime_effects": {
+    "complete_means": "The value model finished. Shared mutation covers bounded local lists and helpers with checked argument binding. Arbitrary objects and runtime exception safety remain unchecked.",
+    "exception_safety_established": false,
+    "shared_mutable_values_supported": true
+  },
+  "schema": "fr-dataflow-1",
+  "scope": "selected function and static workspace-local module/package closure.",
+  "semantics": "python-scalar-summaries",
+  "summaries": [
+    {
+      "block_visits": 2,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::customer_entry",
+      "inputs": [],
+      "return_origins": []
+    },
+    {
+      "block_visits": 2,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::customer_entry",
+      "inputs": [],
+      "return_origins": []
+    },
+    {
+      "block_visits": 4,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::maybe_text",
+      "inputs": [
+        [
+          "argument:moved/customer.py::maybe_text:0"
+        ]
+      ],
+      "return_origins": [
+        "argument:moved/customer.py::maybe_text:0"
+      ]
+    },
+    {
+      "block_visits": 3,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::customer_entry",
+      "inputs": [],
+      "return_origins": [
+        "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+      ]
+    },
+    {
+      "block_visits": 4,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::maybe_text",
+      "inputs": [
+        [
+          "argument:moved/customer.py::maybe_text:0"
+        ]
+      ],
+      "return_origins": [
+        "argument:moved/customer.py::maybe_text:0"
+      ]
+    },
+    {
+      "block_visits": 3,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::customer_entry",
+      "inputs": [],
+      "return_origins": [
+        "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+      ]
+    },
+    {
+      "block_visits": 4,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved/customer.py::maybe_text",
+      "inputs": [
+        [
+          "argument:moved/customer.py::maybe_text:0"
+        ]
+      ],
+      "return_origins": [
+        "argument:moved/customer.py::maybe_text:0"
+      ]
+    }
+  ],
+  "target": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+  "witnesses": [
+    {
+      "claim": "possible-value-propagation; path feasibility unchecked.",
+      "context": "html",
+      "rules": "text-flow",
+      "sink": "emit",
+      "site": {
+        "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+        "id": "fro1:df9626bfe41cb3923de69bea9bef8590f68a7cd68c2cb5e053c5f328be25dbd7",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 5
+            },
+            "start": {
+              "col": 12,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 134,
+            "start": 96
+          }
+        },
+        "path": "moved/customer.py",
+        "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+        "role": "sink"
+      },
+      "trace": {
+        "occurrences": [
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+            "id": "fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 40,
+                  "line": 5
+                },
+                "start": {
+                  "col": 28,
+                  "line": 5
+                }
+              },
+              "span": {
+                "end": 124,
+                "start": 112
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "source"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+            "id": "fro1:c5ce8c48913809e7d4336959f10a580ddbfd23346c55d3d4ba3fa860ba75522a",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 21,
+                  "line": 1
+                },
+                "start": {
+                  "col": 16,
+                  "line": 1
+                }
+              },
+              "span": {
+                "end": 20,
+                "start": 15
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "summary-parameter"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:4",
+            "id": "fro1:cf1e38479d3d13af315a929069151728135aeaf4c4de88ab57d223f406748dc3",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 21,
+                  "line": 1
+                },
+                "start": {
+                  "col": 16,
+                  "line": 1
+                }
+              },
+              "span": {
+                "end": 20,
+                "start": 15
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "parameter"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+            "id": "fro1:e9818fe2f92baefa02e2e223b5e11ebd5fd90010890d78ed796ae8d304c9807c",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 25,
+                  "line": 3
+                },
+                "start": {
+                  "col": 20,
+                  "line": 3
+                }
+              },
+              "span": {
+                "end": 61,
+                "start": 56
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "use"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+            "id": "fro1:6b904e3dd74dbef1e69afec43929f3578b1a6a7ffa6cd894f5f8a29fe9ab35f4",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 26,
+                  "line": 3
+                },
+                "start": {
+                  "col": 16,
+                  "line": 3
+                }
+              },
+              "span": {
+                "end": 62,
+                "start": 52
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "standard-call-result"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:3",
+            "id": "fro1:afc011f2c2a37e0cf7fbdabf43f8a596f593d0ce30c5821e5dbd402a05cfdfff",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 26,
+                  "line": 3
+                },
+                "start": {
+                  "col": 9,
+                  "line": 3
+                }
+              },
+              "span": {
+                "end": 62,
+                "start": 45
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "return"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+            "id": "fro1:e3176bcf0fbe6d31e758c5ef767010d9c64e86ea15a1e37e55caf3a847cde9a1",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 41,
+                  "line": 5
+                },
+                "start": {
+                  "col": 17,
+                  "line": 5
+                }
+              },
+              "span": {
+                "end": 125,
+                "start": 101
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "call-result"
+          },
+          {
+            "enclosing": "frp1:b039a599f3556969a5f20cc98e01d0ad:5",
+            "id": "fro1:df9626bfe41cb3923de69bea9bef8590f68a7cd68c2cb5e053c5f328be25dbd7",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 50,
+                  "line": 5
+                },
+                "start": {
+                  "col": 12,
+                  "line": 5
+                }
+              },
+              "span": {
+                "end": 134,
+                "start": 96
+              }
+            },
+            "path": "moved/customer.py",
+            "revision": "b039a599f3556969a5f20cc98e01d0ad99588c33b86d25a50aeddce6c4004f67",
+            "role": "sink"
+          }
+        ],
+        "origin": "text-flow:load_input:fro1:aed96ace3330aa07411a5b7db7d70e9c40afa878c5c44edbb25be1c12cd423f5"
+      }
+    }
+  ]
+}
