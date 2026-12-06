@@ -406,7 +406,15 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         } else {
             if matches!(
                 method.as_str(),
-                "keys" | "values" | "items" | "copy" | "clear" | "get" | "pop" | "popitem" | "setdefault"
+                "keys"
+                    | "values"
+                    | "items"
+                    | "copy"
+                    | "clear"
+                    | "get"
+                    | "pop"
+                    | "popitem"
+                    | "setdefault"
             ) {
                 self.sequence_error(node, env, "TypeError");
             } else {
