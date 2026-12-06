@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('recovery', ROOT / 'tools/recovery-delivery-context.py')
 recovery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recovery)
-REPORT = ROOT / 'tests/agent-eval/results/python-popitem-r4-01102-workflows/recovery-delivery-context.json'
+REPORT = ROOT / 'tests/agent-eval/results/typescript-namespace-r4-01110-workflows/recovery-delivery-context.json'
 
 
 class RecoveryEvidence(unittest.TestCase):
