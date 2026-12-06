@@ -139,3 +139,158 @@ def test_imported_mapping_update_invalidates_cached_answers(tmp_path, module):
     assert changed.witnesses == fresh.witnesses
     for pointer in ('/input_digest', '/completion', '/cutoffs', '/events'):
         assert changed.report.at(pointer) == fresh.report.at(pointer)
+
+
+def pending_workspace(root, helper, body, moved):
+    if moved:
+        package = root / 'dispatch'
+        package.mkdir()
+        (package / '__init__.py').write_text('')
+        path, module, name = package / 'routes.py', 'dispatch.routes', 'finish_work'
+        helper = helper.replace('take_work', name).replace('table', 'queue')
+        body = body.replace('take_work', name)
+    else:
+        path, module, name = root / 'worker.py', 'worker', 'take_work'
+    path.write_text(helper)
+    return path, program(body, f'from {module} import {name}\n')
+
+
+def run_pending_workspace(root, value):
+    import json
+    import subprocess
+    import sys
+
+    driver = (
+        'import json, runpy, sys\n'
+        'sys.path.insert(0, sys.argv[1])\n'
+        'sent = []\n'
+        'def read(): return sys.argv[2]\n'
+        'def send(value): sent.append(value)\n'
+        'namespace = runpy.run_path(sys.argv[1] + "/subject.py", '
+        'init_globals={"read": read, "send": send})\n'
+        'namespace["entry"]()\n'
+        'print(json.dumps(sent))\n'
+    )
+    return json.loads(subprocess.check_output(
+        [sys.executable, '-I', '-B', '-c', driver, str(root), value], text=True, timeout=10,
+    ))
+
+
+def only_pending_witness(report, source, expected):
+    witnesses = report['witnesses']
+    assert len(witnesses) == 1, witnesses
+    site = witnesses[0]['site']
+    assert site['path'] == 'subject.py'
+    span = site['location']['span']
+    assert source.encode()[span['start']:span['end']].decode() == expected
+
+
+@pytest.mark.parametrize('moved', [False, True])
+def test_imported_popitem_returns_the_latest_pair_and_preserves_aliases(tmp_path, moved):
+    helper = 'def take_work(table):\n    return table.popitem()\n'
+    body = ('payload = [read()]\n'
+            'pending = {"older": 0, ("job", 1): payload}\n'
+            'alias = pending\n'
+            'key, item = take_work(pending)\n'
+            'send(key[0])\n'
+            'send(item[0])\n'
+            'item[0] = 0\n'
+            'send(payload[0])\n'
+            'send(alias)')
+    _, source = pending_workspace(tmp_path, helper, body, moved)
+    report = analyze(tmp_path, source)
+    for value in ('Customer A', 'Customer B'):
+        assert run_pending_workspace(tmp_path, value) == ['job', value, 0, {'older': 0}]
+    assert report['complete'], report['cutoffs']
+    only_pending_witness(report, source, 'send(item[0])')
+
+
+@pytest.mark.parametrize('moved', [False, True])
+def test_imported_popitem_failure_preserves_work_and_invalidates_saved_trace(tmp_path, moved):
+    from fr_ir.context import MemoryObjectStore
+    from fr_ir.flow import FlowCache
+    from fr_ir.runtime import FrClient
+    from test_graph_analysis import ROOT
+
+    helper = ('def take_work(table, delivered):\n'
+              '    key, item = table.popitem()\n'
+              '    delivered.append(item)\n'
+              '    table.popitem()\n'
+              '    table.popitem()\n'
+              '    delivered[0] = 0\n')
+    body = ('pending = {"older": 0, "newest": read()}\n'
+            'alias = pending\n'
+            'delivered = []\n'
+            'try:\n'
+            '    take_work(alias, delivered)\n'
+            '    send(read())\n'
+            'except LookupError:\n'
+            '    send(alias)\n'
+            '    send(delivered[0])')
+    path, source = pending_workspace(tmp_path, helper, body, moved)
+    direct = analyze(tmp_path, source)
+    for value in ('Customer A', 'Customer B'):
+        assert run_pending_workspace(tmp_path, value) == [{}, value]
+    assert direct['complete'], direct['cutoffs']
+    assert not direct['completion']['may_raise']
+    only_pending_witness(direct, source, 'send(delivered[0])')
+
+    relative = path.relative_to(tmp_path).as_posix()
+    events = [event for event in direct['events'] if event.get('exception') == 'KeyError']
+    assert events
+    expected = 'queue.popitem()' if moved else 'table.popitem()'
+    # Summary solving can visit a site more than once. Every event must locate
+    # the same certain failure, not an earlier pop or work after the error.
+    locations = set()
+    for event in events:
+        assert event['kind'] == 'sequence-error' and event['certain']
+        occurrence = event['occurrence']
+        location = occurrence['location']
+        span = location['span']
+        selected = path.read_bytes()[span['start']:span['end']].decode()
+        locations.add((occurrence['path'], location['range']['start']['line'], selected))
+    assert locations == {(relative, 5, expected)}
+
+    client = FrClient(tmp_path, executable=str(ROOT / 'target/debug/fr'), max_output_bytes=1048576)
+    cache = FlowCache(MemoryObjectStore())
+
+    def query(selected):
+        handle = client.project('find', 'entry').definition_target().handle
+        return selected.analyze(client, handle, standard_library=('builtins',),
+                                rules=tmp_path / 'rules.json', context='html', steps=4096,
+                                depth=8, max_bytes=1048576, summaries=True, imports=True)
+
+    original = query(cache)
+    assert original.report.at('/complete') and original.witnesses
+    assert query(cache).reused
+    path.write_text(path.read_text().replace('delivered.append(item)', 'delivered.append(0)'))
+    assert run_pending_workspace(tmp_path, 'Customer B') == [{}, 0]
+    changed = query(cache)
+    fresh = query(FlowCache(MemoryObjectStore()))
+    assert not changed.reused and changed.report.at('/complete') and not changed.witnesses
+    assert changed.witnesses == fresh.witnesses
+    for pointer in ('/input_digest', '/completion', '/cutoffs', '/events'):
+        assert changed.report.at(pointer) == fresh.report.at(pointer)
+
+
+@pytest.mark.parametrize('arguments', ['send(read())', 'ignored=send(read())'])
+def test_popitem_checks_arguments_after_their_side_effects(tmp_path, arguments):
+    source = program('values = {"token": read()}\ntry:\n'
+                     f'    values.popitem({arguments})\n'
+                     'except TypeError:\n    send(values["token"])')
+    assert execute(source, 'Customer') == ['Customer', 'Customer']
+    report = analyze(tmp_path, source)
+    assert report['complete'], report['cutoffs']
+    assert len(report['witnesses']) == 2
+
+
+def test_popitem_refuses_to_guess_an_uncertain_insertion_order(tmp_path):
+    source = program('values = {}\nif read():\n'
+                     '    values["first"] = 0\n    values["second"] = read()\n'
+                     'else:\n    values["second"] = read()\n    values["first"] = 0\n'
+                     'key, value = values.popitem()\nsend(value)')
+    assert execute(source, 'Customer') == ['Customer']
+    assert execute(source, '') == ['0']
+    report = analyze(tmp_path, source)
+    assert not report['complete']
+    assert 'dictionary-shape-unchecked' in report['cutoffs']

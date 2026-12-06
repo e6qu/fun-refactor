@@ -182,7 +182,7 @@ fn retained_correspondence_acceptance_matches_its_inputs() {
         .args([
             "tools/correspondence-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/qualification-46488253224-resumable-correspondence/result.json",
+            "tests/agent-eval/results/python-popitem-r4-01102-resumable-correspondence/result.json",
         ])
         .output()
         .unwrap();
