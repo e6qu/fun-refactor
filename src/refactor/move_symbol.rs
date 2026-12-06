@@ -11,6 +11,8 @@ use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+mod typescript_namespace;
+
 /// A move worked out but not applied.
 #[derive(Debug)]
 pub struct MovePlan {
@@ -174,7 +176,8 @@ fn re_exporting_files(index: &Index, sym: &Symbol) -> Vec<PathBuf> {
                         .is_some_and(|target| target == sym.file)
                     // A star hands on whatever the file exports, so it hands on this too.
                     && (import.names.iter().any(|n| n.local == sym.name)
-                        || re_exports_everything(info, import))
+                        || re_exports_everything(info, import)
+                        || (sym.exported && re_exports_under_one_name(import)))
             })
         })
         .map(|(path, _)| path.clone())
@@ -396,8 +399,10 @@ fn move_by_relative_import(index: &Index, sym: &Symbol, destination: &Path) -> R
     // A barrel exports the symbol from the file it is leaving: `export { width } from
     // "./holder"`.
     let barrels = re_exporting_files(index, sym);
-
     let source = crate::vfs::read_to_string(&sym.file)?;
+    if let Some(plan) = typescript_namespace::plan(index, sym, destination, &source, &barrels)? {
+        return Ok(plan);
+    }
     let removal = whole_lines(&source, sym.full_span);
     let moved_text = removal.text(&source).to_string();
 
