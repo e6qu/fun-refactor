@@ -46,9 +46,9 @@ Builds, dependency installation and initial downloads remain separate in raw rep
 
 | Project | Previous saved | Current saved | Change | Previous fresh | Current fresh | Current saved overhead versus fresh |
 |---|---:|---:|---:|---:|---:|---:|
-| boltons | 2.419 | 2.410 | -0.3% | 2.341 | 2.355 | +2.3% |
-| glob | 1.058 | 1.011 | -4.4% | 0.861 | 0.876 | +15.4% |
-| jmespath | 1.334 | 1.234 | -7.5% | 1.027 | 1.037 | +18.9% |
+| boltons | 3.421 | 3.412 | -0.2% | 3.288 | 3.338 | +2.2% |
+| glob | 1.559 | 1.478 | -5.2% | 1.237 | 1.256 | +17.7% |
+| jmespath | 2.024 | 1.845 | -8.8% | 1.483 | 1.503 | +22.8% |
 
 Negative change means less time than the previous saved approach.
 Positive overhead means saving costs more than asking again with the current SDK.
@@ -75,12 +75,12 @@ One KiB is 1,024 bytes. One MiB is 1,048,576 bytes.
 
 | Project / SDK | Unchanged reuse seconds | Request CPU seconds | Largest observed memory MiB | Edits with no memory sample | Final saved KiB |
 |---|---:|---:|---:|---:|---:|
-| boltons / previous | 0.186 | 2.339 | 81.0 | 0 | 204.1 |
-| boltons / current | 0.188 | 2.332 | 81.6 | 0 | 204.1 |
-| glob / previous | 0.190 | 0.986 | 53.2 | 0 | 520.1 |
-| glob / current | 0.194 | 0.941 | 53.4 | 0 | 520.1 |
-| jmespath / previous | 0.213 | 1.245 | 61.0 | 0 | 872.1 |
-| jmespath / current | 0.217 | 1.152 | 61.6 | 0 | 872.1 |
+| boltons / previous | 0.282 | 3.296 | 88.0 | 0 | 204.1 |
+| boltons / current | 0.286 | 3.284 | 88.7 | 0 | 204.1 |
+| glob / previous | 0.291 | 1.449 | 54.6 | 0 | 520.1 |
+| glob / current | 0.295 | 1.367 | 54.1 | 0 | 520.1 |
+| jmespath / previous | 0.335 | 1.883 | 57.5 | 0 | 872.1 |
+| jmespath / current | 0.342 | 1.718 | 59.1 | 0 | 872.1 |
 
 ## What the checks establish
 
@@ -102,4 +102,4 @@ These scripted requests establish no general agent, model-token or billing savin
 All projects are familiar. The original first JMESPath result remains unchanged and separately audited.
 The earlier storage and hashing comparisons remain unchanged and are audited beside their measured code.
 
-[Measurements and raw archives](../tests/agent-eval/distinct-answer-hashing-47703084624/record.json) | [Authenticated profiles and workflow steps](../tests/agent-eval/distinct-answer-hashing-47703084624/publication.json) | [Before the memory-lifetime fix](distinct-answer-hashing-release-results.md) | [First distinct-piece comparison](distinct-answer-hashing-first-results.md) | [Previous storage comparison](batched-answer-storage.md) | [Earlier hashing comparison](saved-answer-improvement.md)
+[Measurements and raw archives](../tests/agent-eval/distinct-answer-hashing-47756193945/record.json) | [Authenticated profiles and workflow steps](../tests/agent-eval/distinct-answer-hashing-47756193945/publication.json) | [Before the memory-lifetime fix](distinct-answer-hashing-release-results.md) | [First distinct-piece comparison](distinct-answer-hashing-first-results.md) | [Previous storage comparison](batched-answer-storage.md) | [Earlier hashing comparison](saved-answer-improvement.md)
