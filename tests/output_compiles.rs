@@ -379,6 +379,194 @@ fn moving_out_from_under_a_star_barrel_compiles() {
     );
 }
 
+fn run_namespace_command(mut command: Command) -> Vec<u8> {
+    let output = command.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{command:?}:\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output.stdout
+}
+
+fn namespace_fr(ws: &Workspace, args: &[&str]) -> Vec<u8> {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_fr"));
+    command
+        .args(["--no-cache", "-C"])
+        .arg(ws.path(""))
+        .args(args);
+    run_namespace_command(command)
+}
+
+fn namespace_runtime(ws: &Workspace) -> String {
+    let output = tempfile::tempdir().unwrap();
+    std::fs::copy(ws.path("package.json"), output.path().join("package.json")).unwrap();
+    let mut compile = Command::new("tsc");
+    compile
+        .arg("--project")
+        .arg(ws.path("tsconfig.json"))
+        .arg("--outDir")
+        .arg(output.path());
+    run_namespace_command(compile);
+    let mut run = Command::new("node");
+    run.arg(output.path().join("main.js"));
+    String::from_utf8(run_namespace_command(run)).unwrap()
+}
+
+#[test]
+fn typescript_namespace_move_preserves_runtime_and_replays() {
+    let mut missing = Vec::new();
+    if !Toolchain::Tsc.is_available() {
+        missing.push("tsc".to_owned());
+    }
+    if !Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|r| r.status.success())
+    {
+        missing.push("node".to_owned());
+    }
+    common::require_on_ci("TypeScript namespace move", &missing);
+    if !missing.is_empty() {
+        return;
+    }
+    for (source, facade, moved) in [
+        ("holder", "index", "calculation"),
+        ("rates", "public-api", "arithmetic"),
+    ] {
+        let holder = "// Public arithmetic.\nexport function calculate(amount: number, fee: number): number {\n    // Keep this implementation comment.\n    return amount * 2 + fee;\n}\n\nexport const version = 3;\nconsole.log('holder init');\n";
+        let api = format!(
+            "export * as tools from \"./{source}.js\";\nexport {{ calculate as direct }} from \"./{source}.js\";\n"
+        );
+        let reader = format!(
+            concat!(
+                "import {{ tools as pricing, direct }} from './{facade}.js';\n",
+                "import {{ calculate as raw }} from './{source}.js';\n",
+                "console.log(pricing.calculate(3, 5), pricing.version, ",
+                "raw === direct, raw === pricing.calculate, ",
+                "Object.keys(pricing).join(','));\n",
+            ),
+            facade = facade,
+            source = source,
+        );
+        let holder_path = format!("src/{source}.ts");
+        let facade_path = format!("src/{facade}.ts");
+        let target = format!("src/{moved}.ts");
+        let files = [
+            ("package.json", "{\"type\":\"module\"}\n"),
+            ("tsconfig.json", "{\"compilerOptions\":{\"strict\":true,\"noUnusedLocals\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"rootDir\":\"src\"},\"include\":[\"src\"]}\n"),
+            (holder_path.as_str(), holder),
+            (facade_path.as_str(), api.as_str()),
+            ("src/main.ts", reader.as_str()),
+        ];
+        let ws = Workspace::typescript(&files);
+        let fresh = Workspace::typescript(&files);
+        let stale = Workspace::typescript(&files);
+        let before = namespace_runtime(&ws);
+        assert_eq!(before, "holder init\n11 3 true true calculate,version\n");
+        let location = format!("{holder_path}:2:17");
+        let save = |project| {
+            let plan = namespace_fr(
+                project,
+                &["--json", "--save-plan", "move", &location, &target],
+            );
+            let plan: serde_json::Value = serde_json::from_slice(&plan).unwrap();
+            assert_eq!(plan["files_changed"], 2);
+            assert_eq!(plan["applied"], false);
+            plan["transaction"].as_u64().unwrap().to_string()
+        };
+        let tx = save(&ws);
+        assert_eq!(ws.read(&holder_path), holder);
+        assert!(!ws.path(&target).exists());
+        let patch = namespace_fr(&ws, &["history", "patch", &tx]);
+        namespace_fr(&ws, &["history", "apply", &tx, "--write"]);
+        let forward = format!("export {{ calculate }} from './{moved}.js';");
+        assert_eq!(
+            ws.read(&holder_path),
+            holder.replace(
+                "export function calculate(amount: number, fee: number): number {\n    // Keep this implementation comment.\n    return amount * 2 + fee;\n}",
+                &forward,
+            )
+        );
+        assert!(ws
+            .read(&target)
+            .contains("// Keep this implementation comment."));
+        assert_eq!(ws.read(&facade_path), api);
+        assert_eq!(ws.read("src/main.ts"), reader);
+        assert_eq!(namespace_runtime(&ws), before);
+
+        let patch_file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(patch_file.path(), patch).unwrap();
+        for args in [&["apply", "--check"][..], &["apply"][..]] {
+            let mut git = Command::new("git");
+            git.current_dir(fresh.path(""))
+                .args(args)
+                .arg(patch_file.path());
+            run_namespace_command(git);
+        }
+        assert_eq!(fresh.read(&holder_path), ws.read(&holder_path));
+        assert_eq!(fresh.read(&target), ws.read(&target));
+        assert_eq!(namespace_runtime(&fresh), before);
+
+        let stale_tx = save(&stale);
+        std::fs::write(
+            stale.path(&facade_path),
+            api.replace("as tools", "as different"),
+        )
+        .unwrap();
+        let refused = Command::new(env!("CARGO_BIN_EXE_fr"))
+            .args(["--no-cache", "-C"])
+            .arg(stale.path(""))
+            .args(["history", "apply", &stale_tx, "--write"])
+            .output()
+            .unwrap();
+        assert!(!refused.status.success());
+        assert_eq!(stale.read(&holder_path), holder);
+        assert!(!stale.path(&target).exists());
+    }
+}
+
+#[test]
+fn typescript_namespace_move_refuses_unchecked_dependencies_and_destinations() {
+    let simple = "export function calculate(n: number) { return n * 2; }\n";
+    for (holder, neighbor, diagnostic) in [
+        (
+            "const fee = 3;\nexport function calculate(n: number) { return n + fee; }\n",
+            None,
+            "module dependency",
+        ),
+        (
+            "export function calculate(n: number) { return n * 2; }\nexport const example = calculate(1);\n",
+            None,
+            "local use",
+        ),
+        (
+            "export function calculate(n: number) { return n * 2; }\nexport const callbacks = { calculate };\n",
+            None,
+            "local use",
+        ),
+        (simple, Some("src/target.ts"), "new sibling"),
+        (simple, Some("src/target.js"), "ambiguous"),
+    ] {
+        let mut files = vec![
+            ("src/holder.ts", holder),
+            ("src/index.ts", "export * as tools from './holder.js';\n"),
+        ];
+        if let Some(neighbor) = neighbor {
+            files.push((neighbor, "export const example = 1;\n"));
+        }
+        let ws = Workspace::typescript(&files);
+        let index = ws.index();
+        let symbol = the_free_function(&index, "calculate");
+        let result =
+            fun_refactor::refactor::move_symbol::to_file(&index, symbol, &ws.path("src/target.ts"));
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains(diagnostic), "expected {diagnostic}: {error}");
+        assert_eq!(ws.read("src/holder.ts"), holder);
+    }
+}
+
 /// The same shapes again in Go: a free function and a method sharing a name, an import
 /// of the function from another package, and a caller of both.
 fn go_files() -> Vec<(&'static str, &'static str)> {

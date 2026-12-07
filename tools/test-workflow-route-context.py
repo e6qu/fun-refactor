@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("workflow_route_context", ROOT / "tools/workflow-route-context.py")
 routes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(routes)
-REPORT = ROOT / 'tests/agent-eval/results/python-popitem-r4-01102-workflows/result.json'
+REPORT = ROOT / 'tests/agent-eval/results/typescript-namespace-r4-01110-workflows/result.json'
 
 
 class RouteEvidence(unittest.TestCase):

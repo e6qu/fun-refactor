@@ -74,6 +74,20 @@ It supports Rust and Python free functions and requires independent compiler or 
 An explicit documentation-preservation policy leaves comments unchanged during a rename;
 executable strings still need their references resolved before checked delivery.
 
+## TypeScript moves behind a namespace export
+
+When a public module uses `export * as tools from "./holder.js"`, move a named
+function to a new sibling `.ts` file without changing the public import or calls
+like `tools.calculate()`. The original module forwards the same binding to the new
+file. Existing namespace, named re-export and direct imports stay as written.
+
+This route accepts closed functions with simple parameters and literal expressions.
+It refuses local uses of the moved name, unchecked module dependencies, ambiguous
+destinations and mixed module spellings. The new module has no other initializer.
+The [runtime and replay checks](../tests/output_compiles.rs) compare native Node
+execution before and after the edit, apply the saved patch in a clean workspace
+and refuse a saved move when the reviewed public export changes.
+
 ## Completion record
 
 PR #621 supplied the graph and analysis foundations. PR #623 delivered the refactoring repairs.
