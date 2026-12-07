@@ -584,9 +584,8 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
     let a = "from config import base\n\ndef leaf():\n    return base + 2\n";
     let config = "base = 5\n";
     let mut ws = workspace(&[("a.py", a), ("config.py", config)]);
-    let review = ws.preview(
-        r#"{"operation":"rename","path":"a.py","line":3,"col":5,"name":"result"}"#,
-    );
+    let review =
+        ws.preview(r#"{"operation":"rename","path":"a.py","line":3,"col":5,"name":"result"}"#);
     let applied = json(&ws.apply_review(&review));
     assert!(applied.get("error").is_none(), "{applied}");
     let exported = json(&ws.patch());
@@ -615,7 +614,11 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
     let root = receiver.path();
     std::fs::write(root.join("a.py"), a).unwrap();
     std::fs::write(root.join("config.py"), "base = 9\n").unwrap();
-    std::fs::write(root.join("receiver-notes.txt"), "not loaded in the browser\n").unwrap();
+    std::fs::write(
+        root.join("receiver-notes.txt"),
+        "not loaded in the browser\n",
+    )
+    .unwrap();
     assert!(Command::new("git")
         .current_dir(root)
         .args(["init", "-q"])
@@ -643,7 +646,9 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
         if format == "json" {
             command.arg("--json");
         }
-        command.args(["history", "browser-patch"]).arg(handoff.path());
+        command
+            .args(["history", "browser-patch"])
+            .arg(handoff.path());
         if format == "patch" {
             command.arg("--patch");
         }
@@ -664,7 +669,10 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
     assert_eq!(checked_patch.stdout, patch.as_bytes());
     assert_eq!(std::fs::read_to_string(root.join("a.py")).unwrap(), a);
     git(&["apply"]);
-    assert_eq!(std::fs::read_to_string(root.join("a.py")).unwrap(), ws.read("a.py"));
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.py")).unwrap(),
+        ws.read("a.py")
+    );
     let checked = Command::new("python3")
         .current_dir(root)
         .args(["-B", "-c", "from a import result; assert result() == 7"])
@@ -686,7 +694,10 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
 
     let sdk = Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
-        .env("PYTHONPATH", concat!(env!("CARGO_MANIFEST_DIR"), "/sdk/python/src"))
+        .env(
+            "PYTHONPATH",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/sdk/python/src"),
+        )
         .args([
             "-c",
             concat!(
@@ -704,7 +715,11 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
         .arg(handoff.path())
         .output()
         .unwrap();
-    assert!(sdk.status.success(), "{}", String::from_utf8_lossy(&sdk.stderr));
+    assert!(
+        sdk.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sdk.stderr)
+    );
 
     std::fs::remove_file(root.join("config.py")).unwrap();
     std::os::unix::fs::symlink("receiver-notes.txt", root.join("config.py")).unwrap();

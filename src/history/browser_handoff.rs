@@ -32,18 +32,21 @@ pub(crate) fn read(root: &Path, path: &Path) -> Result<Bundle> {
     } else {
         root.join(path)
     };
-    ensure!(fs::metadata(&file)?.is_file(), "browser handoff must be a regular file");
+    ensure!(
+        fs::metadata(&file)?.is_file(),
+        "browser handoff must be a regular file"
+    );
     Bundle::decode(&crate::vfs::read_bounded(file, MAX_BYTES)?)
 }
 
-fn source(
-    root: &Path,
-    expected: &Source,
-    changed: bool,
-) -> Result<String, &'static str> {
+fn source(root: &Path, expected: &Source, changed: bool) -> Result<String, &'static str> {
     let file = target(root, Path::new(&expected.path)).map_err(|_| "unsafe-path")?;
     let metadata = fs::symlink_metadata(&file).map_err(|error| {
-        if error.kind() == ErrorKind::NotFound { "missing" } else { "unreadable" }
+        if error.kind() == ErrorKind::NotFound {
+            "missing"
+        } else {
+            "unreadable"
+        }
     })?;
     if !metadata.is_file() || (changed && metadata.permissions().mode() & 0o100 != 0) {
         return Err("unsupported-file");
@@ -51,7 +54,8 @@ fn source(
     if metadata.len() != expected.bytes as u64 {
         return Err("changed");
     }
-    let content = crate::vfs::read_to_string_bounded(file, expected.bytes).map_err(|_| "changed")?;
+    let content =
+        crate::vfs::read_to_string_bounded(file, expected.bytes).map_err(|_| "changed")?;
     if sha256(content.as_bytes()) != expected.sha256 {
         return Err("changed");
     }
@@ -93,15 +97,27 @@ pub(crate) fn check<'a>(root: &Path, bundle: &'a Bundle) -> Result<(Report<'a>, 
             report.conflicts.push(Conflict { path, reason });
         }
     };
-    let basis: BTreeSet<_> = bundle.body.sources.iter().map(|s| s.path.as_str()).collect();
-    let changed: BTreeSet<_> = bundle.body.changes.iter().map(|c| c.path.as_str()).collect();
+    let basis: BTreeSet<_> = bundle
+        .body
+        .sources
+        .iter()
+        .map(|s| s.path.as_str())
+        .collect();
+    let changed: BTreeSet<_> = bundle
+        .body
+        .changes
+        .iter()
+        .map(|c| c.path.as_str())
+        .collect();
     let mut before = BTreeMap::new();
     for expected in &bundle.body.sources {
         report.checked_files += 1;
         let path = expected.path.as_str();
         let touched = changed.contains(path);
         match source(&root, expected, touched) {
-            Ok(content) if touched => { before.insert(path, content); }
+            Ok(content) if touched => {
+                before.insert(path, content);
+            }
             Ok(_) => {}
             Err(reason) => conflicts(path, reason),
         }
@@ -115,13 +131,21 @@ pub(crate) fn check<'a>(root: &Path, bundle: &'a Bundle) -> Result<(Report<'a>, 
     if report.conflict_count != 0 {
         return Ok((report, None));
     }
-    let changes = bundle.body.changes.iter().map(|change| git_patch::Change {
-        path: Path::new(&change.path),
-        before: before.get(change.path.as_str()).map(|text| snapshot(text)),
-        after: change.after.text().map(snapshot),
-    }).collect::<Vec<_>>();
+    let changes = bundle
+        .body
+        .changes
+        .iter()
+        .map(|change| git_patch::Change {
+            path: Path::new(&change.path),
+            before: before.get(change.path.as_str()).map(|text| snapshot(text)),
+            after: change.after.text().map(snapshot),
+        })
+        .collect::<Vec<_>>();
     let patch = git_patch::render(&changes, false)?;
-    ensure!(sha256(patch.as_bytes()) == bundle.body.patch_sha256, "browser patch digest mismatch");
+    ensure!(
+        sha256(patch.as_bytes()) == bundle.body.patch_sha256,
+        "browser patch digest mismatch"
+    );
     report.matches_browser_basis = true;
     Ok((report, Some(patch)))
 }

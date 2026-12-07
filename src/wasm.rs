@@ -653,12 +653,17 @@ impl Workspace {
 
         self.enter();
         let exported = (|| -> anyhow::Result<String> {
-            let changes = self.history.current_changes();
-            let edited = changes.iter().map(|change| change.path.as_path()).collect::<BTreeSet<_>>();
+            let changes = self.history.current_changes()?;
+            let edited = changes
+                .iter()
+                .map(|change| change.path.as_path())
+                .collect::<BTreeSet<_>>();
             let mut sources = BTreeMap::new();
             for (path, text) in &*self.files.borrow() {
                 if !edited.contains(path.as_path()) {
-                    let path = path.to_str().ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
+                    let path = path
+                        .to_str()
+                        .ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
                     sources.insert(path.to_owned(), Source::from_text(path.to_owned(), text));
                 }
             }
@@ -666,7 +671,10 @@ impl Workspace {
             let patch = crate::memory_history::render(&changes, false)?;
             let mut exported = Vec::new();
             for change in changes {
-                let path = change.path.to_str().ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
+                let path = change
+                    .path
+                    .to_str()
+                    .ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
                 if let Some(before) = change.before {
                     sources.insert(path.to_owned(), Source::from_text(path.to_owned(), &before));
                 }

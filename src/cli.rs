@@ -549,7 +549,10 @@ enum HistoryCommand {
     #[command(about = "Check a browser patch against the current checkout without writing.")]
     BrowserPatch {
         bundle: PathBuf,
-        #[arg(long, help = "Print the Git patch only when the browser basis matches.")]
+        #[arg(
+            long,
+            help = "Print the Git patch only when the browser basis matches."
+        )]
         patch: bool,
     },
     #[command(about = "Remove old replay payloads while retaining transaction summaries.")]
