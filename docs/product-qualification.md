@@ -68,7 +68,9 @@ The lesson does not prove a connection from that model to the original Rust sour
 the qualification manifest hash, the source and checker commits, and the replay results.
 It is not a new release asset or an independent signature. The integrated replay runs on Linux x86-64.
 The existing per-package checks still cover Linux ARM, macOS, the browser suites, and the rebuilt Python source archive.
-Full hosted CI and the release-branch replay remain separate gates.
+Release planning runs affected-evidence qualification on the proposed release branch before dispatching full CI.
+It refreshes the familiar-project replay for the new version and any other report with changed inputs.
+The installed replay remains a separate gate on the packages selected for upload.
 
 ## Verify a downloaded bundle
 
