@@ -648,10 +648,10 @@ impl Workspace {
     }
 
     pub fn patch_handoff(&self) -> String {
+        self.enter();
         use crate::browser_handoff::{sha256, Body, Bundle, Change, FileState, Source, SCHEMA};
         use std::collections::{BTreeMap, BTreeSet};
 
-        self.enter();
         let exported = (|| -> anyhow::Result<String> {
             let changes = self.history.current_changes()?;
             let edited = changes
