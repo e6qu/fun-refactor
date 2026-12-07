@@ -1,8 +1,9 @@
 """Verify the complete release download set and its recorded consumer checks."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import tarfile
 
 TARGETS = ('x86_64-unknown-linux-musl', 'aarch64-unknown-linux-musl',
            'x86_64-apple-darwin', 'aarch64-apple-darwin')
@@ -28,6 +29,26 @@ def provenance(source_commit, checker_commit):
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def unpack(archive, checksum, destination):
+    expected = checksum.read_text().strip().split()
+    if len(expected) != 2 or expected[1] != archive.name or expected[0] != digest(archive):
+        raise ValueError('archive and published checksum differ')
+    prefix = archive.name.removesuffix('.tar.gz')
+    with tarfile.open(archive) as stream:
+        members = stream.getmembers()
+        if not members or len(members) > 4096 or sum(item.size for item in members) > 256 * 1024**2:
+            raise ValueError('release archive exceeds its member or expanded-size limit')
+        seen = set()
+        for member in members:
+            name = PurePosixPath(member.name)
+            if (name.is_absolute() or '..' in name.parts or not name.parts or name.parts[0] != prefix or
+                    name in seen or not (member.isfile() or member.isdir())):
+                raise ValueError('release archive has an unexpected, duplicate or nonregular path')
+            seen.add(name)
+        stream.extractall(destination, filter='data')
+    return destination / prefix
 
 
 def unique_object(pairs):

@@ -24,9 +24,9 @@ Candidate downloads expire after 14 days. The separate `qualification-evidence` 
 the manifest and consumer receipts for 90 days, subject to repository retention settings.
 
 After every package job passes, a bundle job requires the seven downloads, six checksum files and six receipts.
-It verifies the file set, hashes, versions, source/checker commits and required consumer checks, then writes
+It verifies the file set, hashes, versions, source and checker commits, and required consumer checks, then writes
 `fun-refactor-vVERSION.qualification.json`. Missing or unexpected files, failed checks and mixed revisions refuse.
-The `qualified-product` artifact contains those 19 files and their manifest.
+The `qualified-product` artifact contains those 19 files and their manifest. It is uploaded only after the installed replay below passes.
 
 The release job downloads only `qualified-product`, verifies the manifest against its expected version and commits,
 then attaches the checked files to the selected release. It never rebuilds a wheel after checking it.
@@ -51,6 +51,25 @@ duplicate members, links, missing files, failed native execution and ambiguous S
 altered manifests and failed or missing native, browser and SDK consumer checks.
 These controls and release-selection controls run before candidate builds. Full CI remains a separate gate.
 
+## Replay with the actual downloads
+
+The bundle job extracts the Linux x86-64 CLI and browser archive and installs the wheel in a fresh virtual environment.
+The archived browser engine reviews a Python rename and exports both a handoff and an ordinary patch.
+The archived CLI and installed SDK check that exact handoff. Git applies and reverses the verified patch, and Python runs the result.
+After a loaded dependency changes, Git still accepts the patch hunks, but both native clients identify the stale file.
+The CLI emits no patch on refusal. The browser does not run the native checks.
+
+The archived CLI also runs the [public Lean lesson](first-lean-proof.md) with the pinned external Lean/Lake toolchain.
+The lesson rejects a false draft without writing a proof and saves a checked theorem about its model.
+An independent Lake build with warnings treated as failures checks the finished package.
+The lesson does not prove a connection from that model to the original Rust source.
+
+`installed-release.json` is retained in `installed-release-evidence`. It binds the downloaded archives and wheel,
+the qualification manifest hash, the source and checker commits, and the replay results.
+It is not a new release asset or an independent signature. The integrated replay runs on Linux x86-64.
+The existing per-package checks still cover Linux ARM, macOS, the browser suites, and the rebuilt Python source archive.
+Full hosted CI and the release-branch replay remain separate gates.
+
 ## Verify a downloaded bundle
 
 Put the release's downloads, checksums, receipts and qualification manifest in one directory, then run:
@@ -67,7 +86,7 @@ or an independent authentication of an arbitrary bundle. Stable three-part relea
 
 ## What remains outside this check
 
-This small consumer exercises integration and packaging. The full language and operation matrix still belongs to
+These consumers exercise integration and packaging on the stated fixtures. The full language and operation matrix still belongs to
 [analysis](analysis-coverage.md), [refactoring](refactoring-coverage.md), [proof](proof-coverage.md),
 and [interface](interface-coverage.md) coverage and their hosted tests. A packaged rename does not prove every
 transformation or arbitrary-program equivalence. Linux runs on each target architecture; Intel macOS execution

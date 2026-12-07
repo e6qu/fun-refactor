@@ -1,42 +1,15 @@
 """Verify the exact archive that will be uploaded, using an extracted consumer."""
 import argparse
-import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
-from product_bundle import provenance
+from product_bundle import digest, provenance, unpack
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def digest(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
-def unpack(archive, checksum, destination):
-    expected = checksum.read_text().strip().split()
-    if len(expected) != 2 or expected[1] != archive.name or expected[0] != digest(archive):
-        raise ValueError('archive and published checksum differ')
-    prefix = archive.name.removesuffix('.tar.gz')
-    with tarfile.open(archive) as stream:
-        members = stream.getmembers()
-        if not members or len(members) > 4096 or sum(item.size for item in members) > 256 * 1024**2:
-            raise ValueError('release archive exceeds its member or expanded-size limit')
-        seen = set()
-        for member in members:
-            name = PurePosixPath(member.name)
-            if (name.is_absolute() or '..' in name.parts or not name.parts or name.parts[0] != prefix or
-                    name in seen or not (member.isfile() or member.isdir())):
-                raise ValueError('release archive has an unexpected, duplicate or nonregular path')
-            seen.add(name)
-        stream.extractall(destination, filter='data')
-    return destination / prefix
 
 
 def check(archive, checksum, version, kind, web_root=None):

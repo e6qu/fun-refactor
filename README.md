@@ -53,6 +53,9 @@ install "${FR_ARCHIVE%.tar.gz}/fr" "$HOME/.local/bin/fr"
 fr --version
 ```
 
+The release workflow checks the installed CLI, Python wheel and browser archive together before uploading them.
+See [product qualification](docs/product-qualification.md#replay-with-the-actual-downloads) for the checks and their limits.
+
 To build the current source, install stable Rust and run:
 
 ```sh

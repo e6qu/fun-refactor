@@ -20,3 +20,15 @@ Combine explicit IDs in application order:
 Match file states between edits; review the combined patch.
 Multi-file writes are not atomic. History omits timestamps, ownership, extended attributes and empty directories.
 Pending writes: [Recovery](recovery.md). Patch checks and Git: [Git](git.md).
+
+For an exported browser handoff, check the receiver first.
+
+```sh
+fr --json history browser-patch '/path/to/review.fr-handoff.json'
+fr history browser-patch '/path/to/review.fr-handoff.json' --patch > checked.patch
+git apply --check checked.patch
+```
+
+Run the patch command only if the receiver check passes. It does not write or run project checks.
+On refusal, reload the reported files and review the browser edit again.
+Files outside the loaded browser workspace are not part of this check.

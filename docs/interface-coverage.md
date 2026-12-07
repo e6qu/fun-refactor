@@ -41,6 +41,10 @@ conflict report, and the check never applies source edits.
 [Run 44315428334](https://github.com/e6qu/fun-refactor/actions/runs/44315428334) passed 24 native tests,
 88 browser API cases, reviewed translation, patch replay, checkpoint recovery and the refactoring sweep.
 
+The [release bundle replay](product-qualification.md#replay-with-the-actual-downloads) checks the same handoff across
+an extracted browser archive, an extracted Linux CLI and an installed Python wheel. It tests stale dependency refusal
+with the bytes selected for upload. It does not extend the browser's loaded-file scope or add a browser proof runtime.
+
 The full CI gate also runs the existing native interruption matrix, SDK recovery and dependency-reuse tests,
 installable artifact checks and examples. Successful fixture results do not establish arbitrary recovery
 after power loss or semantic completeness for every language.
