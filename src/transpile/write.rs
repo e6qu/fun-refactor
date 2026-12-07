@@ -7465,6 +7465,23 @@ fn go_zero(ty: &Type) -> String {
     }
 }
 
+fn go_int_floor_div(left: &str, right: &str) -> String {
+    // Capture the dividend before the thunk evaluates the divisor.
+    format!(
+        concat!(
+            "func(dividend int, loadDivisor func() int) int {{ ",
+            "divisor := loadDivisor(); quotient := dividend / divisor; ",
+            "if dividend < 0 && divisor == -1 && quotient < 0 {{ ",
+            "panic(\"floor division overflows int\") }}; ",
+            "remainder := dividend % divisor; ",
+            "if remainder != 0 && (remainder < 0) != (divisor < 0) {{ quotient-- }}; ",
+            "return quotient }}({left}, func() int {{ return {right} }})",
+        ),
+        left = left,
+        right = right,
+    )
+}
+
 fn go_expr(out: &mut Out, e: &Expr) -> String {
     match e {
         // Go has no set.
@@ -7568,8 +7585,14 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
             }
             format!("{}({})", go_expr(out, callee), rendered.join(", "))
         }
-        // Floor division rounds toward negative infinity and Go's `/` truncates,
-        // so the exact spelling goes through the one floor the library has.
+        Expr::Binary {
+            op: BinaryOp::FloorDiv,
+            left,
+            right,
+        } if holds_an_integer(out, left) && holds_an_integer(out, right) => {
+            go_int_floor_div(&go_expr(out, left), &go_expr(out, right))
+        }
+        // Keep the existing draft for operands without two known integer types.
         Expr::Binary {
             op: BinaryOp::FloorDiv,
             left,

@@ -15,7 +15,7 @@ fn retained_structural_migration_preserves_compiled_results_and_exact_reversal()
         .args([
             "tools/structural-change-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/typescript-namespace-r4-01110-structural-change",
+            "tests/agent-eval/results/go-exact-floor-r4-01110-structural-change",
         ])
         .output()
         .unwrap();

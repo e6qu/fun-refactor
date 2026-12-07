@@ -106,16 +106,23 @@ fn floor_division_is_math_floordiv_in_java() {
 }
 
 #[test]
-fn floor_division_is_a_floored_float_division_in_go_with_its_import() {
+fn go_floor_division_uses_integer_math_for_known_integers() {
     let tmp = tempfile::tempdir().unwrap();
     let out = translated(tmp.path(), "cents.py", CENTS_PY, Language::Go);
     assert!(
-        out.contains("int(math.Floor(float64(cents) / float64(100)))"),
-        "Go floors through the float library.\n{out}"
+        !out.contains("float64") && !out.contains("math.Floor"),
+        "{out}"
     );
+}
+
+#[test]
+fn go_float_floor_division_keeps_the_existing_draft_path() {
+    let tmp = tempfile::tempdir().unwrap();
+    let source = "def half(n: float) -> float:\n    return n // 2.0\n";
+    let out = translated(tmp.path(), "float.py", source, Language::Go);
     assert!(
-        out.contains("import \"math\""),
-        "and the file imports the package it names.\n{out}"
+        out.contains("math.Floor") && out.contains("import \"math\""),
+        "{out}"
     );
 }
 
@@ -222,4 +229,152 @@ fn every_target_prints_the_same_floors_as_python_does() {
     }
 
     require_on_ci("floor division, run", &missing);
+}
+
+fn floor_cli(dir: &Path, args: &[&str]) -> std::process::Output {
+    ran(Command::new(env!("CARGO_BIN_EXE_fr"))
+        .args(["--no-cache", "-C"])
+        .arg(dir)
+        .args(args))
+}
+
+fn go_floor_tools() -> bool {
+    let missing: Vec<_> = [Toolchain::Go, Toolchain::Python]
+        .iter()
+        .filter(|tool| !tool.is_available())
+        .map(|tool| tool.program().to_string())
+        .collect();
+    require_on_ci("Go integer floor division", &missing);
+    missing.is_empty()
+}
+
+#[test]
+fn go_integer_floor_division_matches_python_and_replays() {
+    if !go_floor_tools() {
+        return;
+    }
+    let source = r#"def quotient(left: int, right: int) -> int:
+    return left // right
+
+def value(label: str, amount: int) -> int:
+    print(label)
+    return amount
+
+def main() -> None:
+    print(quotient(9007199254740993, 1))
+    print(quotient(9223372036854775807, 7))
+    print(quotient(-9223372036854775808, 3))
+    print(quotient(-9223372036854775807, -2))
+    print(quotient(0, -3))
+    print(value("left", 7) // value("right", -2))
+
+main()
+"#;
+    let base = tempfile::tempdir().unwrap();
+    let fresh = tempfile::tempdir().unwrap();
+    for dir in [base.path(), fresh.path()] {
+        std::fs::write(dir.join("source.py"), source).unwrap();
+    }
+    let expected = ran(Command::new("python3").arg(base.path().join("source.py")));
+    assert!(String::from_utf8_lossy(&expected.stdout).starts_with("9007199254740993\n"));
+    assert!(String::from_utf8_lossy(&expected.stdout).ends_with("\nleft\nright\n-4\n"));
+    let preview = floor_cli(
+        base.path(),
+        &[
+            "--json",
+            "--save-plan",
+            "translate",
+            "source.py",
+            "go",
+            "--out",
+            "floor.go",
+        ],
+    );
+    let preview: serde_json::Value = serde_json::from_slice(&preview.stdout).unwrap();
+    assert_eq!(preview["carried_verbatim"], 0);
+    assert_eq!(preview["applied"], false);
+    assert!(!base.path().join("floor.go").exists());
+    let tx = preview["transaction"].as_u64().unwrap().to_string();
+    let patch = floor_cli(base.path(), &["history", "patch", &tx]);
+    floor_cli(base.path(), &["history", "apply", &tx, "--write"]);
+
+    let patch_path = base.path().join("floor.patch");
+    std::fs::write(&patch_path, patch.stdout).unwrap();
+    for args in [&["apply", "--check"][..], &["apply"][..]] {
+        ran(Command::new("git")
+            .current_dir(fresh.path())
+            .args(args)
+            .arg(&patch_path));
+    }
+
+    assert_eq!(
+        std::fs::read(base.path().join("floor.go")).unwrap(),
+        std::fs::read(fresh.path().join("floor.go")).unwrap(),
+    );
+    for dir in [base.path(), fresh.path()] {
+        assert_eq!(
+            std::fs::read_to_string(dir.join("source.py")).unwrap(),
+            source
+        );
+        let got = ran(Command::new("go")
+            .current_dir(dir)
+            .args(["run", "floor.go"]));
+        assert_eq!(said(&got), said(&expected));
+    }
+}
+
+#[test]
+fn go_integer_floor_division_refuses_zero_and_unrepresentable_quotients() {
+    if !go_floor_tools() {
+        return;
+    }
+    for (left, right, error) in [
+        ("7", "0", "integer divide by zero"),
+        ("-9223372036854775808", "-1", "floor division overflows int"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let source = format!(
+            r#"def quotient(left: int, right: int) -> int:
+    return left // right
+
+def main() -> None:
+    print("before")
+    print(quotient({left}, {right}))
+    print("after")
+
+main()
+"#
+        );
+        let drafted = translated(dir.path(), "error.py", &source, Language::Go);
+        std::fs::write(dir.path().join("floor.go"), drafted).unwrap();
+        let py = Command::new("python3")
+            .arg(dir.path().join("error.py"))
+            .output()
+            .unwrap();
+        if right == "0" {
+            assert!(
+                !py.status.success()
+                    && String::from_utf8_lossy(&py.stderr).contains("ZeroDivisionError")
+            );
+            assert_eq!(said(&py), "before");
+        } else {
+            assert!(py.status.success());
+            assert_eq!(said(&py), "before\n9223372036854775808\nafter");
+        }
+        let go = Command::new("go")
+            .current_dir(dir.path())
+            .args(["run", "floor.go"])
+            .output()
+            .unwrap();
+        assert!(
+            !go.status.success(),
+            "Go returned a number outside its signed domain"
+        );
+        assert_eq!(said(&go), "before");
+        assert!(
+            String::from_utf8_lossy(&go.stderr).contains(error),
+            "{}",
+            String::from_utf8_lossy(&go.stderr)
+        );
+    }
 }

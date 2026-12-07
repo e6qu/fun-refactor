@@ -182,7 +182,7 @@ fn retained_correspondence_acceptance_matches_its_inputs() {
         .args([
             "tools/correspondence-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/typescript-namespace-r4-01110-resumable-correspondence/result.json",
+            "tests/agent-eval/results/go-exact-floor-r4-01110-resumable-correspondence/result.json",
         ])
         .output()
         .unwrap();

@@ -22,9 +22,9 @@ Seconds below include the coordinator, source copy, Python starts, questions, ed
 
 | Project | CLI seconds | Python restarted | Python kept running | Saved restarted | Saved kept running |
 |---|---:|---:|---:|---:|---:|
-| glob | 0.687 | 1.031 (+49.9%) | 0.818 (+19.0%) | 1.417 (+106.1%) | 0.980 (+42.5%) |
-| boltons | 2.402 | 2.732 (+13.7%) | 2.500 (+4.1%) | 2.814 (+17.1%) | 2.682 (+11.6%) |
-| jmespath | 0.850 | 1.200 (+41.1%) | 1.004 (+18.1%) | 1.561 (+83.6%) | 1.306 (+53.6%) |
+| glob | 0.696 | 1.044 (+50.1%) | 0.833 (+19.8%) | 1.293 (+85.9%) | 1.070 (+53.8%) |
+| boltons | 2.421 | 2.767 (+14.3%) | 2.537 (+4.8%) | 3.043 (+25.7%) | 2.683 (+10.8%) |
+| jmespath | 0.847 | 1.208 (+42.6%) | 0.994 (+17.3%) | 1.515 (+78.8%) | 1.315 (+55.2%) |
 
 The CLI baseline includes a Python coordinator. These percentages measure the added library, process and saved-answer work in this procedure; they do not compare Python with Rust as programming languages. All approaches use the same optimized native executable.
 
@@ -34,21 +34,21 @@ CPU seconds sum user and system processor work for the session and its waited-fo
 
 | Project / approach | Median CPU seconds | Maximum sampled memory MiB | Median final fr cache KiB | Median final saved data KiB |
 |---|---:|---:|---:|---:|
-| glob / cli-fresh | 0.67 | 54.7 | 153.7 | 0.0 |
-| glob / sdk-fresh | 1.00 | 80.0 | 153.7 | 0.0 |
-| glob / sdk-running | 0.80 | 80.1 | 153.7 | 0.0 |
-| glob / saved-fresh | 1.18 | 79.1 | 153.7 | 508.1 |
-| glob / saved-running | 0.94 | 81.3 | 153.7 | 508.1 |
-| boltons / cli-fresh | 2.37 | 78.2 | 908.9 | 0.0 |
-| boltons / sdk-fresh | 2.69 | 104.6 | 908.9 | 0.0 |
-| boltons / sdk-running | 2.48 | 103.8 | 908.9 | 0.0 |
-| boltons / saved-fresh | 2.77 | 107.3 | 908.9 | 200.1 |
-| boltons / saved-running | 2.58 | 106.4 | 908.9 | 200.1 |
-| jmespath / cli-fresh | 0.82 | 58.2 | 297.9 | 0.0 |
-| jmespath / sdk-fresh | 1.17 | 84.8 | 297.9 | 0.0 |
-| jmespath / sdk-running | 0.98 | 84.7 | 297.9 | 0.0 |
-| jmespath / saved-fresh | 1.47 | 86.3 | 297.9 | 856.1 |
-| jmespath / saved-running | 1.22 | 88.8 | 297.9 | 856.1 |
+| glob / cli-fresh | 0.68 | 50.8 | 153.7 | 0.0 |
+| glob / sdk-fresh | 1.02 | 80.1 | 153.7 | 0.0 |
+| glob / sdk-running | 0.81 | 79.9 | 153.7 | 0.0 |
+| glob / saved-fresh | 1.19 | 79.6 | 153.7 | 524.1 |
+| glob / saved-running | 0.96 | 81.5 | 153.7 | 524.1 |
+| boltons / cli-fresh | 2.37 | 81.4 | 908.9 | 0.0 |
+| boltons / sdk-fresh | 2.69 | 103.5 | 908.9 | 0.0 |
+| boltons / sdk-running | 2.49 | 104.1 | 908.9 | 0.0 |
+| boltons / saved-fresh | 2.82 | 105.5 | 908.9 | 204.1 |
+| boltons / saved-running | 2.60 | 106.0 | 908.9 | 204.1 |
+| jmespath / cli-fresh | 0.83 | 58.6 | 297.9 | 0.0 |
+| jmespath / sdk-fresh | 1.18 | 84.7 | 297.9 | 0.0 |
+| jmespath / sdk-running | 0.98 | 85.5 | 297.9 | 0.0 |
+| jmespath / saved-fresh | 1.46 | 86.4 | 297.9 | 868.1 |
+| jmespath / saved-running | 1.21 | 89.7 | 297.9 | 868.1 |
 
 Full answers remain local; clients reply with content fingerprints, which identify the answer bytes. Equal evidence objects share one recorded file. Evidence hashing, database snapshots and recording are instrumentation included in elapsed time. Evidence archives are separate from the production caches and saved data above. Directory and filesystem block overhead are unmeasured.
 
@@ -58,15 +58,15 @@ The installed SDK has precompiled modules checked against its exact source. Thes
 
 | Setup | Seconds |
 |---|---:|
-| boltons download seconds | 0.523 |
-| bytecode compile seconds | 0.141 |
-| glob download seconds | 0.308 |
-| jmespath download seconds | 0.360 |
-| wheel build seconds | 0.715 |
-| wheel install seconds | 0.415 |
+| boltons download seconds | 0.149 |
+| bytecode compile seconds | 0.144 |
+| glob download seconds | 0.118 |
+| jmespath download seconds | 0.106 |
+| wheel build seconds | 0.765 |
+| wheel install seconds | 0.365 |
 
 Native compilation, dependency provisioning and runner startup are workflow setup; inspect their durations in the linked run. Source archives, their licenses, exact versions, invocation arguments, individual timings and limits are retained in the raw record. Each session remains bounded by 20 elapsed seconds, 10 sampled CPU seconds, 512 MiB sampled memory and 16 MiB workspace growth. These trusted-runner process limits are sampled controls, not a security sandbox.
 
 All three projects were already familiar. The original first JMESPath evaluation remains unchanged and separately audited. Three repetitions cannot establish general savings. There is no live agent, model-token, billing or CodeGraph comparison here. Earlier measurements use different procedures and runners; compare approaches within this run.
 
-[Raw record](../tests/agent-eval/results/2026-10-22-project-sessions-47709616860/result.json) | [Workflow run](https://github.com/e6qu/fun-refactor/actions/runs/47709616860) | [Previous saved-answer comparison](distinct-answer-hashing.md)
+[Raw record](../tests/agent-eval/results/2026-10-22-project-sessions-47766431825/result.json) | [Workflow run](https://github.com/e6qu/fun-refactor/actions/runs/47766431825) | [Previous saved-answer comparison](distinct-answer-hashing.md)
