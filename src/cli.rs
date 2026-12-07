@@ -546,6 +546,15 @@ enum Command {
 
 #[derive(Subcommand)]
 enum HistoryCommand {
+    #[command(about = "Check a browser patch against the current checkout without writing.")]
+    BrowserPatch {
+        bundle: PathBuf,
+        #[arg(
+            long,
+            help = "Print the Git patch only when the browser basis matches."
+        )]
+        patch: bool,
+    },
     #[command(about = "Remove old replay payloads while retaining transaction summaries.")]
     Compact {
         #[arg(
@@ -4024,6 +4033,29 @@ fn cmd_history(cli: &Cli, command: Option<&HistoryCommand>) -> Result<()> {
         )
     {
         anyhow::bail!("--context-basis requires an apply, undo, redo or recover history command.");
+    }
+    if let Some(HistoryCommand::BrowserPatch { bundle, patch }) = command {
+        if *patch && cli.json {
+            anyhow::bail!("--patch prints Git text and cannot be combined with --json");
+        }
+        use crate::history::files::browser_handoff;
+        let bundle = browser_handoff::read(&cli.root, bundle)?;
+        let (report, verified) = browser_handoff::check(&cli.root, &bundle)?;
+        let passed = verified.is_some();
+        if *patch {
+            if let Some(verified) = verified {
+                use std::io::Write;
+                std::io::stdout().lock().write_all(verified.as_bytes())?;
+            } else {
+                eprintln!("Browser handoff is stale. Omit --patch to list conflicts.");
+            }
+        } else {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        if !passed {
+            std::process::exit(1);
+        }
+        return Ok(());
     }
     if let Some(HistoryCommand::Patch {
         ids,

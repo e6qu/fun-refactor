@@ -1,6 +1,8 @@
 //! fun-refactor, multi-language refactoring and code intelligence on tree-sitter.
 
 pub mod analysis;
+#[cfg(any(feature = "cli", feature = "wasm"))]
+mod browser_handoff;
 #[cfg(feature = "cli")]
 pub mod cache;
 pub mod capabilities;

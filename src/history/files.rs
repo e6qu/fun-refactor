@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+pub(crate) mod browser_handoff;
+
 #[derive(Subcommand)]
 pub enum Command {
     #[command(about = "Review exact replacements in one bounded UTF-8 text file.")]

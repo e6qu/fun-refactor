@@ -574,3 +574,166 @@ fn browser_qualification_disclosure_matches_the_shared_registry() {
     );
     assert!(json(&ws.capabilities())[0].get("qualification").is_none());
 }
+
+#[test]
+#[cfg(feature = "cli")]
+fn browser_handoff_refuses_untouched_dependency_drift() {
+    use sha2::{Digest, Sha256};
+    use std::process::Command;
+
+    let a = "from config import base\n\ndef leaf():\n    return base + 2\n";
+    let config = "base = 5\n";
+    let mut ws = workspace(&[("a.py", a), ("config.py", config)]);
+    let review =
+        ws.preview(r#"{"operation":"rename","path":"a.py","line":3,"col":5,"name":"result"}"#);
+    let applied = json(&ws.apply_review(&review));
+    assert!(applied.get("error").is_none(), "{applied}");
+    let exported = json(&ws.patch());
+    let patch = exported["patch"].as_str().unwrap();
+    let sha = |text: &str| hex::encode(Sha256::digest(text.as_bytes()));
+    let body = serde_json::json!({
+        "schema": "fr-browser-handoff-1",
+        "sources": [
+            {"path": "a.py", "bytes": a.len(), "sha256": sha(a)},
+            {"path": "config.py", "bytes": config.len(), "sha256": sha(config)},
+        ],
+        "changes": [{"path": "a.py", "after": {"kind": "text", "content": ws.read("a.py")}}],
+        "patch_sha256": sha(patch),
+    });
+    let digest = format!("frbh1:{}", sha(&body.to_string()));
+    let handoff = tempfile::NamedTempFile::new().unwrap();
+    let expected_bundle = serde_json::json!({"body": body, "digest": digest});
+    let checkpoint = ws.session();
+    let artifact = ws.patch_handoff();
+    assert_eq!(json(&artifact), expected_bundle);
+    assert_eq!(ws.session(), checkpoint);
+    std::fs::write(handoff.path(), artifact).unwrap();
+    let raw = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(raw.path(), patch).unwrap();
+    let receiver = tempfile::tempdir().unwrap();
+    let root = receiver.path();
+    std::fs::write(root.join("a.py"), a).unwrap();
+    std::fs::write(root.join("config.py"), "base = 9\n").unwrap();
+    std::fs::write(
+        root.join("receiver-notes.txt"),
+        "not loaded in the browser\n",
+    )
+    .unwrap();
+    assert!(Command::new("git")
+        .current_dir(root)
+        .args(["init", "-q"])
+        .status()
+        .unwrap()
+        .success());
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .current_dir(root)
+            .args(args)
+            .arg(raw.path())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    git(&["apply", "--check"]);
+    std::fs::write(root.join("config.py"), config).unwrap();
+    let native = |format: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_fr"));
+        command.arg("-C").arg(root);
+        if format == "json" {
+            command.arg("--json");
+        }
+        command
+            .args(["history", "browser-patch"])
+            .arg(handoff.path());
+        if format == "patch" {
+            command.arg("--patch");
+        }
+        command.output().unwrap()
+    };
+    let matched = native("json");
+    assert!(
+        matched.status.success(),
+        "{}",
+        String::from_utf8_lossy(&matched.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&matched.stdout).unwrap();
+    assert_eq!(report["matches_browser_basis"], true);
+    assert_eq!(report["checked_files"], 2);
+    assert_eq!(report["patch_sha256"], sha(patch));
+    let checked_patch = native("patch");
+    assert!(checked_patch.status.success());
+    assert_eq!(checked_patch.stdout, patch.as_bytes());
+    assert_eq!(std::fs::read_to_string(root.join("a.py")).unwrap(), a);
+    git(&["apply"]);
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.py")).unwrap(),
+        ws.read("a.py")
+    );
+    let checked = Command::new("python3")
+        .current_dir(root)
+        .args(["-B", "-c", "from a import result; assert result() == 7"])
+        .status()
+        .unwrap();
+    assert!(checked.success());
+    git(&["apply", "--reverse"]);
+    std::fs::write(root.join("config.py"), "base = 9\n").unwrap();
+    let stale = native("json");
+    assert_eq!(stale.status.code(), Some(1));
+    let refused: serde_json::Value = serde_json::from_slice(&stale.stdout).unwrap();
+    assert_eq!(refused["matches_browser_basis"], false);
+    assert_eq!(refused["conflicts"][0]["path"], "config.py");
+    assert_eq!(refused["conflicts"][0]["reason"], "changed");
+    let no_patch = native("patch");
+    assert_eq!(no_patch.status.code(), Some(1));
+    assert!(no_patch.stdout.is_empty());
+    assert_eq!(std::fs::read_to_string(root.join("a.py")).unwrap(), a);
+
+    let sdk = Command::new("python3")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env(
+            "PYTHONPATH",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/sdk/python/src"),
+        )
+        .args([
+            "-c",
+            concat!(
+                "import sys\n",
+                "from fr_ir.runtime import FrClient, FrRuntimeError\n",
+                "client = FrClient(sys.argv[1], executable=sys.argv[2])\n",
+                "try:\n    client.call('history', 'browser-patch', sys.argv[3])\n",
+                "except FrRuntimeError as e:\n",
+                "    assert e.report['conflicts'][0]['path'] == 'config.py'\n",
+                "else:\n    raise AssertionError('stale handoff was accepted')\n",
+            ),
+        ])
+        .arg(root)
+        .arg(env!("CARGO_BIN_EXE_fr"))
+        .arg(handoff.path())
+        .output()
+        .unwrap();
+    assert!(
+        sdk.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sdk.stderr)
+    );
+
+    std::fs::remove_file(root.join("config.py")).unwrap();
+    std::os::unix::fs::symlink("receiver-notes.txt", root.join("config.py")).unwrap();
+    let unread = native("json");
+    assert_eq!(unread.status.code(), Some(1));
+    let refused: serde_json::Value = serde_json::from_slice(&unread.stdout).unwrap();
+    assert_eq!(refused["conflicts"][0]["reason"], "unsupported-file");
+
+    let mut tampered = expected_bundle;
+    tampered["body"]["sources"][1]["path"] = serde_json::json!("../config.py");
+    tampered["digest"] = serde_json::json!(format!("frbh1:{}", sha(&tampered["body"].to_string())));
+    std::fs::write(handoff.path(), tampered.to_string()).unwrap();
+    let malformed = native("patch");
+    assert_eq!(malformed.status.code(), Some(1));
+    assert!(malformed.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&malformed.stderr).contains("invalid browser source path"));
+}

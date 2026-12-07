@@ -75,6 +75,33 @@ and 64 MiB overall. `compact_history(keep)` retains the newest requested undo an
 It folds older applied edits into the cumulative patch basis, preserving the patch bytes.
 Discarded IDs cannot be undone, redone or exported individually; IDs never repeat.
 
+## Check a handoff in the native checkout
+
+**Download handoff** exports a `.fr-handoff.json` bundle for the applied edits.
+It records the starting hashes of all files the browser loaded, plus the
+replacement text or deletion for changed files. Unchanged source text stays
+out of the bundle. Keep **Download patch** for plain Git text.
+
+Run the receiver check and extract the patch only if it passes:
+
+```sh
+fr -C /path/to/checkout history browser-patch /path/to/download.fr-handoff.json
+fr -C /path/to/checkout history browser-patch /path/to/download.fr-handoff.json \
+  --patch > /tmp/checked.patch
+git -C /path/to/checkout apply --check /tmp/checked.patch
+```
+
+The check refuses changed or missing loaded files, occupied creation paths
+and unsupported file kinds. It can catch drift in a loaded dependency that
+Git's patch hunks do not touch. For a refusal, use the JSON conflict paths
+to reload the checkout and review the edit again. Python callers can run
+`FrClient.call("history", "browser-patch", bundle_path)`.
+
+The command only reads the receiver and does not apply the patch or run native
+tests. Rerun it if the checkout changes before applying. Files the browser
+did not load stay outside its scope. The digest checks consistency, not who
+approved the edit. Bundles have a 4 MiB limit and check at most 4,096 paths.
+
 ## Restart
 
 `session()` exports a canonical `fr-browser-session-1` checkpoint.

@@ -516,16 +516,19 @@ impl History {
     }
 
     pub fn current_patch(&self) -> Result<String> {
+        render(&self.current_changes()?, false)
+    }
+
+    pub(crate) fn current_changes(&self) -> Result<Vec<Change>> {
         let mut changes = BTreeMap::<PathBuf, Change>::new();
         merge(&mut changes, &self.base);
         for id in &self.applied {
             merge(&mut changes, &self.record(*id)?.changes);
         }
-        let changes = changes
+        Ok(changes
             .into_values()
             .filter(|change| change.before != change.after)
-            .collect::<Vec<_>>();
-        render(&changes, false)
+            .collect())
     }
 
     pub fn compact(&mut self, keep: usize) -> Result<Compaction> {
@@ -609,7 +612,7 @@ fn merge(changes: &mut BTreeMap<PathBuf, Change>, next: &[Change]) {
     }
 }
 
-fn render(changes: &[Change], reverse: bool) -> Result<String> {
+pub(crate) fn render(changes: &[Change], reverse: bool) -> Result<String> {
     crate::git_patch::render(
         &changes
             .iter()
