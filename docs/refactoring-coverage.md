@@ -88,6 +88,21 @@ The [runtime and replay checks](../tests/output_compiles.rs) compare native Node
 execution before and after the edit, apply the saved patch in a clean workspace
 and refuse a saved move when the reviewed public export changes.
 
+## Python integer floor division in Go
+
+When both operands of Python's `//` have known integer types, the Go draft
+divides integers directly and rounds toward negative infinity. It evaluates
+the dividend before the divisor and evaluates each once.
+
+Operands and the result must fit the target's signed `int`. Go panics on a
+zero divisor or an unrepresentable result. This does not translate Python's
+exception type or arbitrary-precision integers. Float and unknown operands
+still use the existing draft path.
+
+The [translation checks](../tests/translate_floor_div.rs) run CPython and Go
+on large values and both signs, check error boundaries, and replay a saved
+translation patch in a clean workspace.
+
 ## Completion record
 
 PR #621 supplied the graph and analysis foundations. PR #623 delivered the refactoring repairs.
