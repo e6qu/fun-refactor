@@ -1,4 +1,4 @@
-use super::{target, workspace};
+use super::super::{target, workspace};
 use crate::browser_handoff::{sha256, Bundle, Source, MAX_BYTES};
 use crate::git_patch::{self, Snapshot};
 use anyhow::{ensure, Result};

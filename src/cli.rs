@@ -4038,8 +4038,9 @@ fn cmd_history(cli: &Cli, command: Option<&HistoryCommand>) -> Result<()> {
         if *patch && cli.json {
             anyhow::bail!("--patch prints Git text and cannot be combined with --json");
         }
-        let bundle = crate::history::browser_handoff::read(&cli.root, bundle)?;
-        let (report, verified) = crate::history::browser_handoff::check(&cli.root, &bundle)?;
+        use crate::history::files::browser_handoff;
+        let bundle = browser_handoff::read(&cli.root, bundle)?;
+        let (report, verified) = browser_handoff::check(&cli.root, &bundle)?;
         let passed = verified.is_some();
         if *patch {
             if let Some(verified) = verified {
