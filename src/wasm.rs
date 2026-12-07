@@ -647,6 +647,47 @@ impl Workspace {
         }
     }
 
+    pub fn patch_handoff(&self) -> String {
+        use crate::browser_handoff::{sha256, Body, Bundle, Change, FileState, Source, SCHEMA};
+        use std::collections::{BTreeMap, BTreeSet};
+
+        self.enter();
+        let exported = (|| -> anyhow::Result<String> {
+            let changes = self.history.current_changes();
+            let edited = changes.iter().map(|change| change.path.as_path()).collect::<BTreeSet<_>>();
+            let mut sources = BTreeMap::new();
+            for (path, text) in &*self.files.borrow() {
+                if !edited.contains(path.as_path()) {
+                    let path = path.to_str().ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
+                    sources.insert(path.to_owned(), Source::from_text(path.to_owned(), text));
+                }
+            }
+            drop(edited);
+            let patch = crate::memory_history::render(&changes, false)?;
+            let mut exported = Vec::new();
+            for change in changes {
+                let path = change.path.to_str().ok_or_else(|| anyhow::anyhow!("non-UTF-8 browser path"))?;
+                if let Some(before) = change.before {
+                    sources.insert(path.to_owned(), Source::from_text(path.to_owned(), &before));
+                }
+                exported.push(Change {
+                    path: path.to_owned(),
+                    after: match change.after {
+                        Some(content) => FileState::Text { content },
+                        None => FileState::Absent,
+                    },
+                });
+            }
+            Bundle::encode(Body {
+                schema: SCHEMA.to_string(),
+                sources: sources.into_values().collect(),
+                changes: exported,
+                patch_sha256: sha256(patch.as_bytes()),
+            })
+        })();
+        exported.unwrap_or_else(fail)
+    }
+
     /// What satisfies the abstraction at this position.
     pub fn implementations(&self, path: &str, line: usize, col: usize) -> String {
         self.enter();

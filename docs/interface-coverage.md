@@ -33,6 +33,10 @@ compaction, restart, repeated apply, undo/redo and refused operations.
 It applies a reviewed browser patch in a fresh native checkout, runs the resulting Python program,
 and compares the native graph through the Python SDK with the browser graph.
 A conflicting receiver must refuse the patch.
+The optional [native handoff check](browser-history.md#check-a-handoff-in-the-native-checkout)
+also compares every loaded source file. It catches changes to a dependency
+even when Git would accept the patch. The CLI and Python SDK return the same
+conflict report, and the check never applies source edits.
 
 [Run 44315428334](https://github.com/e6qu/fun-refactor/actions/runs/44315428334) passed 24 native tests,
 88 browser API cases, reviewed translation, patch replay, checkpoint recovery and the refactoring sweep.

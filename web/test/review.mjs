@@ -93,4 +93,24 @@ try {
   workspace.free();
   restarted.free();
 }
+
+const helper = "value = 7\n";
+const handoff = new Workspace({ "a.py": source, "value.py": helper });
+const handoffReview = rename.run(handoff, context);
+assert.equal(JSON.parse(handoff.apply_review(handoffReview)).error, undefined);
+const handoffSnapshot = handoff.session();
+const handoffText = handoff.patch_handoff();
+const bundle = JSON.parse(handoffText);
+assert.equal(bundle.body.schema, "fr-browser-handoff-1");
+assert.deepEqual(bundle.body.sources.map(file => file.path), ["a.py", "value.py"]);
+assert.deepEqual(bundle.body.changes.map(file => file.path), ["a.py"]);
+assert.equal(bundle.body.patch_sha256, JSON.parse(handoff.patch()).patch_sha256);
+assert.ok(!handoffText.includes(JSON.stringify(helper).slice(1, -1)));
+assert.equal(handoff.session(), handoffSnapshot);
+assert.equal(JSON.parse(handoff.compact_history(0)).error, undefined);
+assert.equal(handoff.patch_handoff(), handoffText);
+const retainedHandoff = Workspace.from_session(handoff.session());
+assert.equal(retainedHandoff.patch_handoff(), handoffText);
+retainedHandoff.free();
+handoff.free();
 console.log("Browser reviews, restart, action coverage and independent patch replay passed.");

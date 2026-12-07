@@ -90,6 +90,7 @@ const outlineCount = el<HTMLSpanElement>("outline-count");
 const undoButton = el<HTMLButtonElement>("undo");
 const redoButton = el<HTMLButtonElement>("redo");
 const downloadButton = el<HTMLButtonElement>("download");
+const handoffButton = el<HTMLButtonElement>("download-handoff");
 const astPane = el<HTMLDivElement>("ast");
 const astCount = el<HTMLSpanElement>("ast-count");
 const coordinate = el<HTMLButtonElement>("coordinate");
@@ -472,7 +473,9 @@ function refreshEditedState() {
   const redo = journal.redo.at(-1);
   undoButton.disabled = undo === undefined;
   redoButton.disabled = redo === undefined;
-  downloadButton.disabled = journal.applied.length === 0;
+  const hasPatch = journal.applied.length > 0 || Boolean(journal.compacted_files);
+  downloadButton.disabled = !hasPatch;
+  handoffButton.disabled = !hasPatch;
   undoButton.textContent = undo === undefined ? "Undo" : `Undo transaction ${undo}`;
   redoButton.textContent = redo === undefined ? "Redo" : `Redo transaction ${redo}`;
 }
@@ -970,16 +973,32 @@ redoButton.addEventListener("click", () => {
   show(render(transition, current), "Redo");
 });
 
+function downloadArtifact(content: string, type: string, suffix: string) {
+  const blob = new Blob([content], { type });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${workspaceName.replace(/[^\w.-]+/g, "-")}${suffix}`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 downloadButton.addEventListener("click", () => {
   if (!workspace) return;
   const exported = JSON.parse(workspace.patch());
   if (exported.error || !exported.patch) return;
-  const blob = new Blob([exported.patch], { type: "text/x-patch" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${workspaceName.replace(/[^\w.-]+/g, "-")}.patch`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  downloadArtifact(exported.patch, "text/x-patch", ".patch");
+});
+
+handoffButton.addEventListener("click", () => {
+  if (!workspace) return;
+  const encoded = workspace.patch_handoff();
+  const exported = JSON.parse(encoded);
+  if (exported.error) {
+    show(`<p class="err">${escapeHtml(exported.error)}</p>`, "Download handoff");
+    return;
+  }
+  downloadArtifact(encoded, "application/json", ".fr-handoff.json");
+  say("Handoff downloaded. Check it in the native checkout before applying the patch.");
 });
 
 // ----------------------------------------------------------- the top bar icons

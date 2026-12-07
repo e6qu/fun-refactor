@@ -603,11 +603,12 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
     });
     let digest = format!("frbh1:{}", sha(&body.to_string()));
     let handoff = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(
-        handoff.path(),
-        serde_json::json!({"body": body, "digest": digest}).to_string(),
-    )
-    .unwrap();
+    let expected_bundle = serde_json::json!({"body": body, "digest": digest});
+    let checkpoint = ws.session();
+    let artifact = ws.patch_handoff();
+    assert_eq!(json(&artifact), expected_bundle);
+    assert_eq!(ws.session(), checkpoint);
+    std::fs::write(handoff.path(), artifact).unwrap();
     let raw = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(raw.path(), patch).unwrap();
     let receiver = tempfile::tempdir().unwrap();
@@ -704,4 +705,20 @@ fn browser_handoff_refuses_untouched_dependency_drift() {
         .output()
         .unwrap();
     assert!(sdk.status.success(), "{}", String::from_utf8_lossy(&sdk.stderr));
+
+    std::fs::remove_file(root.join("config.py")).unwrap();
+    std::os::unix::fs::symlink("receiver-notes.txt", root.join("config.py")).unwrap();
+    let unread = native("json");
+    assert_eq!(unread.status.code(), Some(1));
+    let refused: serde_json::Value = serde_json::from_slice(&unread.stdout).unwrap();
+    assert_eq!(refused["conflicts"][0]["reason"], "unsupported-file");
+
+    let mut tampered = expected_bundle;
+    tampered["body"]["sources"][1]["path"] = serde_json::json!("../config.py");
+    tampered["digest"] = serde_json::json!(format!("frbh1:{}", sha(&tampered["body"].to_string())));
+    std::fs::write(handoff.path(), tampered.to_string()).unwrap();
+    let malformed = native("patch");
+    assert_eq!(malformed.status.code(), Some(1));
+    assert!(malformed.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&malformed.stderr).contains("invalid browser source path"));
 }
