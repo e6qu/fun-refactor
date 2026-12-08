@@ -30,6 +30,35 @@ fn symbol(index: &Index, name: &str) -> SymbolId {
         .id
 }
 
+#[cfg(feature = "lang-python")]
+#[test]
+fn python_displays_star_the_whole_operand() {
+    use fun_refactor::{lang::Language, parse::Parsers};
+
+    for (expression, kind, operand) in [
+        ("[*read_values(table)]", "list", "call"),
+        ("[*table.values()]", "list", "call"),
+        ("[* # comment\n    table.items()]", "list", "call"),
+        ("[*table[0]]", "list", "subscript"),
+        ("(*table.keys(),)", "tuple", "call"),
+    ] {
+        let source = format!("result = {expression}\n");
+        let parsed = Parsers::new().parse(Language::Python, &source).unwrap();
+        let root = parsed.root();
+        assert!(!root.has_error(), "{}", root.to_sexp());
+        let statement = root.named_child(0).unwrap();
+        let assignment = statement.named_child(0).unwrap();
+        let value = assignment.child_by_field_name("right").unwrap();
+        let splat = value.named_child(0).unwrap();
+        let mut cursor = splat.walk();
+        let mut children = splat.named_children(&mut cursor).filter(|child| !child.is_extra());
+        assert_eq!(value.kind(), kind, "{}", root.to_sexp());
+        assert_eq!(splat.kind(), "list_splat", "{}", root.to_sexp());
+        assert_eq!(children.next().unwrap().kind(), operand, "{}", root.to_sexp());
+        assert!(children.next().is_none(), "{}", root.to_sexp());
+    }
+}
+
 #[test]
 fn dispatch_is_followed_as_far_as_the_source_shows_it() {
     let (_tmp, root) = workspace(&[

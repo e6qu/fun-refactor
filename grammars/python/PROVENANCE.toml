@@ -1,8 +1,8 @@
 # Where this grammar came from, and what was changed in it.
 #
-# `star-expressions-and-type-defaults.patch` is the diff against the upstream
-# `grammar.js` named below. Re-apply it when taking a newer release, and regenerate
-# `src/parser.c` with the `tree-sitter` CLI.
+# `star-expressions-and-type-defaults.patch` is the first diff against upstream.
+# Apply `starred-displays.patch` on top and regenerate `src/parser.c` with the
+# pinned `tree-sitter` CLI when taking a newer release.
 
 language = "python"
 upstream = "https://github.com/tree-sitter/tree-sitter-python"
@@ -24,3 +24,10 @@ subject = "a type parameter default"
 rule = "type_parameter"
 change = "each parameter takes an optional `= type`, which PEP 696 added in Python 3.13"
 accepts = ["type A[T = int] = float"]
+
+[[patch]]
+subject = "a starred call or subscript in a display"
+rule = "_collection_elements"
+change = "prefer the full explicit list_splat over the shorter expression alternative inside displays"
+accepts = ["[*table.values()]", "[*load(table)]", "[*rows[0]]"]
+upstream_issue = "https://github.com/tree-sitter/tree-sitter-python/issues/314"

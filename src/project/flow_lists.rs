@@ -379,10 +379,12 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         let mut values = Vec::new();
         for item in children(node) {
             if item.kind() == "list_splat" {
-                let Some(argument) = item.named_child(0) else {
+                let operands = children(item);
+                let [argument] = operands.as_slice() else {
                     self.cutoff("sequence-expansion-unchecked");
                     return Flow::new();
                 };
+                let argument = *argument;
                 let flow = self.expression(argument, env);
                 if !self.normal {
                     return Flow::new();
