@@ -72,6 +72,14 @@ Release planning runs affected-evidence qualification on the proposed release br
 It refreshes the familiar-project replay for the new version and any other report with changed inputs.
 The installed replay remains a separate gate on the packages selected for upload.
 
+## First verified release
+
+[v0.113.1](https://github.com/e6qu/fun-refactor/releases/tag/fun-refactor-v0.113.1) was the first tagged release to run the installed replay before uploading its downloads.
+[Candidate qualification](https://github.com/e6qu/fun-refactor/actions/runs/48002166766) refreshed the storage measurement and familiar-project replay for the new version.
+[Full candidate CI](https://github.com/e6qu/fun-refactor/actions/runs/48009695701) passed on the qualified tree.
+The [publish run](https://github.com/e6qu/fun-refactor/actions/runs/48013555621) replayed the handoff and all 19 Lean lesson commands, then passed an independent Lake build.
+The published tag points to the same tree. All 20 public asset digests matched the manifest and its recorded digest.
+
 ## Verify a downloaded bundle
 
 Put the release's downloads, checksums, receipts and qualification manifest in one directory, then run:
