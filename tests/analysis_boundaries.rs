@@ -51,10 +51,17 @@ fn python_displays_star_the_whole_operand() {
         let value = assignment.child_by_field_name("right").unwrap();
         let splat = value.named_child(0).unwrap();
         let mut cursor = splat.walk();
-        let mut children = splat.named_children(&mut cursor).filter(|child| !child.is_extra());
+        let mut children = splat
+            .named_children(&mut cursor)
+            .filter(|child| !child.is_extra());
         assert_eq!(value.kind(), kind, "{}", root.to_sexp());
         assert_eq!(splat.kind(), "list_splat", "{}", root.to_sexp());
-        assert_eq!(children.next().unwrap().kind(), operand, "{}", root.to_sexp());
+        assert_eq!(
+            children.next().unwrap().kind(),
+            operand,
+            "{}",
+            root.to_sexp()
+        );
         assert!(children.next().is_none(), "{}", root.to_sexp());
     }
 }
