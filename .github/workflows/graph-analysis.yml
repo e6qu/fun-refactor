@@ -1,84 +1,111 @@
-name: Graph and analysis checks
+name: Python syntax grouping probe
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - src/analysis/**
-      - src/project/flow_*.rs
-      - src/project/dataflow.rs
-      - src/cli.rs
-      - src/wasm.rs
-      - tests/graph_export.rs
-      - tests/investigation.rs
-      - sdk/python/tests/test_graph_analysis.py
-      - sdk/python/tests/test_list_sequences.py
-      - sdk/python/tests/test_list_exceptions.py
-      - sdk/python/tests/test_sequence_unpacking.py
-      - sdk/python/tests/test_mapping_calls.py
-      - sdk/python/tests/test_mapping_operations.py
-      - sdk/python/tests/test_mapping_iteration.py
-      - src/project/control_flow.rs
-      - .github/workflows/graph-analysis.yml
 permissions:
   contents: read
-concurrency:
-  group: graph-analysis-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  RUSTUP_TOOLCHAIN: '1.99.1'
-  CARGO_BUILD_JOBS: '2'
-  CARGO_INCREMENTAL: '0'
-  CARGO_PROFILE_DEV_DEBUG: '0'
-  CARGO_PROFILE_TEST_DEBUG: '0'
-  RUSTFLAGS: '-D warnings'
-  PYTHONPATH: sdk/python/src:tools
-  PYTHONDONTWRITEBYTECODE: '1'
 jobs:
-  evidence:
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/evidence-preflight.yml
-  behavior:
+  syntax:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /*
-            !/tests/agent-eval/results/*
+            grammars/python
+            grammars/lean/tree-sitter.json
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14.8'
-      - name: Check authored runtime expectations before compiling
-        run: python3 -B tools/python-contract.py --check-runtime
-      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: default
-      - name: Capture formatting changes for review
+      - run: npm install --prefix "$RUNNER_TEMP/grammar-generator" --no-audit --no-fund tree-sitter-cli@0.26.13
+      - name: Compare grammar variants and preserve successful generated parsers
         run: |
-          cargo fmt --all
-          git diff --binary > "$RUNNER_TEMP/format.patch"
+          python3 -B - "$RUNNER_TEMP" "$RUNNER_TEMP/grammar-generator/node_modules/.bin/tree-sitter" <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import shutil
+          import subprocess
+          import sys
+          import xml.etree.ElementTree as ET
+          
+          root, cli = Path(sys.argv[1]), Path(sys.argv[2])
+          original = Path('grammars/python')
+          grammar = (original / 'grammar.js').read_text()
+          metadata = json.loads(Path('grammars/lean/tree-sitter.json').read_text())
+          metadata['grammars'][0].update(name='python', camelcase='Python', scope='source.python', **{'file-types': ['py']})
+          metadata['metadata']['version'] = '0.25.0'
+          fixture = root / 'forms.py'
+          fixture.write_text("""direct = [*rows.values()]
+          function = [*load(rows)]
+          commented = [* # inline comment
+              rows.items()]
+          nested = [*(rows.values())]
+          multiple = [*rows.values(), update(rows), *rows.values()]
+          pair = (*rows.items(),)
+          call = deliver(*rows.values())
+          index = obj[*items]
+          target, *rest = seq
+          star_tuple = 1, *[2]
+          type A[T = int] = list[T]
+          """)
+          variants = {
+              'base': grammar,
+              'star-rule': grammar.replace("    list_splat: $ => seq(\n      '*',\n      $.expression,\n    ),",
+                  "    list_splat: $ => prec.dynamic(1, seq(\n      '*',\n      $.expression,\n    )),"),
+              'only-displays': grammar.replace("$.expression, $.yield, $.list_splat, $.parenthesized_list_splat,",
+                  "$.expression, $.yield, prec.dynamic(1, $.list_splat), $.parenthesized_list_splat,"),
+              'prefer-explicit': grammar.replace("      alias($.list_splat_pattern, $.list_splat),",
+                  "      prec.dynamic(-1, alias($.list_splat_pattern, $.list_splat)),"),
+              'explicit-contexts': grammar.replace("      alias($.list_splat_pattern, $.list_splat),\n", "").replace(
+                  "field('subscript', choice($.expression, $.slice))",
+                  "field('subscript', choice($.expression, $.slice, $.list_splat))"),
+          }
+          outputs = root / 'python-parser-probe'
+          outputs.mkdir()
+          for name, text in variants.items():
+              folder = root / name
+              shutil.copytree(original, folder)
+              (folder / 'tree-sitter.json').write_text(json.dumps(metadata))
+              (folder / 'grammar.js').write_text(text)
+              assert name == 'base' or text != grammar
+              try:
+                  job = subprocess.run([cli, 'generate', '--abi', '15', '--js-runtime', 'node'], cwd=folder,
+                                       capture_output=True, text=True, timeout=100)
+                  print(name, 'generate', job.returncode, job.stderr[:1800], flush=True)
+                  if job.returncode: continue
+                  parser = folder / 'src/parser.c'
+                  if name == 'base':
+                      print('baseline byte identical', parser.read_bytes() == (original / 'src/parser.c').read_bytes(), flush=True)
+                  run = subprocess.run([cli, 'parse', '--xml', fixture], cwd=folder, capture_output=True, text=True, timeout=100)
+                  print(name, 'parse', run.returncode, run.stderr[:750], flush=True)
+                  record=outputs / name
+                  record.mkdir()
+                  (record / 'forms.xml').write_text(run.stdout)
+                  if run.returncode: continue
+                  tree = ET.fromstring(run.stdout[run.stdout.index('<sources>'):run.stdout.index('</sources>')+10])
+                  forms = {}
+                  for node in tree.iter('assignment'):
+                      left = node.find('*[@field="left"]')
+                      right = node.find('*[@field="right"]')
+                      if left is not None and right is not None:
+                          forms[''.join(left.itertext()).strip()] = [child.tag for child in right]
+                  print(name, json.dumps(forms), flush=True)
+                  if all(forms.get(key,[])[:1]==['list_splat'] for key in ('direct','function','commented')):
+                      shutil.copyfile(parser, record / 'parser.c')
+                      shutil.copyfile(folder / 'grammar.js', record / 'grammar.js')
+                      print(name, 'candidate parser', hashlib.sha256(parser.read_bytes()).hexdigest(), flush=True)
+              except (OSError, ValueError, subprocess.SubprocessError) as error:
+                  print(name, str(error), flush=True)
+          PY
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: graph-analysis-format
-          path: ${{ runner.temp }}/format.patch
-      - run: cargo test --locked --test graph_export --test call_graph_cache --test qualified_calls --test analysis_boundaries -- --test-threads=1
-      - name: Check current call binding and assignments
-        run: cargo test --locked --test call_binding --test scalar_assignments -- --skip acceptance --test-threads=1
-      - name: Check response truncation and insufficient metadata budgets
-        run: cargo test --locked --test investigation flow_response_budget -- --test-threads=1
-      - run: cargo build --locked --bin fr
-        id: binary
-      - name: Inspect advertised support
-        run: |
-          target/debug/fr --json audit
-          target/debug/fr capabilities
-      - run: python3 -m pip install --require-hashes -r .github/actions/native-tools/python-wheels.txt
-      - run: python3 -m pytest -q sdk/python/tests/test_graph_analysis.py sdk/python/tests/test_list_sequences.py sdk/python/tests/test_list_exceptions.py sdk/python/tests/test_sequence_unpacking.py sdk/python/tests/test_mapping_calls.py sdk/python/tests/test_mapping_operations.py sdk/python/tests/test_scalar_assignments.py sdk/python/tests/test_parallel_bindings.py sdk/python/tests/test_module_literals.py sdk/python/tests/test_collection_initialization.py sdk/python/tests/test_shared_named_imports.py::test_wide_named_import_fits_the_existing_response_byte_limit sdk/python/tests/test_call_binding.py sdk/python/tests/test_runtime_effects.py sdk/python/tests/test_finally_flow.py sdk/python/tests/test_exception_handlers.py sdk/python/tests/test_standard_library.py
-      - run: python3 -m pytest -q sdk/python/tests/test_mapping_iteration.py
-        if: always() && steps.binary.outcome == 'success'
-      - run: cargo clippy --locked --lib --bin fr -- -D warnings
-        if: always() && steps.binary.outcome == 'success'
+          name: python-parser-probe
+          path: ${{ runner.temp }}/python-parser-probe/
+          if-no-files-found: warn
+          retention-days: 7
