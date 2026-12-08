@@ -20,3 +20,5 @@ Combine explicit IDs in application order:
 Match file states between edits; review the combined patch.
 Multi-file writes are not atomic. History omits timestamps, ownership, extended attributes and empty directories.
 Pending writes: [Recovery](recovery.md). Patch checks and Git: [Git](git.md).
+
+For a patch reviewed in the browser, use [Browser handoff](browser-handoff.md).

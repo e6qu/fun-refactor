@@ -57,10 +57,8 @@ claim no general agent time, cost or memory savings. Different tasks between rou
 
 ## Next work
 
-Choose one [R4 workflow](#r4-complete-missing-workflows) from a blocked user task
-or a promised operation that lacks a complete check. A narrow Rust implementation
-with a checked source-to-model connection is a candidate. Keep the existing proof
-delivery route and its explicit trust boundary.
+Qualify the integrated candidate in [R5](#r5-integrated-release-acceptance).
+The selected R4 sequence has landed. Keep any unsupported forms and unfilled support inventory links visible.
 
 R2's [matched hosted comparison](docs/evidence-refresh.md#matched-hosted-comparison)
 qualified checkpoint execution on one report refresh. Use it when runner occupancy
@@ -71,7 +69,7 @@ R3 is closed with a [keep decision](tests/agent-eval/product-validation/validati
 for the corrected existing-package proof route, not a general acceleration claim.
 All 96 live slots are exhausted. Preserve failures, unknown costs and the original source freezes;
 this roadmap does not authorize another round.
-R4's other advertised obligations remain open. R5 qualifies the integrated release after those decisions and checks.
+R5 qualifies the integrated candidate within the declared forms. It does not close an advertised workflow that still lacks its own evidence.
 
 Deliver each complete capability in one PR.
 Include implementation, interface behavior, examples, independent checks, affected evidence and documentation. Avoid syntax-sized PRs and unrelated bundles.
@@ -85,7 +83,7 @@ Keep their evidence together and preserve the protocol order.
 | R1. Support contract and usable proof admission | Complete within the declared profile | Traceable feature obligations and a complete proof/agent workflow admitted under an explicit resource profile |
 | R2. Repeatable qualification at controlled CI cost | Qualified on one matched hosted workload, with recovery controls | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Complete: all 96 accounted for; keep the corrected proof route, no general benefit demonstrated | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
-| R4. Complete the missing product workflows | Existing-package proof route qualified and validated; other obligations open | Each promised support cell has a complete checked workflow or an explicit approved scope change |
+| R4. Complete the missing product workflows | Selected proof, analysis, refactoring, translation and handoff work landed; broader obligations remain in the coverage guides | Each promised support cell has a complete checked workflow or an explicit approved scope change |
 | R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission
@@ -170,9 +168,18 @@ Use the [critical review](docs/completion-review.md) to decide whether to extend
 **Done:** the R1 inventory has no missing promised workflow. Any scope change includes its rationale and consumer migration.
 Keep independent obligations moving when another workflow is blocked.
 
+The selected sequence delivered the [existing Rust proof](https://github.com/e6qu/fun-refactor/pull/670),
+[spec-first Rust proof](https://github.com/e6qu/fun-refactor/pull/671),
+[cross-file Python analysis](https://github.com/e6qu/fun-refactor/pull/673),
+[TypeScript refactoring](https://github.com/e6qu/fun-refactor/pull/675),
+[checked Go translation](https://github.com/e6qu/fun-refactor/pull/676), and
+[browser-to-native handoff](https://github.com/e6qu/fun-refactor/pull/678).
+Their checked forms do not extend to every operation or language in the support inventory.
+
 ### R5. Integrated release acceptance
 
-Reuse the existing package and complete-bundle qualification; do not rebuild a second release system.
+Use the existing [complete-bundle qualification](docs/product-qualification.md) to replay the handoff and Lean lesson from the actual downloads.
+Keep the checked forms, unsupported forms and release status distinct.
 Run full hosted checks, installed CLI/SDK/browser examples, independent patch/proof checks and release replay on the final candidate.
 Reconcile the README, references, skill, website and support inventory with those artifacts.
 Keep original reports intact and refresh current evidence only when its recorded inputs change.

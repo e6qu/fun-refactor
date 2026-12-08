@@ -252,12 +252,19 @@ jobs:
     name: Verify the complete release bundle
     needs: [binaries, wasm, sdk]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
+    env:
+      FR_LEAN_JOBS: '1'
+      LEAN_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.workflow_sha }}
-          sparse-checkout: tools
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /docs/first-lean-proof.md
+            /.github/actions/lean-toolchain/
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -272,6 +279,17 @@ jobs:
           python3 -B tools/check-product-bundle.py --dist dist --write \
             --version "${{ inputs.version }}" \
             --source-commit "${{ inputs.commit }}" --checker-commit "${{ github.workflow_sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: ./.github/actions/lean-toolchain
+      - name: Replay the installed handoff and Lean lesson
+        run: |
+          python3 -B tools/check-installed-release.py --dist dist \
+            --version "${{ inputs.version }}" \
+            --source-commit "${{ inputs.commit }}" --checker-commit "${{ github.workflow_sha }}" \
+            --output "$RUNNER_TEMP/installed-release.json"
       - uses: actions/upload-artifact@v6
         with:
           name: qualified-product
@@ -285,6 +303,13 @@ jobs:
           path: |
             dist/*.qualification.json
             dist/*.check.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Retain the installed release replay
+        uses: actions/upload-artifact@v6
+        with:
+          name: installed-release-evidence
+          path: ${{ runner.temp }}/installed-release.json
           if-no-files-found: error
           retention-days: 90
 

@@ -2022,6 +2022,8 @@ fr history patch 1 --check
 fr history patch 1 --check --against /path/to/receiving/workspace
 fr history patch 1 --git-check
 fr history patch 1 --git-check --index
+fr -C /path/to/checkout history browser-patch /path/to/review.fr-handoff.json
+fr -C /path/to/checkout history browser-patch /path/to/review.fr-handoff.json --patch > /tmp/checked.patch
 fr history apply 1
 fr history apply 1 --write
 fr history undo 1 --write
@@ -2052,6 +2054,11 @@ The same selection works with `--reverse`, `--check` and `--git-check`.
 `--against` selects a receiving directory; `--reverse` checks the recorded result as the starting state.
 `patch --git-check` reports Git application checks; `--index` also checks the affected index entries.
 Git checks require a working tree and refuse affected content filters. They use repository configuration.
+`history browser-patch` checks the starting bytes of every file loaded in a browser handoff.
+It reports conflicts on stale loaded files even if Git would accept the patch hunks.
+`--patch` prints verified Git text only on a match and cannot be combined with `--json`.
+It never applies edits or runs project tests. Rerun it if the checkout changes, and use Git and the project's checks before delivery.
+See [browser handoff](docs/browser-history.md#check-a-handoff-in-the-native-checkout) for the checked scope.
 Other history commands print JSON in both output modes. `show` and transition previews include diffs plus existence, kind and mode changes.
 After reviewing a plan or transition preview, add `--no-diff` to `apply`, `undo`, `redo` or `recover` with `--write`.
 The completion report omits each change's `diff` and sets `diffs_omitted: true`, retaining transaction, action, applied status, paths, existence and modes.
