@@ -57,8 +57,9 @@ claim no general agent time, cost or memory savings. Different tasks between rou
 
 ## Next work
 
-Qualify the integrated candidate in [R5](#r5-integrated-release-acceptance).
-The selected R4 sequence has landed. Keep any unsupported forms and unfilled support inventory links visible.
+[v0.113.1](#r5-integrated-release-acceptance) verified the selected R4 sequence in an integrated release.
+Choose the next R4 workflow from a blocked user task or an advertised operation without a complete check.
+Keep unsupported forms and unfilled support inventory links visible.
 
 R2's [matched hosted comparison](docs/evidence-refresh.md#matched-hosted-comparison)
 qualified checkpoint execution on one report refresh. Use it when runner occupancy
@@ -69,7 +70,7 @@ R3 is closed with a [keep decision](tests/agent-eval/product-validation/validati
 for the corrected existing-package proof route, not a general acceleration claim.
 All 96 live slots are exhausted. Preserve failures, unknown costs and the original source freezes;
 this roadmap does not authorize another round.
-R5 qualifies the integrated candidate within the declared forms. It does not close an advertised workflow that still lacks its own evidence.
+R5 established release acceptance for the checked forms. It did not close the remaining support obligations.
 
 Deliver each complete capability in one PR.
 Include implementation, interface behavior, examples, independent checks, affected evidence and documentation. Avoid syntax-sized PRs and unrelated bundles.
@@ -84,7 +85,7 @@ Keep their evidence together and preserve the protocol order.
 | R2. Repeatable qualification at controlled CI cost | Qualified on one matched hosted workload, with recovery controls | One affected-evidence workflow produces audited, fresh reports before the full gate |
 | R3. Unfamiliar-task evaluation and product decision | Complete: all 96 accounted for; keep the corrected proof route, no general benefit demonstrated | Initial results, an evidence-led improvement or explicit no-change decision, and independent validation |
 | R4. Complete the missing product workflows | Selected proof, analysis, refactoring, translation and handoff work landed; broader obligations remain in the coverage guides | Each promised support cell has a complete checked workflow or an explicit approved scope change |
-| R5. Integrated release acceptance | Open; packaging qualified | Installed artifacts, public claims and final evidence agree on the completed contract |
+| R5. Integrated release acceptance | Verified on v0.113.1 for the checked workflows | Installed artifacts, public claims and final evidence agree on the completed contract |
 
 ### R1. Support contract and proof admission
 
@@ -183,6 +184,10 @@ Keep the checked forms, unsupported forms and release status distinct.
 Run full hosted checks, installed CLI/SDK/browser examples, independent patch/proof checks and release replay on the final candidate.
 Reconcile the README, references, skill, website and support inventory with those artifacts.
 Keep original reports intact and refresh current evidence only when its recorded inputs change.
+
+[v0.113.1](https://github.com/e6qu/fun-refactor/releases/tag/fun-refactor-v0.113.1) was the first tagged release to pass this gate.
+The [release checks](docs/product-qualification.md#first-verified-release) bind the installed replay to all 20 published assets.
+The existing evidence limits still apply. The model theorem in the release lesson does not prove correspondence to Rust source.
 
 **Done:** every promised workflow has its required evidence, the final hosted gates pass,
 and published claims disclose unsupported forms, trust boundaries and measured agent outcomes.
