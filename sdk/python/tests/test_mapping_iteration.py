@@ -64,6 +64,28 @@ def test_live_views_and_snapshots(tmp_path, body, expected):
     compare(tmp_path, body, expected)
 
 
+@pytest.mark.parametrize('renamed', [False, True])
+@pytest.mark.parametrize('body,expected', [
+    ('values = {"a": read(), "b": 0}\nsend([*values.values()][0])', ['Customer']),
+    ('values = {"a": read(), "b": 0}\nsend((*values.values(),)[1])', ['0']),
+    ('values = {"a": read(), "b": 0}\nsend([*(values.keys())][0])', ['a']),
+    ('values = {"a": read(), "b": 0}\nsend([*values.items()][1][1])', ['0']),
+    ('values = {}\nsend([*values.values()])', ['[]']),
+    ('values = {"a": read()}\nsend([* # snapshot the view\nvalues.values()][0])', ['Customer']),
+    ('values = {"a": [read()]}\nalias = [*values.values()]\nalias[0][0] = 0\nsend(values["a"][0])', ['0']),
+])
+def test_inline_dictionary_view_expansion(tmp_path, body, expected, renamed):
+    compare(tmp_path, body, expected, renamed=renamed)
+
+
+@pytest.mark.parametrize('position,expected', [(0, ['Customer']), (2, ['0'])])
+def test_inline_view_expansion_reads_at_its_position(tmp_path, position, expected):
+    prelude = 'def relay(table):\n    table["a"] = 0\n    return 17\n'
+    body = ('values = {"a": read()}\nalias = [*values.values(), relay(values), *values.values()]'
+            f'\nsend(alias[{position}])')
+    compare(tmp_path, body, expected, prelude)
+
+
 @pytest.mark.parametrize('key', ['()', '(1,)', '(1, True, None, "a")', '(("a", 1), (None, ()))'])
 @pytest.mark.parametrize('operation', [
     'values = {key: read()}\nsend(values[key])',
