@@ -2628,8 +2628,14 @@ fn collect_evidence(
                                 .trim_start()
                                 .starts_with(&expected)
                         });
-                        let admitted = rust_scalar::validate_source(root, &formal).is_ok()
-                            && checked_proof_package(root, &spec).is_ok();
+                        let source_check = rust_scalar::validate_source(root, &formal);
+                        let cross_check = source_check.as_ref().ok().copied().flatten();
+                        let admitted = source_check.is_ok() && checked_proof_package(root, &spec).is_ok();
+                        let extraction_trust = if cross_check.is_some() {
+                            "Rust source parser and independent unsigned guard source-term checker"
+                        } else {
+                            "source parsing and typed IR extraction"
+                        };
                         rust_scalar_correspondence.push(serde_json::json!({
                             "spec": spec, "source": path, "symbol": symbol,
                             "theorem": format!("FrSpecs.{}", property.name),
@@ -2648,7 +2654,8 @@ fn collect_evidence(
                             "relation": "checked-rust-scalar-evaluation-equals-generated-model",
                             "status": if package_passed && admitted && exact_model && exact_term && exact_theorem { "checked_by_lean" } else { "unchecked" },
                             "scope": "All inputs within the declared i64 or u64 bounds; bool values; one integer type; no overflow or division failure on evaluated paths.",
-                            "trusted_components": ["Rust scalar operational rules", "source parsing and typed IR extraction", "Rust compiler and execution environment", "Lean kernel and elaborator"],
+                            "source_term_cross_check": cross_check,
+                            "trusted_components": ["Rust scalar operational rules", extraction_trust, "Rust compiler and execution environment", "Lean kernel and elaborator"],
                             "source_implementation_proved": false
                         }));
                     }

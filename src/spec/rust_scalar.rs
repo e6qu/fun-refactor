@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use tree_sitter::Node;
 
-pub(super) fn validate_source(root: &Path, function: &FormalFunction) -> Result<()> {
+pub(super) fn validate_source(
+    root: &Path,
+    function: &FormalFunction,
+) -> Result<Option<&'static str>> {
     let source = super::declaration_text(&root.join(&function.source), &function.symbol)?;
     let parsed = crate::parse::Parsers::new().parse(crate::lang::Language::Rust, &source)?;
     let numeric = function
@@ -69,7 +72,118 @@ pub(super) fn validate_source(root: &Path, function: &FormalFunction) -> Result<
         &bindings,
         Some(&function.output.rust_type),
         &function.output.rust_type,
-    )
+    )?;
+    let Some((names, independently_lowered)) = unsigned_guard(declaration, &source) else {
+        return Ok(None);
+    };
+    ensure!(
+        names.iter().copied().eq(function.inputs.iter().map(|input| input.name.as_str()))
+            && function.inputs.iter().all(|input| input.rust_type == "u64")
+            && function.output.rust_type == "bool",
+        "scalar extraction disagrees with the source guard signature."
+    );
+    let evaluation = function.evaluation.as_ref().context("missing executable term")?;
+    check_guard_term(&independently_lowered, &evaluation.term)?;
+    Ok(Some("independent-u64-guard-source-term"))
+}
+
+fn check_guard_term(source: &Term, extracted: &Term) -> Result<()> {
+    ensure!(
+        serde_json::to_value(source)? == serde_json::to_value(extracted)?,
+        "scalar extraction disagrees with the source guard term."
+    );
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum GuardType {
+    Bool,
+    U64,
+}
+
+// Reconstruct the term directly from the Rust declaration, without the shared
+// IR extractor, its bindings, or its lowering. This intentionally recognizes
+// only tail guards made of u64 parameters, subtraction, <= and &&.
+fn unsigned_guard<'a>(declaration: Node<'_>, source: &'a str) -> Option<(Vec<&'a str>, Term)> {
+    let output = declaration.child_by_field_name("return_type")?;
+    if &source[output.byte_range()] != "bool" {
+        return None;
+    }
+    let params = children(declaration.child_by_field_name("parameters")?);
+    if params.is_empty() || params.len() > 8 {
+        return None;
+    }
+    let mut names = Vec::new();
+    for param in params {
+        let pattern = param.child_by_field_name("pattern")?;
+        let ty = param.child_by_field_name("type")?;
+        if param.kind() != "parameter"
+            || pattern.kind() != "identifier"
+            || &source[ty.byte_range()] != "u64"
+        {
+            return None;
+        }
+        let name = &source[pattern.byte_range()];
+        if names.contains(&name) {
+            return None;
+        }
+        names.push(name);
+    }
+    let body = children(declaration.child_by_field_name("body")?);
+    let [tail] = body.as_slice() else {
+        return None;
+    };
+    let (GuardType::Bool, term) = lower_guard(*tail, source, &names, 0)? else {
+        return None;
+    };
+    Some((names, term))
+}
+
+fn lower_guard(
+    node: Node<'_>,
+    source: &str,
+    names: &[&str],
+    depth: usize,
+) -> Option<(GuardType, Term)> {
+    if depth >= 64 {
+        return None;
+    }
+    let lower = |node| lower_guard(node, source, names, depth + 1);
+    match node.kind() {
+        "identifier" => Some((
+            GuardType::U64,
+            Term::Bound {
+                index: names.iter().position(|name| *name == &source[node.byte_range()])?,
+            },
+        )),
+        "parenthesized_expression" => {
+            let parts = children(node);
+            let [inner] = parts.as_slice() else {
+                return None;
+            };
+            lower(*inner)
+        }
+        "binary_expression" => {
+            let (left_type, left) = lower(node.child_by_field_name("left")?)?;
+            let (right_type, right) = lower(node.child_by_field_name("right")?)?;
+            let op = node.child_by_field_name("operator")?;
+            let (ty, operator) = match (&source[op.byte_range()], left_type, right_type) {
+                ("&&", GuardType::Bool, GuardType::Bool) => (GuardType::Bool, Operator::And),
+                ("<=", GuardType::U64, GuardType::U64) => (GuardType::Bool, Operator::Le),
+                ("-", GuardType::U64, GuardType::U64) => (GuardType::U64, Operator::Sub),
+                _ => return None,
+            };
+            Some((
+                ty,
+                Term::Binary {
+                    operator,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+            ))
+        }
+        _ => None,
+    }
 }
 
 fn children(node: Node<'_>) -> Vec<Node<'_>> {
@@ -356,5 +470,35 @@ fn validate_term(term: &Term) -> Result<()> {
         }
         Term::Not { operand } | Term::Neg { operand } => validate_term(operand),
         _ => bail!("rust-scalar-model excludes collections and partial access."),
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_unsigned_guard_check_rejects_reordered_operands() {
+        let source = "fn guard(x: u64, y: u64, z: u64) -> bool { x <= z && y <= z - x }";
+        let parsed = crate::parse::Parsers::new()
+            .parse(crate::lang::Language::Rust, source)
+            .unwrap();
+        let declaration = children(parsed.root())[0];
+        let (names, mut term) = unsigned_guard(declaration, source).unwrap();
+        assert_eq!(names, ["x", "y", "z"]);
+        let correct = term.clone();
+        check_guard_term(&correct, &term).unwrap();
+        let Term::Binary { right, .. } = &mut term else {
+            panic!("expected &&");
+        };
+        let Term::Binary { right, .. } = right.as_mut() else {
+            panic!("expected <=");
+        };
+        let Term::Binary { left, right, .. } = right.as_mut() else {
+            panic!("expected subtraction");
+        };
+        std::mem::swap(left, right);
+        assert!(check_guard_term(&correct, &term).is_err());
     }
 }

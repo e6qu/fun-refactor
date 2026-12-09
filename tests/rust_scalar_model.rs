@@ -19,7 +19,7 @@ fn plan(source: &str, symbol: &str) -> (tempfile::TempDir, spec::FormalPlan) {
     (root, plan)
 }
 
-fn check(source: &str, symbol: &str, tactics: &str) {
+fn check(source: &str, symbol: &str, tactics: &str, cross_check: bool) {
     let (root, plan) = plan(source, symbol);
     let model = &plan.kernel.model;
     let term = formal_kernel::quote_term(&plan.kernel.evaluation.as_ref().unwrap().term);
@@ -84,6 +84,13 @@ fn check(source: &str, symbol: &str, tactics: &str) {
         evidence["rust_scalar_correspondence"][0]["status"],
         "checked_by_lean"
     );
+    let row = &evidence["rust_scalar_correspondence"][0];
+    if cross_check {
+        assert_eq!(row["source_term_cross_check"], "independent-u64-guard-source-term");
+    } else {
+        assert!(row["source_term_cross_check"].is_null());
+    }
+    assert_eq!(row["source_implementation_proved"], false);
 }
 
 #[test]
@@ -92,6 +99,7 @@ fn signed_page_count_has_no_arithmetic_failure_for_any_i64_input() {
         include_str!("agent-eval/proof-writing/fixtures/src/pages.rs"),
         "page_count",
         include_str!("fixtures/scalar/page-count.tactics"),
+        false,
     );
 }
 
@@ -101,6 +109,7 @@ fn unsigned_window_preserves_the_guard_over_the_entire_u64_domain() {
         include_str!("agent-eval/proof-writing/fixtures/src/window.rs"),
         "fits_window",
         include_str!("fixtures/scalar/window.tactics"),
+        true,
     );
 }
 
@@ -115,7 +124,7 @@ fn scalar_proofs_do_not_depend_on_benchmark_names() {
         .replace("offset", "start")
         .replace("count", "length")
         .replace("total", "capacity");
-    check(&source, "contains_range", &tactics);
+    check(&source, "contains_range", &tactics, true);
 }
 
 #[test]
