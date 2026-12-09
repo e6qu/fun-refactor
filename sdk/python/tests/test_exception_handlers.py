@@ -65,12 +65,24 @@ def test_error_handlers_match_independent_python_outcomes(tmp_path, case, rename
     assert bool(result.witnesses) is case['witness']
     if case['normal'] is not None:
         assert data['completion'] == {'normal_return': case['normal'], 'may_raise': case['may_raise']}
-    assert result.completion_control.exception_classes == ('IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError', 'RuntimeError', 'Exception', 'BaseException')
+    assert result.completion_control.exception_classes == ('IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError', 'RuntimeError', 'StopIteration', 'Exception', 'BaseException')
     assert result.completion_control.block_limit == 512
     assert result.completion_control.handler_nodes == 128
     assert not result.runtime_effects.exception_safety_established
     assert result.runtime_effects.shared_mutable_values_supported
     assert result.graphs
+
+
+def test_exhausted_iterator_reports_stop_iteration_in_the_sdk_summary(tmp_path):
+    case = {'helpers': '', 'body': 'return next(iter({}))'}
+    path, rules, client, names = workspace(tmp_path, case, False)
+    program = f'import runpy; runpy.run_path({str(path)!r})["entry"]()'
+    run = subprocess.run([sys.executable, '-I', '-B', '-c', program],
+                         capture_output=True, text=True, timeout=10)
+    assert run.returncode != 0 and run.stderr.rstrip().endswith('StopIteration')
+    result = analyze(client, rules, FlowCache(MemoryObjectStore()), names[3], ('builtins',), 4096)
+    assert result.report.at('/complete')
+    assert set(result.report.at('/exceptional_returns')) == {'StopIteration'}
 
 
 def test_exception_classes_keep_their_own_value_origins_and_rebind_every_saved_trace(tmp_path):

@@ -256,7 +256,9 @@ fn plan(root: &Path, paths: &[PathBuf], operation: Operation<'_>) -> Result<Vec<
     Ok(changes)
 }
 
-fn persist(root: &Path, changes: Vec<Change>, apply: bool) -> Result<u64> {
+pub(super) const EXACT_REPLACEMENT: &str = "single-file-replacement";
+
+fn persist(root: &Path, changes: Vec<Change>, apply: bool, validation: &str) -> Result<u64> {
     let _lock = lock(root)?;
     let mut history = History::read(root)?;
     history.ensure_ready()?;
@@ -277,7 +279,7 @@ fn persist(root: &Path, changes: Vec<Change>, apply: bool) -> Result<u64> {
         sync_ancestors(root, path.parent().unwrap())?;
     }
     check(root, &changes, false)?;
-    store_record(&mut history, changes, apply, "file-snapshots", None).map(|result| result.id)
+    store_record(&mut history, changes, apply, validation, None).map(|result| result.id)
 }
 
 pub fn execute(root: &Path, command: &Command, save_plan: bool) -> Result<Value> {
@@ -312,7 +314,7 @@ pub fn execute(root: &Path, command: &Command, save_plan: bool) -> Result<Value>
             })
             .collect::<Vec<_>>();
         let transaction = if *write || save_plan {
-            Some(persist(&root, planned, *write)?)
+            Some(persist(&root, planned, *write, "file-snapshots")?)
         } else {
             None
         };
@@ -403,14 +405,19 @@ pub fn execute(root: &Path, command: &Command, save_plan: bool) -> Result<Value>
         .collect::<Vec<_>>();
     let changed = changes.len();
     let basis = super::basis(&changes)?;
+    let validation = if name == "replace" {
+        EXACT_REPLACEMENT
+    } else {
+        "file-snapshots"
+    };
     let transaction = if changed > 0 && (write || save_plan) {
-        Some(persist(&root, changes, write)?)
+        Some(persist(&root, changes, write, validation)?)
     } else {
         None
     };
     let mut report = json!({
         "schema": 1, "workspace_root": root, "operation": name,
-        "set": set, "target": link_target, "mode_scope": set.map(|_| "owner-execute"), "validation": "file-snapshots",
+        "set": set, "target": link_target, "mode_scope": set.map(|_| "owner-execute"), "validation": validation,
         "basis": basis, "transaction": transaction, "applied": write && transaction.is_some(),
         "saved": save_plan && transaction.is_some(), "requested": paths.len(), "changed": changed, "entries": entries
     });
@@ -663,7 +670,7 @@ mod tests {
                 _ => fs::remove_file(root.join("file.txt")).unwrap(),
             }
             let before = snapshot(&root.join("file.txt")).unwrap();
-            assert!(persist(&root, changes, true).is_err());
+            assert!(persist(&root, changes, true, "file-snapshots").is_err());
             assert_eq!(snapshot(&root.join("file.txt")).unwrap(), before);
             assert!(History::read(&root).unwrap().records.is_empty());
         }

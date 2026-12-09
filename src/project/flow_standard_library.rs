@@ -28,6 +28,9 @@ pub(super) fn members(module: &str) -> Option<&'static [&'static str]> {
             "LookupError",
             "TypeError",
             "RuntimeError",
+            "StopIteration",
+            "iter",
+            "next",
             "Exception",
             "BaseException",
         ],
@@ -121,7 +124,7 @@ pub(super) fn contract(selected: &BTreeSet<String>) -> Result<Value> {
         "runtime":"CPython 3.14.8",
         "namespace_digest":hex::encode(Sha256::digest(STANDARD_MODULES.as_bytes())),
         "imports":"Explicit selected standard modules; competing local source, package, stub, directory, bytecode and extension candidates must be absent, including transitive standard-library names.",
-        "calls":"Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.",
+        "calls":"Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction and dictionary iter/next; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/StopIteration/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.",
         "string_methods":if selected.contains("builtins") {super::text_values::contract()} else {Value::Null},
         "boundary":"Standard CPython library and builtins, scalars, bounded dictionaries and immutable dates; no replacement import hooks, monkey patching or overloaded protocols. Known-string base-ten integer conversion has a possible ValueError path; other implicit exceptions remain unchecked."}),
     )
@@ -166,8 +169,7 @@ pub(super) fn arity(name: &str) -> Option<(usize, usize)> {
         "round" => (1, 2),
         "min" | "max" => (2, 128),
         "datetime.date" => (3, 3),
-        "IndexError" | "KeyError" | "LookupError" | "ValueError" | "TypeError" | "Exception"
-        | "BaseException" | "RuntimeError" => (0, 1),
+        kind if exceptions::known(kind) => (0, 1),
         _ => return None,
     })
 }

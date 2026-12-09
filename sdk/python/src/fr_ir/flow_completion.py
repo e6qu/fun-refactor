@@ -5,11 +5,16 @@ from typing import Any
 from .runtime import FrReport, FrRuntimeError
 
 
+EXCEPTION_CLASSES = (
+    'IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError',
+    'RuntimeError', 'StopIteration', 'Exception', 'BaseException',
+)
+
 _CONTRACT: dict[str, Any] = {
     'schema': 'fr-scalar-completion',
     'finally': 'Capture values before cleanup; nested cleanup may replace exits.',
     'except': 'Ordered builtin handlers; delete local error names on exit.',
-    'classes': ['IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError', 'RuntimeError', 'Exception', 'BaseException'],
+    'classes': list(EXCEPTION_CLASSES),
     'reraise': 'Lexically active known error.',
     'handler_nodes': 128,
     'local_call_raises': True,
@@ -43,6 +48,6 @@ class CompletionControl:
                     or value['implicit_exceptions'] is not False):
                 raise FrRuntimeError('unsupported scalar completion contract')
             return cls(_CONTRACT['finally'], True, _CONTRACT['block_limit'], False,
-                _CONTRACT['except'], tuple(_CONTRACT['classes']), _CONTRACT['reraise'], 128)
+                _CONTRACT['except'], EXCEPTION_CLASSES, _CONTRACT['reraise'], 128)
         except (KeyError, TypeError) as error:
             raise FrRuntimeError('missing or malformed scalar completion contract') from error

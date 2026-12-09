@@ -4,7 +4,7 @@ pub(super) fn contract() -> Value {
     json!({"schema":"fr-scalar-completion",
         "finally":"Capture values before cleanup; nested cleanup may replace exits.",
         "except":"Ordered builtin handlers; delete local error names on exit.",
-        "classes":["IndexError","KeyError","LookupError","ValueError","TypeError","RuntimeError","Exception","BaseException"],
+        "classes":exceptions::CLASSES,
         "reraise":"Lexically active known error.",
         "handler_nodes":128,
         "local_call_raises":true,

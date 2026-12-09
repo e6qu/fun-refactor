@@ -548,6 +548,72 @@ fn saved_file_operations_refuse_stale_content_mode_existence_and_project_sources
 }
 
 #[test]
+fn saved_exact_replacement_checks_the_whole_target_and_ignores_other_files() {
+    for drift in 0..5 {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let target = root.join("target.rs");
+        put(root, "target.rs", "fn old() {}\n", 0o640);
+        put(root, "other.rs", "fn original() {}\n", 0o640);
+        let plan = ok(
+            root,
+            &[
+                "file",
+                "replace",
+                "target.rs",
+                "--before",
+                "old",
+                "--after",
+                "new",
+                "--matches",
+                "1",
+                "--save-plan",
+            ],
+        );
+        assert_eq!(plan["validation"], "single-file-replacement");
+        fs::write(root.join("other.rs"), "fn unrelated() {}\n").unwrap();
+        let journal = fs::read(root.join(".fr-history/state.json")).unwrap();
+        match drift {
+            0 => {
+                let preview = ok(root, &["history", "apply", "1"]);
+                assert_eq!(preview["applied"], false);
+                ok(root, &["history", "apply", "1", "--write"]);
+                assert_eq!(fs::read_to_string(&target).unwrap(), "fn new() {}\n");
+                ok(root, &["history", "undo", "1", "--write"]);
+                assert_eq!(fs::read_to_string(&target).unwrap(), "fn old() {}\n");
+                ok(root, &["history", "redo", "1", "--write"]);
+                assert_eq!(fs::read_to_string(&target).unwrap(), "fn new() {}\n");
+            }
+            1 => fs::write(&target, "fn old() {} // extra\n").unwrap(),
+            2 => fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap(),
+            3 => fs::remove_file(&target).unwrap(),
+            _ => {
+                fs::remove_file(&target).unwrap();
+                std::os::unix::fs::symlink("other.rs", &target).unwrap();
+            }
+        }
+        if drift != 0 {
+            let current = fs::read(&target).ok();
+            error(
+                command(root, &["history", "apply", "1", "--write"])
+                    .output()
+                    .unwrap(),
+                "",
+            );
+            assert_eq!(fs::read(&target).ok(), current);
+            assert_eq!(
+                fs::read(root.join(".fr-history/state.json")).unwrap(),
+                journal
+            );
+        }
+        assert_eq!(
+            fs::read_to_string(root.join("other.rs")).unwrap(),
+            "fn unrelated() {}\n"
+        );
+    }
+}
+
+#[test]
 fn plain_output_is_json_and_noop_writes_need_neither_git_nor_history() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

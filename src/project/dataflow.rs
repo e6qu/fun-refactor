@@ -626,6 +626,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return self.extend(joined, node, "propagation-rule");
         }
         if let Some(standard) = self.standard_call_name(function, env) {
+            if matches!(standard.as_str(), "builtins.iter" | "builtins.next") {
+                return self.explicit_mapping_iteration(node, &standard, &evaluated, env);
+            }
             if matches!(standard.as_str(), "builtins.list" | "builtins.tuple") {
                 if evaluated.names.iter().any(Option::is_some) || evaluated.elements.len() > 1 {
                     self.sequence_error(node, env, "TypeError");
@@ -649,17 +652,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 return self.allocate_mapping(node, keys, values, env);
             }
             if let Some((minimum, maximum)) = standard_library::arity(&standard) {
-                let exception = matches!(
-                    standard.as_str(),
-                    "builtins.ValueError"
-                        | "builtins.IndexError"
-                        | "builtins.KeyError"
-                        | "builtins.LookupError"
-                        | "builtins.TypeError"
-                        | "builtins.RuntimeError"
-                        | "builtins.Exception"
-                        | "builtins.BaseException"
-                );
+                let exception = standard
+                    .strip_prefix("builtins.")
+                    .is_some_and(exceptions::known);
                 if argument_names.iter().any(Option::is_some)
                     || !(minimum..=maximum).contains(&arguments.len())
                     || exception

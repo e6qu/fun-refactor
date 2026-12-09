@@ -74,6 +74,7 @@ pub(super) struct List {
     pub tuple: bool,
     pub keys: Option<Vec<mappings::Key>>,
     pub view: Option<mappings::View>,
+    pub iterator: Option<mapping_iteration::Explicit>,
     pub revision: usize,
     pub uncertain_shape: bool,
 }
@@ -148,6 +149,11 @@ impl Lists {
                         || target.tuple != list.tuple;
                     changed |= uncertain != target.uncertain_shape;
                     target.uncertain_shape = uncertain;
+                    if target.iterator != list.iterator {
+                        if let Some(iterator) = &mut target.iterator {
+                            changed |= iterator.make_uncertain();
+                        }
+                    }
                     if target.revision != list.revision {
                         changed |= target.revision != usize::MAX;
                         target.revision = usize::MAX;
@@ -430,9 +436,32 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         env: &Environment,
         tuple: bool,
     ) -> Flow {
-        if values.len() > ITEMS {
-            self.cutoff("list-item-budget");
+        let collection = List {
+            minimum: values.len(),
+            items: values,
+            tuple,
+            keys: None,
+            view: None,
+            iterator: None,
+            revision: 0,
+            uncertain_shape: false,
+        };
+        let Some(ids) = self.allocate_object(node, collection, env) else {
             return Flow::new();
+        };
+        let flow = env.lists.borrow().contents(&ids);
+        self.extend(flow, node, "list-allocation")
+    }
+
+    pub(super) fn allocate_object(
+        &mut self,
+        node: Node<'t>,
+        value: List,
+        env: &Environment,
+    ) -> Option<BTreeSet<String>> {
+        if value.items.len() > ITEMS {
+            self.cutoff("list-item-budget");
+            return None;
         }
         let id = format!(
             "{}:{}:{}:{}:{}",
@@ -444,28 +473,23 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         );
         if env.lists.borrow().objects.contains_key(&id) {
             self.cutoff("repeated-list-allocation");
-            return Flow::new();
+            return None;
         }
         if env.lists.borrow().objects.len() >= ITEMS {
             self.cutoff("list-object-budget");
-            return Flow::new();
+            return None;
         }
-        env.lists.borrow_mut().objects.insert(
-            id.clone(),
-            List {
-                minimum: values.len(),
-                items: values,
-                tuple,
-                keys: None,
-                view: None,
-                revision: 0,
-                uncertain_shape: false,
+        env.lists.borrow_mut().objects.insert(id.clone(), value);
+        let ids = BTreeSet::from([id]);
+        self.record_list_references(
+            node,
+            env,
+            References {
+                ids: ids.clone(),
+                scalar: false,
             },
         );
-        let ids = BTreeSet::from([id]);
-        let flow = env.lists.borrow().contents(&ids);
-        self.record_list_references(node, env, References { ids, scalar: false });
-        self.extend(flow, node, "list-allocation")
+        Some(ids)
     }
 
     pub(super) fn exact_list(&mut self, refs: &References, env: &Environment) -> Option<List> {
@@ -1328,6 +1352,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         tuple: parameter.kind == calls::Kind::VarArgs,
                         keys,
                         view: None,
+                        iterator: None,
                         revision: 0,
                         uncertain_shape: false,
                     },

@@ -94,6 +94,12 @@ Division by zero, signed minimum divided or reduced modulo `-1`, and out-of-rang
 Proving equality with a successful model result therefore excludes those failures on every evaluated path.
 The evaluator uses the expression's exact depth, up to 64, rather than searching for a larger budget.
 
+For a tail-expression guard built from `u64` parameters, subtraction, `<=`
+and `&&`, a second reader checks the parameter order and reconstructs the
+term directly from the Rust syntax tree. A disagreement prevents a checked
+claim. Evidence identifies this check as `source_term_cross_check`. The two
+readers still share the Rust parser, and Lean does not verify the compiler.
+
 This property admits at most eight inputs, Boolean values and one integer type throughout the signature.
 The source gate checks local type declarations and literal forms before extraction.
 Mixed integer widths, suffixed literals, casts, calls, mutation and collections need separate rules.

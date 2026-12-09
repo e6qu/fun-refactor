@@ -7,6 +7,7 @@ from typing import Any
 from .runtime import FrReport, FrRuntimeError, Occurrence
 from .flow_initialization import FlowInitialization
 from .flow_dependencies import FlowDependencies
+from .flow_completion import EXCEPTION_CLASSES
 
 
 @dataclass(frozen=True)
@@ -275,7 +276,9 @@ class FunctionSummaries:
                     rank = current
                     optional |= not parameter.required
                 raised = item["exceptional_returns"]
-                if not isinstance(raised, dict) or set(raised) - {"unknown", "IndexError", "KeyError", "LookupError", "ValueError", "TypeError", "Exception", "BaseException"}:
+                if not isinstance(raised, dict) or any(
+                    kind != "unknown" and kind not in EXCEPTION_CLASSES for kind in raised
+                ):
                     raise FrRuntimeError("unsupported summary exception class")
                 functions.append(FunctionSummary(name, tuple(parameters), traces(item["returns"]),
                                                  tuple(RaisedException(kind, traces(flow)) for kind, flow in raised.items()), tuple(sinks),

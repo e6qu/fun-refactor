@@ -17,18 +17,20 @@ pub(super) fn join(into: &mut Raised, from: Raised) -> bool {
     changed
 }
 
-fn known(kind: &str) -> bool {
-    matches!(
-        kind,
-        "IndexError"
-            | "KeyError"
-            | "LookupError"
-            | "ValueError"
-            | "TypeError"
-            | "RuntimeError"
-            | "Exception"
-            | "BaseException"
-    )
+pub(super) const CLASSES: &[&str] = &[
+    "IndexError",
+    "KeyError",
+    "LookupError",
+    "ValueError",
+    "TypeError",
+    "RuntimeError",
+    "StopIteration",
+    "Exception",
+    "BaseException",
+];
+
+pub(super) fn known(kind: &str) -> bool {
+    CLASSES.contains(&kind)
 }
 
 pub(in crate::project) fn valid(value: &Value) -> bool {
