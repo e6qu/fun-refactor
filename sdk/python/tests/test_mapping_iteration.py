@@ -290,3 +290,57 @@ def test_snapshot_pairs_keep_shared_values(tmp_path, expression):
 ])
 def test_bounded_sequence_iteration_uses_current_positions(tmp_path, body, expected):
     compare(tmp_path, body, expected)
+
+
+@pytest.mark.parametrize('body,expected', [
+    ('table = {"a": read()}\nsend(next(iter(table.values())))', ['Customer']),
+    ('table = {"a": read()}\nsend(next(iter(table)))', ['a']),
+    ('table = {"a": read()}\nsend(next(iter(table.keys())))', ['a']),
+    ('table = {("a", 1): read()}\nkey, value = next(iter(table.items()))\nsend(table[key])',
+     ['Customer']),
+    ('table = {"a": [read()]}\nalias = next(iter(table.values()))\nalias[0] = 0\nsend(table["a"][0])',
+     ['0']),
+    ('table = {"a": 0, "b": read()}\ncursor = iter(table.values())\nalias = iter(cursor)\n'
+     'next(alias)\nsend(next(cursor))\nsend(next(alias, "end"))', ['Customer', 'end']),
+    ('table = {"a": read()}\ncursor = iter(table.values())\n'
+     'table["a"] = 0\nsend(next(cursor, read()))', ['0']),
+    ('cursor = iter({})\nsend(next(cursor, read()))', ['Customer']),
+    ('cursor = iter({})\ntry:\n    next(cursor)\n    send(0)\n'
+     'except StopIteration:\n    send(read())', ['Customer']),
+    ('table = {}\ncursor = iter(table)\nnext(cursor, 0)\n'
+     'table["a"] = 0\nsend(next(cursor, read()))', ['Customer']),
+    ('table = {"a": 0}\ncursor = iter(table)\nnext(cursor)\n'
+     'table["b"] = 0\ntry:\n    send(next(cursor, "end"))\n'
+     'except RuntimeError:\n    send(read())', ['Customer']),
+    ('table = {"a": 0}\ncursor = iter(table)\ntable.clear()\n'
+     'try:\n    next(cursor)\nexcept RuntimeError:\n    table["a"] = 0\n'
+     'try:\n    send(next(cursor, "end"))\nexcept RuntimeError:\n    send(read())', ['Customer']),
+])
+def test_explicit_dictionary_iterator_steps_match_cpython(tmp_path, body, expected):
+    compare(tmp_path, body, expected)
+
+
+def test_dictionary_iterator_alias_survives_helper(tmp_path):
+    compare(
+        tmp_path,
+        'table = {"a": 0, "b": read()}\ncursor = iter(table.values())\nstep(cursor)\nsend(next(cursor))',
+        ['Customer'],
+        'def step(iterator):\n    return next(iterator)\n',
+    )
+
+
+def test_dictionary_iterator_uses_actual_builtin_binding(tmp_path):
+    compare(tmp_path, 'table = {"a": read()}\nsend(next(table))', ['Customer'],
+            'def next(table):\n    return table["a"]\n')
+
+
+@pytest.mark.parametrize('body,cutoff', [
+    ('send(next(iter([read()])))', 'dictionary-iterator-unchecked'),
+    ('send(next(iter(read, 0)))', 'dictionary-iterator-unchecked'),
+    ('table = {"a": read()}\ncursor = iter(table)\ndel table["a"]\ntable["b"] = 0\nnext(cursor)',
+     'dictionary-iteration-keys-changed'),
+])
+def test_explicit_iterator_unsupported_protocols_stay_incomplete(tmp_path, body, cutoff):
+    report = analyze(tmp_path, program(body))
+    assert not report['complete']
+    assert cutoff in report['cutoffs']

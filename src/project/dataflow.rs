@@ -626,6 +626,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             return self.extend(joined, node, "propagation-rule");
         }
         if let Some(standard) = self.standard_call_name(function, env) {
+            if matches!(standard.as_str(), "builtins.iter" | "builtins.next") {
+                return self.explicit_mapping_iteration(node, &standard, &evaluated, env);
+            }
             if matches!(standard.as_str(), "builtins.list" | "builtins.tuple") {
                 if evaluated.names.iter().any(Option::is_some) || evaluated.elements.len() > 1 {
                     self.sequence_error(node, env, "TypeError");
@@ -657,6 +660,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         | "builtins.LookupError"
                         | "builtins.TypeError"
                         | "builtins.RuntimeError"
+                        | "builtins.StopIteration"
                         | "builtins.Exception"
                         | "builtins.BaseException"
                 );

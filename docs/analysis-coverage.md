@@ -212,6 +212,14 @@ last yielded item. Equal-size key replacement during an active iteration remains
 incomplete, even if the original keys are restored. Python permits implementation
 differences for [changes during dictionary iteration](https://docs.python.org/3/library/stdtypes.html#dictionary-view-objects).
 
+With the builtin model selected, `iter(table)` and `iter(table.values())`
+create bounded dictionary iterators. Keys and items views work the same way.
+`next(cursor)` advances a cursor shared by its aliases. Exhaustion raises
+`StopIteration` or returns the supplied default. A cursor that has already
+reported exhaustion stays exhausted even if the dictionary grows. Size changes
+before exhaustion raise `RuntimeError`. Custom iterators, callable-sentinel
+`iter` and uncertain cursor positions remain incomplete.
+
 Selected builtin `list` and `tuple` construction, unpacking, argument expansion,
 list extension and pair updates can consume a bounded dictionary or view.
 Snapshots copy the outer sequence while retaining nested aliases.

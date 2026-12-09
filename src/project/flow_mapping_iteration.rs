@@ -1,5 +1,5 @@
 use super::*;
-use lists::{Element, Facts, References};
+use lists::{Element, Facts, List, References};
 use mappings::{Key, View, ViewKind};
 
 #[derive(Clone, PartialEq, Eq)]
@@ -11,6 +11,39 @@ pub(super) struct Iteration {
     epoch: usize,
     cursor: usize,
     uncertain: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Active,
+    Exhausted,
+    Resized,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct Explicit {
+    iteration: Iteration,
+    state: State,
+}
+
+impl Explicit {
+    pub(super) fn make_uncertain(&mut self) -> bool {
+        !std::mem::replace(&mut self.iteration.uncertain, true)
+    }
+}
+
+enum Step {
+    Item(Element),
+    End,
+    Resized,
+    Unchecked,
+}
+
+fn object_refs(object: String) -> References {
+    References {
+        ids: BTreeSet::from([object]),
+        scalar: false,
+    }
 }
 
 pub(super) fn context(env: &Environment) -> Vec<(usize, usize, usize)> {
@@ -125,6 +158,170 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
         Some(items)
     }
 
+    fn mapping_step(
+        &mut self,
+        node: Node<'t>,
+        view: &View,
+        iteration: &Iteration,
+        env: &Environment,
+    ) -> Step {
+        let Some((_, mapping)) = self.exact_mapping(&object_refs(iteration.object.clone()), env)
+        else {
+            return Step::Unchecked;
+        };
+        if mapping.items.len() != iteration.keys.len() {
+            return Step::Resized;
+        }
+        if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
+            self.cutoff("dictionary-iteration-keys-changed");
+            return Step::Unchecked;
+        }
+        let Some(key) = iteration.keys.get(iteration.cursor) else {
+            return Step::End;
+        };
+        Step::Item(self.view_item(
+            node,
+            view,
+            key,
+            mapping.items[iteration.cursor].clone(),
+            env,
+        ))
+    }
+
+    pub(super) fn explicit_mapping_iteration(
+        &mut self,
+        node: Node<'t>,
+        callee: &str,
+        args: &calls::Arguments,
+        env: &Environment,
+    ) -> Flow {
+        let start = callee == "builtins.iter";
+        if !self.solver.enabled || !args.checked {
+            self.cutoff("dictionary-iterator-unchecked");
+            return Flow::new();
+        }
+        if args.names.iter().any(Option::is_some) || !(1..=2).contains(&args.elements.len()) {
+            self.sequence_error(node, env, "TypeError");
+            return Flow::new();
+        }
+        if start && args.elements.len() == 2 {
+            self.cutoff("dictionary-iterator-unchecked");
+            self.normal = false;
+            return Flow::new();
+        }
+        let refs = &args.elements[0].references;
+        let existing = refs
+            .ids
+            .first()
+            .filter(|_| !refs.scalar && refs.ids.len() == 1)
+            .and_then(|id| {
+                let heap = env.lists.borrow();
+                Some((id, heap.objects.get(id)?.iterator.clone()?))
+            });
+        if start {
+            if let Some((_, iterator)) = existing {
+                if iterator.iteration.uncertain {
+                    self.cutoff("dictionary-iterator-unchecked");
+                    self.normal = false;
+                } else {
+                    self.record_list_references(node, env, refs.clone());
+                }
+            } else if let Some(view) = self.mapping_view(refs, env) {
+                let Some((object, mapping)) =
+                    self.exact_mapping(&object_refs(view.mapping.clone()), env)
+                else {
+                    self.normal = false;
+                    return Flow::new();
+                };
+                let value = List {
+                    items: Vec::new(),
+                    minimum: 0,
+                    tuple: false,
+                    keys: None,
+                    view: None,
+                    iterator: Some(Explicit {
+                        iteration: Iteration {
+                            view: Some(view),
+                            object,
+                            keys: mapping.keys.unwrap_or_default(),
+                            revision: mapping.revision,
+                            epoch: 0,
+                            cursor: 0,
+                            uncertain: false,
+                        },
+                        state: State::Active,
+                    }),
+                    revision: 0,
+                    // This heap object is not a sequence.
+                    uncertain_shape: true,
+                };
+                if self.allocate_object(node, value, env).is_none() {
+                    self.normal = false;
+                }
+            } else if args.elements[0].facts.noniterable {
+                self.sequence_error(node, env, "TypeError");
+            } else {
+                self.cutoff("dictionary-iterator-unchecked");
+                self.normal = false;
+            }
+            return Flow::new();
+        }
+        let Some((id, mut iterator)) = existing else {
+            if args.elements[0].facts.noniterable {
+                self.sequence_error(node, env, "TypeError");
+            } else {
+                self.cutoff("dictionary-iterator-unchecked");
+                self.normal = false;
+            }
+            return Flow::new();
+        };
+        let step = if iterator.iteration.uncertain {
+            self.cutoff("dictionary-iterator-unchecked");
+            Step::Unchecked
+        } else {
+            match iterator.state {
+                State::Active => self.mapping_step(
+                    node,
+                    iterator.iteration.view.as_ref().unwrap(),
+                    &iterator.iteration,
+                    env,
+                ),
+                State::Exhausted => Step::End,
+                State::Resized => Step::Resized,
+            }
+        };
+        match step {
+            Step::Item(_) => iterator.iteration.cursor += 1,
+            Step::End => iterator.state = State::Exhausted,
+            Step::Resized => iterator.state = State::Resized,
+            Step::Unchecked => {
+                self.normal = false;
+                return Flow::new();
+            }
+        }
+        // Save the cursor or terminal state before recording any exceptional exit.
+        env.lists.borrow_mut().objects.get_mut(id).unwrap().iterator = Some(iterator);
+        let value = match step {
+            Step::Item(value) => value,
+            Step::End if args.elements.len() == 2 => args.elements[1].clone(),
+            Step::End => {
+                self.sequence_error(node, env, "StopIteration");
+                return Flow::new();
+            }
+            Step::Resized => {
+                self.sequence_error(node, env, "RuntimeError");
+                return Flow::new();
+            }
+            Step::Unchecked => unreachable!(),
+        };
+        self.record_list_references(node, env, value.references.clone());
+        env.lists
+            .borrow_mut()
+            .expression_facts
+            .insert((self.file.to_owned(), node.start_byte()), value.facts.clone());
+        self.extend(self.element_flow(&value, env), node, "dictionary-next")
+    }
+
     pub(super) fn start_mapping_iteration(&mut self, node: Node<'t>, env: &mut Environment) {
         if !self.solver.enabled
             || node
@@ -190,39 +387,25 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             self.normal = false;
             return false;
         };
-        let refs = References {
-            ids: BTreeSet::from([iteration.object.clone()]),
-            scalar: false,
-        };
+        let refs = object_refs(iteration.object.clone());
         if iteration.uncertain {
             self.cutoff("dictionary-iteration-unchecked");
             self.normal = false;
             return false;
         }
         let value = if let Some(view) = &iteration.view {
-            let Some((_, mapping)) = self.exact_mapping(&refs, env) else {
-                self.normal = false;
-                return false;
-            };
-            if mapping.items.len() != iteration.keys.len() {
-                self.sequence_error(node, env, "RuntimeError");
-                return false;
+            match self.mapping_step(node, view, &iteration, env) {
+                Step::Item(value) => value,
+                Step::End => return false,
+                Step::Resized => {
+                    self.sequence_error(node, env, "RuntimeError");
+                    return false;
+                }
+                Step::Unchecked => {
+                    self.normal = false;
+                    return false;
+                }
             }
-            if mapping.revision != iteration.revision || mapping.revision == usize::MAX {
-                self.cutoff("dictionary-iteration-keys-changed");
-                self.normal = false;
-                return false;
-            }
-            if iteration.cursor == iteration.keys.len() {
-                return false;
-            }
-            self.view_item(
-                node,
-                view,
-                &iteration.keys[iteration.cursor],
-                mapping.items[iteration.cursor].clone(),
-                env,
-            )
         } else {
             let Some(sequence) = self.exact_list(&refs, env) else {
                 self.normal = false;

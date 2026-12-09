@@ -448,6 +448,7 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                     tuple: false,
                     keys: Some(Vec::new()),
                     view: None,
+                    iterator: None,
                     revision: 0,
                     uncertain_shape: false,
                 },
