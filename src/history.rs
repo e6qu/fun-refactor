@@ -997,8 +997,8 @@ pub fn act_with_context(
         );
     }
     let changes = oriented(&history, effective, id)?;
-    if action == Action::Apply && source_revision(&root)? != history.record(id)?.source_revision {
-        bail!("project source changed after planning; create a fresh plan.");
+    if action == Action::Apply {
+        check_apply_basis(&root, history.record(id)?)?;
     }
     let paths = changes
         .iter()
@@ -1219,13 +1219,30 @@ fn recover_inner(history: &mut History) -> Result<()> {
     history.save()
 }
 
+fn check_apply_basis(root: &Path, record: &Record) -> Result<()> {
+    // Only an exact text replacement may ignore unrelated workspace changes.
+    // The target's whole snapshot is checked separately, under its write lock.
+    let target_scoped = record.validation == files::EXACT_REPLACEMENT
+        && record.required_checks.is_none()
+        && record.check_evidence.is_empty()
+        && matches!(
+            record.changes.as_slice(),
+            [Change { before: Some(before), after: Some(after), .. }]
+                if before.kind == SnapshotKind::Regular
+                    && after.kind == SnapshotKind::Regular
+                    && before.mode == after.mode
+        );
+    if !target_scoped && source_revision(root)? != record.source_revision {
+        bail!("project source changed after planning; create a fresh plan.");
+    }
+    Ok(())
+}
+
 fn transition(history: &mut History, action: Action, id: u64) -> Result<()> {
     history.ensure_ready()?;
     history.check_action(action, id)?;
-    if action == Action::Apply
-        && source_revision(&history.root)? != history.record(id)?.source_revision
-    {
-        bail!("project source changed after planning; create a fresh plan.");
+    if action == Action::Apply {
+        check_apply_basis(&history.root, history.record(id)?)?;
     }
     let changes = oriented(history, action, id)?;
     check(&history.root, &changes, false)?;

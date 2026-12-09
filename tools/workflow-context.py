@@ -15,6 +15,7 @@ import tempfile
 import time
 
 from evidence_basis import file_digest
+from frozen_context_measurements import audit_measurement_files
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location("agent_eval_harness", ROOT / "tools/agent-eval.py")
@@ -285,8 +286,7 @@ def audit(path):
     assert report["token_normalization"]["representatives"] == {
         str(length): value for length, value in TOKEN_IDENTITIES.items()
     }
-    for name, expected in report["measurement_files"].items():
-        assert file_digest(ROOT / name) == expected, name
+    audit_measurement_files(ROOT, path, "workflow-context", report)
     for repetition in range(1, report["repetitions"] + 1):
         pair = {run["arm"]: run for run in report["runs"] if run["repetition"] == repetition}
         assert pair["manual"]["calls"] == 7 and pair["workflow"]["calls"] == 2
