@@ -21,18 +21,27 @@ MEMBERS = {
 }
 
 
-def contract(selection: tuple[str, ...]) -> dict[str, Any] | None:
+_LEGACY_CALLS = 'Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.'
+_CURRENT_CALLS = 'Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction and dictionary iter/next; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/StopIteration/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.'
+
+def contract(selection: tuple[str, ...], *, legacy: bool = False) -> dict[str, Any] | None:
     if (not isinstance(selection, tuple) or any(not isinstance(name, str) or name not in MEMBERS for name in selection)
             or len(set(selection)) != len(selection)):
         raise FrRuntimeError('standard-library models must be an explicit tuple of unique supported module names')
     if not selection:
         return None
+    modules = {name: MEMBERS[name][:] for name in selection}
+    if not legacy and 'builtins' in modules:
+        builtins = modules['builtins']
+        after_runtime_error = builtins.index('RuntimeError') + 1
+        builtins[after_runtime_error:after_runtime_error] = ['StopIteration', 'iter', 'next']
+    calls = _LEGACY_CALLS if legacy else _CURRENT_CALLS
     return {
-        'schema': 'fr-python-standard-library', 'modules': {name: MEMBERS[name] for name in selection},
+        'schema': 'fr-python-standard-library', 'modules': modules,
         'runtime': 'CPython 3.14.8',
         'namespace_digest': NAMESPACE_DIGEST,
         'imports': 'Explicit selected standard modules; competing local source, package, stub, directory, bytecode and extension candidates must be absent, including transitive standard-library names.',
-        'calls': 'Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.',
+        'calls': calls,
         'string_methods': {
             'methods': [[name, minimum, maximum] for name, minimum, maximum in (
                 ('lower', 0, 0), ('upper', 0, 0), ('casefold', 0, 0), ('capitalize', 0, 0),
@@ -54,6 +63,6 @@ def selected_contract(value: Any) -> tuple[str, ...]:
     if not isinstance(value, dict) or not isinstance(value.get('modules'), dict):
         raise FrRuntimeError('missing explicit standard-library contract')
     names = tuple(value['modules'])
-    if value != contract(names):
+    if value != contract(names) and value != contract(names, legacy=True):
         raise FrRuntimeError('unsupported standard-library contract')
     return names

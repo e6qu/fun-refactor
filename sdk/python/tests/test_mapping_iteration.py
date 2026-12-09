@@ -185,8 +185,8 @@ def test_missing_index_does_not_evaluate_rhs(tmp_path):
             ['Customer'], 'def relay(values):\n    values["a"] = 0\n    return values\n')
 
 
-@pytest.mark.parametrize('expansion', [False, True])
-def test_imported_dictionary_features_invalidate_cached_answers(tmp_path, expansion):
+@pytest.mark.parametrize('consumption', ['loop', 'snapshot', 'iterator'])
+def test_imported_dictionary_features_invalidate_cached_answers(tmp_path, consumption):
     from fr_ir.context import MemoryObjectStore
     from fr_ir.flow import FlowCache
     from fr_ir.runtime import FrClient
@@ -195,8 +195,10 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path, expans
     helper = tmp_path / 'helpers.py'
     helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {}\n    return table.values()\n')
     body = 'values = {("a", 1): {"token": read()}}\n'
-    if expansion:
+    if consumption == 'snapshot':
         body += 'alias = [*relay(values)]\nsend(alias[0]["token"])'
+    elif consumption == 'iterator':
+        body += 'send(next(iter(relay(values)))["token"])'
     else:
         body += 'for item in relay(values):\n    send(item["token"])'
     source = program(body, 'from helpers import relay\n')
@@ -212,7 +214,8 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path, expans
 
     cold = query(cache)
     assert cold.report.at('/complete') and cold.witnesses
-    if not expansion:
+    assert 'StopIteration' in cold.completion_control.exception_classes
+    if consumption == 'loop':
         assert any(node.operation == 'for-next' for graph in cold.graphs for node in graph.nodes)
     assert query(cache).reused
     helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {"token": 0}\n    return table.values()\n')
@@ -326,6 +329,15 @@ def test_dictionary_iterator_alias_survives_helper(tmp_path):
         'table = {"a": 0, "b": read()}\ncursor = iter(table.values())\nstep(cursor)\nsend(next(cursor))',
         ['Customer'],
         'def step(iterator):\n    return next(iterator)\n',
+    )
+
+
+def test_dictionary_iterator_default_is_evaluated_before_the_cursor_moves(tmp_path):
+    compare(
+        tmp_path,
+        'table = {"a": read()}\ncursor = iter(table.values())\nsend(next(cursor, replace(table)))',
+        ['0'],
+        'def replace(table):\n    table["a"] = 0\n    return read()\n',
     )
 
 

@@ -670,7 +670,7 @@ mod tests {
                 _ => fs::remove_file(root.join("file.txt")).unwrap(),
             }
             let before = snapshot(&root.join("file.txt")).unwrap();
-            assert!(persist(&root, changes, true).is_err());
+            assert!(persist(&root, changes, true, "file-snapshots").is_err());
             assert_eq!(snapshot(&root.join("file.txt")).unwrap(), before);
             assert!(History::read(&root).unwrap().records.is_empty());
         }

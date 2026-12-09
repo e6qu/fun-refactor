@@ -20,6 +20,14 @@ _CONTRACT: dict[str, Any] = {
 }
 
 
+_ITERATOR_CONTRACT = {
+    **_CONTRACT,
+    'classes': [
+        'IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError',
+        'RuntimeError', 'StopIteration', 'Exception', 'BaseException',
+    ],
+}
+
 @dataclass(frozen=True)
 class CompletionControl:
     finally_rule: str
@@ -36,13 +44,14 @@ class CompletionControl:
         data = report.to_data()
         try:
             value = data['inputs']['completion_control']
-            if ('completion_control' in data or not isinstance(value, dict) or value != _CONTRACT
+            if ('completion_control' in data or not isinstance(value, dict)
+                    or value not in (_CONTRACT, _ITERATOR_CONTRACT)
                     or type(value['block_limit']) is not int
                     or type(value['handler_nodes']) is not int
                     or value['local_call_raises'] is not True
                     or value['implicit_exceptions'] is not False):
                 raise FrRuntimeError('unsupported scalar completion contract')
             return cls(_CONTRACT['finally'], True, _CONTRACT['block_limit'], False,
-                _CONTRACT['except'], tuple(_CONTRACT['classes']), _CONTRACT['reraise'], 128)
+                _CONTRACT['except'], tuple(value['classes']), _CONTRACT['reraise'], 128)
         except (KeyError, TypeError) as error:
             raise FrRuntimeError('missing or malformed scalar completion contract') from error
