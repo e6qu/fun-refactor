@@ -217,7 +217,10 @@ list extension and pair updates can consume a bounded dictionary or view.
 Snapshots copy the outer sequence while retaining nested aliases.
 Bounded list and tuple iteration also follows current positions. Iterating
 `list(table)` therefore permits deleting entries from the original dictionary.
-Starred expansion accepts a named view; direct `[*table.values()]` remains incomplete.
+Starred list and tuple displays accept named views and direct calls such as
+`[*table.values()]` and `(*table.items(),)`. Each expansion snapshots the view
+before evaluating later display elements. The snapshot keeps nested aliases.
+An iterable with an unknown shape remains incomplete.
 
 For `tables[index] |= other`, the receiver and index are evaluated once, followed
 by the item read, RHS, in-place update and write-back to the original receiver.

@@ -64,6 +64,28 @@ def test_live_views_and_snapshots(tmp_path, body, expected):
     compare(tmp_path, body, expected)
 
 
+@pytest.mark.parametrize('renamed', [False, True])
+@pytest.mark.parametrize('body,expected', [
+    ('values = {"a": read(), "b": 0}\nsend([*values.values()][0])', ['Customer']),
+    ('values = {"a": read(), "b": 0}\nsend((*values.values(),)[1])', ['0']),
+    ('values = {"a": read(), "b": 0}\nsend([*(values.keys())][0])', ['a']),
+    ('values = {"a": read(), "b": 0}\nsend([*values.items()][1][1])', ['0']),
+    ('values = {}\nsend([*values.values()])', ['[]']),
+    ('values = {"a": read()}\nsend([* # snapshot the view\nvalues.values()][0])', ['Customer']),
+    ('values = {"a": [read()]}\nalias = [*values.values()]\nalias[0][0] = 0\nsend(values["a"][0])', ['0']),
+])
+def test_inline_dictionary_view_expansion(tmp_path, body, expected, renamed):
+    compare(tmp_path, body, expected, renamed=renamed)
+
+
+@pytest.mark.parametrize('position,expected', [(0, ['Customer']), (2, ['0'])])
+def test_inline_view_expansion_reads_at_its_position(tmp_path, position, expected):
+    prelude = 'def relay(table):\n    table["a"] = 0\n    return 17\n'
+    body = ('values = {"a": read()}\nalias = [*values.values(), relay(values), *values.values()]'
+            f'\nsend(alias[{position}])')
+    compare(tmp_path, body, expected, prelude)
+
+
 @pytest.mark.parametrize('key', ['()', '(1,)', '(1, True, None, "a")', '(("a", 1), (None, ()))'])
 @pytest.mark.parametrize('operation', [
     'values = {key: read()}\nsend(values[key])',
@@ -163,7 +185,8 @@ def test_missing_index_does_not_evaluate_rhs(tmp_path):
             ['Customer'], 'def relay(values):\n    values["a"] = 0\n    return values\n')
 
 
-def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
+@pytest.mark.parametrize('expansion', [False, True])
+def test_imported_dictionary_features_invalidate_cached_answers(tmp_path, expansion):
     from fr_ir.context import MemoryObjectStore
     from fr_ir.flow import FlowCache
     from fr_ir.runtime import FrClient
@@ -171,8 +194,12 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
 
     helper = tmp_path / 'helpers.py'
     helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {}\n    return table.values()\n')
-    source = program('values = {("a", 1): {"token": read()}}\nfor item in relay(values):\n    send(item["token"])',
-                     'from helpers import relay\n')
+    body = 'values = {("a", 1): {"token": read()}}\n'
+    if expansion:
+        body += 'alias = [*relay(values)]\nsend(alias[0]["token"])'
+    else:
+        body += 'for item in relay(values):\n    send(item["token"])'
+    source = program(body, 'from helpers import relay\n')
     analyze(tmp_path, source)
     client = FrClient(tmp_path, executable=str(ROOT / 'target/debug/fr'), max_output_bytes=1048576)
     cache = FlowCache(MemoryObjectStore())
@@ -185,7 +212,8 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
 
     cold = query(cache)
     assert cold.report.at('/complete') and cold.witnesses
-    assert any(node.operation == 'for-next' for graph in cold.graphs for node in graph.nodes)
+    if not expansion:
+        assert any(node.operation == 'for-next' for graph in cold.graphs for node in graph.nodes)
     assert query(cache).reused
     helper.write_text('def relay(table):\n    for key in table:\n        table[key] |= {"token": 0}\n    return table.values()\n')
     changed = query(cache)
@@ -201,7 +229,7 @@ def test_imported_dictionary_features_invalidate_cached_answers(tmp_path):
     ('values = {(read(),): 0}', 'dictionary-key-unchecked'),
     ('for key in arbitrary():\n    send(key)', 'dictionary-iteration-unchecked'),
     ('values = {"a": read()}\nsend(values.keys() | {"b"})', 'list-operator-unchecked'),
-    ('values = {"a": read()}\nsend([*values.values()][0])', 'unsupported-expression:list_splat'),
+    ('send([*read()][0])', 'list-sequence-target-unchecked'),
 ])
 def test_unmodeled_protocols_and_key_replacement_stay_incomplete(tmp_path, body, cutoff):
     report = analyze(tmp_path, program(body))
@@ -225,8 +253,12 @@ def test_tuple_key_depth_is_bounded(tmp_path):
 
 
 @pytest.mark.parametrize('method', ['keys', 'values', 'items'])
-def test_view_arguments_preserve_effects_before_typeerror(tmp_path, method):
-    compare(tmp_path, f'values = {{"a": read()}}\ntry:\n    values.{method}(values.clear())\nexcept TypeError:\n    send(values)', ['{}'])
+@pytest.mark.parametrize('expand', [False, True])
+def test_view_arguments_preserve_effects_before_typeerror(tmp_path, method, expand):
+    operation = f'values.{method}(values.clear())'
+    if expand:
+        operation = f'[*{operation}]'
+    compare(tmp_path, f'values = {{"a": read()}}\ntry:\n    {operation}\nexcept TypeError:\n    send(values)', ['{}'])
 
 
 def test_tuple_key_expansion_and_partial_loop_binding(tmp_path):

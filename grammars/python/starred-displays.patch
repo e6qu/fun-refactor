@@ -1,0 +1,11 @@
+--- a/grammars/python/grammar.js
++++ b/grammars/python/grammar.js
+@@ -1036,7 +1036,7 @@
+ 
+     _collection_elements: $ => seq(
+       commaSep1(choice(
+-        $.expression, $.yield, $.list_splat, $.parenthesized_list_splat,
++        $.expression, $.yield, prec.dynamic(1, $.list_splat), $.parenthesized_list_splat,
+       )),
+       optional(','),
+     ),
