@@ -86,7 +86,10 @@ fn check(source: &str, symbol: &str, tactics: &str, cross_check: bool) {
     );
     let row = &evidence["rust_scalar_correspondence"][0];
     if cross_check {
-        assert_eq!(row["source_term_cross_check"], "independent-u64-guard-source-term");
+        assert_eq!(
+            row["source_term_cross_check"],
+            "independent-u64-guard-source-term"
+        );
     } else {
         assert!(row["source_term_cross_check"].is_null());
     }

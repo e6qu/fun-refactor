@@ -6,6 +6,11 @@ on:
       - src/cli.rs
       - src/spec.rs
       - src/spec/**
+      - src/history.rs
+      - src/history/**
+      - tests/file_cli.rs
+      - tools/frozen_context_measurements.py
+      - tests/agent-eval/frozen-context-measurements/**
       - tests/proof_cli.rs
       - tests/json_surface.rs
       - tests/python_layout.rs
@@ -42,6 +47,8 @@ jobs:
             /*
             !/tests/agent-eval/results/
             /tests/agent-eval/results/2026-09-25-flow-cache/
+            /tests/agent-eval/results/2026-11-19-shared-lists-task-change-context/
+            /tests/agent-eval/results/2026-11-19-shared-lists-workflow-context/
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14.8'
@@ -69,7 +76,12 @@ jobs:
       - if: ${{ !cancelled() && steps.fr_build.outcome == 'success' }}
         run: cargo test --locked --test proof_cli -- --test-threads=1
       - run: cargo test --locked --test json_surface -- --test-threads=1
-      - run: cargo test --locked --test history_git_cli --test graph_export --test docs_cli -- --test-threads=1
+      - run: cargo test --locked --test file_cli --test history_git_cli --test graph_export --test docs_cli -- --test-threads=1
+      - run: cargo test --locked --lib direct_unsigned_guard_check_rejects_reordered_operands -- --test-threads=1
+      - name: Audit the archived shared-list measurements
+        run: |
+          python3 -B tools/task-change-context.py --audit tests/agent-eval/results/2026-11-19-shared-lists-task-change-context/result.json
+          python3 -B tools/workflow-context.py --audit tests/agent-eval/results/2026-11-19-shared-lists-workflow-context/result.json
       - run: cargo test --locked --test python_layout -- --test-threads=1
       - if: ${{ !cancelled() && steps.fr_build.outcome == 'success' }}
         run: cargo test --locked --test lean_adoption -- --test-threads=1

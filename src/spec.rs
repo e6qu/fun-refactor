@@ -2630,7 +2630,8 @@ fn collect_evidence(
                         });
                         let source_check = rust_scalar::validate_source(root, &formal);
                         let cross_check = source_check.as_ref().ok().copied().flatten();
-                        let admitted = source_check.is_ok() && checked_proof_package(root, &spec).is_ok();
+                        let admitted =
+                            source_check.is_ok() && checked_proof_package(root, &spec).is_ok();
                         let extraction_trust = if cross_check.is_some() {
                             "Rust source parser and independent unsigned guard source-term checker"
                         } else {

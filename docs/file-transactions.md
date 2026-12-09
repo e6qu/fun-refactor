@@ -109,9 +109,13 @@ Entries contain no source bodies or patch hunks. A replacement report also inclu
 the requested `before` text, `after` text and match count under `replacement`.
 `basis` identifies the changed paths' complete starting snapshots, including full modes.
 
-The validation label is `file-snapshots`.
+The validation label is `single-file-replacement` for newly recorded exact text
+replacements and `file-snapshots` for other file operations.
 The recorder checks selected content or link targets, entry kinds, existence and regular-file permission modes again under the shared transaction locks before saving.
-History apply also checks its recorded project source revision, with the same recognized-file scope and generated-directory exclusions as other transactions.
+History apply checks the whole target snapshot for an exact replacement, so
+changes to other files do not stale that plan. It also checks the recorded
+project source revision for other operations and plans saved with the older
+`file-snapshots` label.
 Undo and redo check affected snapshots and stack order while preserving unrelated changes.
 Source-history transitions never write the Git index. Tests cover an affected path staged before planning.
 They also retain unrelated staged and unstaged content, a later tracked source edit and a later untracked file.

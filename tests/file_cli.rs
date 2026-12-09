@@ -558,8 +558,16 @@ fn saved_exact_replacement_checks_the_whole_target_and_ignores_other_files() {
         let plan = ok(
             root,
             &[
-                "file", "replace", "target.rs", "--before", "old", "--after", "new", "--matches",
-                "1", "--save-plan",
+                "file",
+                "replace",
+                "target.rs",
+                "--before",
+                "old",
+                "--after",
+                "new",
+                "--matches",
+                "1",
+                "--save-plan",
             ],
         );
         assert_eq!(plan["validation"], "single-file-replacement");
@@ -593,7 +601,10 @@ fn saved_exact_replacement_checks_the_whole_target_and_ignores_other_files() {
                 "",
             );
             assert_eq!(fs::read(&target).ok(), current);
-            assert_eq!(fs::read(root.join(".fr-history/state.json")).unwrap(), journal);
+            assert_eq!(
+                fs::read(root.join(".fr-history/state.json")).unwrap(),
+                journal
+            );
         }
         assert_eq!(
             fs::read_to_string(root.join("other.rs")).unwrap(),

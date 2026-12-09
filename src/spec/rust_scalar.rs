@@ -77,12 +77,18 @@ pub(super) fn validate_source(
         return Ok(None);
     };
     ensure!(
-        names.iter().copied().eq(function.inputs.iter().map(|input| input.name.as_str()))
+        names
+            .iter()
+            .copied()
+            .eq(function.inputs.iter().map(|input| input.name.as_str()))
             && function.inputs.iter().all(|input| input.rust_type == "u64")
             && function.output.rust_type == "bool",
         "scalar extraction disagrees with the source guard signature."
     );
-    let evaluation = function.evaluation.as_ref().context("missing executable term")?;
+    let evaluation = function
+        .evaluation
+        .as_ref()
+        .context("missing executable term")?;
     check_guard_term(&independently_lowered, &evaluation.term)?;
     Ok(Some("independent-u64-guard-source-term"))
 }
@@ -153,7 +159,9 @@ fn lower_guard(
         "identifier" => Some((
             GuardType::U64,
             Term::Bound {
-                index: names.iter().position(|name| *name == &source[node.byte_range()])?,
+                index: names
+                    .iter()
+                    .position(|name| *name == &source[node.byte_range()])?,
             },
         )),
         "parenthesized_expression" => {
@@ -472,7 +480,6 @@ fn validate_term(term: &Term) -> Result<()> {
         _ => bail!("rust-scalar-model excludes collections and partial access."),
     }
 }
-
 
 #[cfg(test)]
 mod tests {

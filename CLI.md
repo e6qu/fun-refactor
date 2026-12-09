@@ -2134,7 +2134,7 @@ For example, setting `on` changes `0644` to `0744`; Git patches project that res
 `symlink PATH --target TARGET` creates or replaces a regular file or link without following the target.
 The target may be relative, absolute or dangling and must contain 1 through 1,023 UTF-8 bytes without NUL.
 Already-correct modes produce no transaction and leave any existing journal unchanged.
-The `file-snapshots` validation label covers existence, entry kind, complete contents or link target and recorded regular-file modes; it does not claim compilation or dependency validation.
+The `file-snapshots` and `single-file-replacement` validation labels check the recorded snapshots, not compilation or dependency behavior.
 
 Absolute paths, parent traversal, duplicate targets, parent symlinks, directories, missing deletion
 or move sources, occupied move destinations, non-UTF-8 entries and NUL-containing contents cause refusal.

@@ -315,10 +315,10 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
             Step::Unchecked => unreachable!(),
         };
         self.record_list_references(node, env, value.references.clone());
-        env.lists
-            .borrow_mut()
-            .expression_facts
-            .insert((self.file.to_owned(), node.start_byte()), value.facts.clone());
+        env.lists.borrow_mut().expression_facts.insert(
+            (self.file.to_owned(), node.start_byte()),
+            value.facts.clone(),
+        );
         self.extend(self.element_flow(&value, env), node, "dictionary-next")
     }
 
