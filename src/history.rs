@@ -1220,8 +1220,6 @@ fn recover_inner(history: &mut History) -> Result<()> {
 }
 
 fn check_apply_basis(root: &Path, record: &Record) -> Result<()> {
-    // Only an exact text replacement may ignore unrelated workspace changes.
-    // The target's whole snapshot is checked separately, under its write lock.
     let target_scoped = record.validation == files::EXACT_REPLACEMENT
         && record.required_checks.is_none()
         && record.check_evidence.is_empty()

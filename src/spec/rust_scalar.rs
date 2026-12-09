@@ -107,9 +107,6 @@ enum GuardType {
     U64,
 }
 
-// Reconstruct the term directly from the Rust declaration, without the shared
-// IR extractor, its bindings, or its lowering. This intentionally recognizes
-// only tail guards made of u64 parameters, subtraction, <= and &&.
 fn unsigned_guard<'a>(declaration: Node<'_>, source: &'a str) -> Option<(Vec<&'a str>, Term)> {
     let output = declaration.child_by_field_name("return_type")?;
     if &source[output.byte_range()] != "bool" {

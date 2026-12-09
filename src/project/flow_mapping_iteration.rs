@@ -252,7 +252,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                         state: State::Active,
                     }),
                     revision: 0,
-                    // This heap object is not a sequence.
                     uncertain_shape: true,
                 };
                 if self.allocate_object(node, value, env).is_none() {
@@ -299,7 +298,6 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 return Flow::new();
             }
         }
-        // Save the cursor or terminal state before recording any exceptional exit.
         env.lists.borrow_mut().objects.get_mut(id).unwrap().iterator = Some(iterator);
         let value = match step {
             Step::Item(value) => value,
