@@ -652,18 +652,9 @@ impl<'a, 'p, 't> Analyzer<'a, 'p, 't> {
                 return self.allocate_mapping(node, keys, values, env);
             }
             if let Some((minimum, maximum)) = standard_library::arity(&standard) {
-                let exception = matches!(
-                    standard.as_str(),
-                    "builtins.ValueError"
-                        | "builtins.IndexError"
-                        | "builtins.KeyError"
-                        | "builtins.LookupError"
-                        | "builtins.TypeError"
-                        | "builtins.RuntimeError"
-                        | "builtins.StopIteration"
-                        | "builtins.Exception"
-                        | "builtins.BaseException"
-                );
+                let exception = standard
+                    .strip_prefix("builtins.")
+                    .is_some_and(exceptions::known);
                 if argument_names.iter().any(Option::is_some)
                     || !(minimum..=maximum).contains(&arguments.len())
                     || exception

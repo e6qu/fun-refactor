@@ -5,11 +5,16 @@ from typing import Any
 from .runtime import FrReport, FrRuntimeError
 
 
+EXCEPTION_CLASSES = (
+    'IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError',
+    'RuntimeError', 'StopIteration', 'Exception', 'BaseException',
+)
+
 _CONTRACT: dict[str, Any] = {
     'schema': 'fr-scalar-completion',
     'finally': 'Capture values before cleanup; nested cleanup may replace exits.',
     'except': 'Ordered builtin handlers; delete local error names on exit.',
-    'classes': ['IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError', 'RuntimeError', 'Exception', 'BaseException'],
+    'classes': list(EXCEPTION_CLASSES),
     'reraise': 'Lexically active known error.',
     'handler_nodes': 128,
     'local_call_raises': True,
@@ -19,14 +24,6 @@ _CONTRACT: dict[str, Any] = {
     'list_errors': 'Known bounds: IndexError; zero step or extended-slice length mismatch: ValueError. Retain earlier mutations.',
 }
 
-
-_ITERATOR_CONTRACT = {
-    **_CONTRACT,
-    'classes': [
-        'IndexError', 'KeyError', 'LookupError', 'ValueError', 'TypeError',
-        'RuntimeError', 'StopIteration', 'Exception', 'BaseException',
-    ],
-}
 
 @dataclass(frozen=True)
 class CompletionControl:
@@ -44,14 +41,13 @@ class CompletionControl:
         data = report.to_data()
         try:
             value = data['inputs']['completion_control']
-            if ('completion_control' in data or not isinstance(value, dict)
-                    or value not in (_CONTRACT, _ITERATOR_CONTRACT)
+            if ('completion_control' in data or not isinstance(value, dict) or value != _CONTRACT
                     or type(value['block_limit']) is not int
                     or type(value['handler_nodes']) is not int
                     or value['local_call_raises'] is not True
                     or value['implicit_exceptions'] is not False):
                 raise FrRuntimeError('unsupported scalar completion contract')
             return cls(_CONTRACT['finally'], True, _CONTRACT['block_limit'], False,
-                _CONTRACT['except'], tuple(value['classes']), _CONTRACT['reraise'], 128)
+                _CONTRACT['except'], EXCEPTION_CLASSES, _CONTRACT['reraise'], 128)
         except (KeyError, TypeError) as error:
             raise FrRuntimeError('missing or malformed scalar completion contract') from error

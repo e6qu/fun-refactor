@@ -169,8 +169,7 @@ pub(super) fn arity(name: &str) -> Option<(usize, usize)> {
         "round" => (1, 2),
         "min" | "max" => (2, 128),
         "datetime.date" => (3, 3),
-        "IndexError" | "KeyError" | "LookupError" | "ValueError" | "TypeError" | "Exception"
-        | "BaseException" | "RuntimeError" | "StopIteration" => (0, 1),
+        kind if exceptions::known(kind) => (0, 1),
         _ => return None,
     })
 }

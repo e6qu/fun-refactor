@@ -10,7 +10,7 @@ from typing import Any
 
 from .investigation import Dependency, DependencyKind
 from .runtime import ByteSpan, FrReport, FrRuntimeError
-from .flow_standard_library import selected_contract
+from .flow_standard_library import MEMBERS, selected_contract
 
 MODULE_POLICY = ("Single-root modules/packages; local from-import names share a provider search. "
                  "Child searches use the same budget. Explicit standard model bindings each use one lookup and require absent local candidates. "
@@ -474,9 +474,7 @@ class FlowDependencies:
                     or len(files) + len(namespaces) > 16):
                 raise FrRuntimeError("namespace closure exceeds its budget or repeats a module")
             namespace_paths = frozenset(namespaces)
-            standard_contract = modules['standard_library']
-            standard_library = selected_contract(standard_contract)
-            standard_members = standard_contract['modules'] if standard_contract is not None else {}
+            standard_library = selected_contract(modules['standard_library'])
             raw_shadows = modules['standard_shadowing']
             if not isinstance(raw_shadows, list) or len(raw_shadows) > 4096:
                 raise FrRuntimeError('malformed standard-library namespace guard')
@@ -497,7 +495,7 @@ class FlowDependencies:
                         or item['module'] not in standard_library or item['importer'] not in paths
                         or not isinstance(item['alias'], str) or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', item['alias']) is None
                         or _special_attribute(item['alias']) or item['prefix'] != item['alias']
-                        or item['member'] is not None and item['member'] not in standard_members[item['module']]):
+                        or item['member'] is not None and item['member'] not in MEMBERS[item['module']]):
                     raise FrRuntimeError('malformed standard-library import')
                 selected = _resolution(item, paths, False, namespace_paths)
                 if (selected.admitted or selected.target is not None or selected.packages or selected.namespaces or selected.opaque_candidates
