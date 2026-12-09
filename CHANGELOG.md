@@ -4,6 +4,13 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.113.2](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.113.1...fun-refactor-v0.113.2) (2026-12-09)
+
+
+### Fixes
+
+* expand inline Python dictionary views in displays ([#683](https://github.com/e6qu/fun-refactor/issues/683)) ([4d42ae5](https://github.com/e6qu/fun-refactor/commit/4d42ae50653510113a86112d78a940ccd3c9c220))
+
 ## [0.113.1](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.113.0...fun-refactor-v0.113.1) (2026-12-08)
 
 
