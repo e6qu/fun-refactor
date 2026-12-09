@@ -50,12 +50,14 @@ Commit the corrections before qualification. Successful source reads alone do no
 
 An original source snapshot can contain its own `.gitignore`, a list of filenames Git should omit.
 JDcal's list names `MANIFEST`, even though its recorded source archive includes that file.
-The `project-record-files.yml` packaging workflow authenticates the original collection and checks every file after Git's storage and checkout conversions.
-The checked-out bytes must match the original collection, including line endings. Git must also report no uncommitted file changes after staging.
-This also preserves bytes when a snapshot's own text-conversion rules would otherwise change them.
-It checks each staged file against the original bytes before committing. Ordinary validation continues to fail when a declared file is missing.
-This packaging step preserves the fixed evaluation inputs and their original fingerprints.
-It also regenerates and checks the tracking pages before publishing the repaired record.
+The [original packaging run](https://github.com/e6qu/fun-refactor/actions/runs/39498554419)
+authenticated the collection and checked that Git preserved every file and line ending.
+Current validation still rejects missing or changed files.
+
+The current evidence catalogs point to the qualification outputs CI needs.
+Superseded bundles with no in-repo references remain in
+[the pre-cleanup Git snapshot](https://github.com/e6qu/fun-refactor/tree/32c23144cf163a441c6afc3febbb914d38da1d57/tests/agent-eval/results).
+The cleanup preserves cataloged results and their recorded inputs.
 
 ## Save Python test progress without repeating earlier work
 
