@@ -130,7 +130,7 @@ impl Capability {
             interfaces: "CLI; Python through structured audit, project and task reports. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",
             implementation: "implemented-with-input-boundaries",
             qualification: "linked-checks-require-candidate-execution",
-            agent_validation: "R3-comparison-complete-no-general-benefit",
+            agent_validation: "R3-unfamiliar-task-comparison-open",
             release: "R5-integrated-candidate-required",
             remaining_obligation: obligation,
             owner: "PLAN.md#r4-complete-missing-workflows",
