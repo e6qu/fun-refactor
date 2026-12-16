@@ -67,7 +67,7 @@ fn is_name(kind: &str) -> bool {
     matches!(kind, "identifier" | "shorthand_property_identifier")
 }
 
-fn is_place(kind: &str) -> bool {
+pub(super) fn is_place(kind: &str) -> bool {
     matches!(
         kind,
         "attribute"
@@ -108,7 +108,7 @@ fn creates_an_object(kind: &str) -> bool {
         )
 }
 
-fn bound_side<'t>(node: Node<'t>) -> Option<Node<'t>> {
+pub(super) fn bound_side<'t>(node: Node<'t>) -> Option<Node<'t>> {
     let kind = node.kind();
     if kind.contains("assignment")
         || matches!(
@@ -922,6 +922,78 @@ impl<'a> Evaluation<'a> {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn runs(&self, node: Node<'_>) -> bool {
+        self.effects(node).runs
+    }
+
+    /// Where code other than the declaration gives `name` a value.
+    pub(crate) fn changed_at(&self, name: &str, declaration: Option<Span>) -> Option<usize> {
+        let mut stack = vec![self.parsed.root()];
+        while let Some(node) = stack.pop() {
+            stack.extend(children(node).into_iter().map(|(_, child)| child));
+            let lent = self.lends(node, name);
+            let bound = bound_side(node)
+                .filter(|_| !declares(node.kind()))
+                .filter(|bound| self.mentions(*bound, name));
+            if !lent && bound.is_none() {
+                continue;
+            }
+            let declares_it = bound.is_some_and(|bound| {
+                declaration.is_some_and(|span| Span::from(bound).contains(span))
+            });
+            let mut around = self.function_around(node);
+            let mut local = false;
+            while let Some(function) = around {
+                local |= self.owns(function, name);
+                around = self.function_around(function);
+            }
+            if !declares_it && !local {
+                return Some(node.start_byte());
+            }
+        }
+        None
+    }
+
+    /// Whether loading this file as a module runs code beyond declaring names.
+    pub(crate) fn runs_on_load(&self) -> bool {
+        children(self.parsed.root())
+            .into_iter()
+            .any(|(_, node)| self.statement_runs(node))
+    }
+
+    fn statement_runs(&self, node: Node<'_>) -> bool {
+        let kind = node.kind();
+        if !node.is_named()
+            || is_closure(kind)
+            || kind.contains("comment")
+            || kind.contains("import")
+            || matches!(kind, "interface_declaration" | "type_alias_declaration")
+        {
+            return false;
+        }
+        if kind == "export_statement" {
+            return ["declaration", "value"]
+                .iter()
+                .filter_map(|field| node.child_by_field_name(field))
+                .any(|child| self.statement_runs(child));
+        }
+        if matches!(
+            kind,
+            "class_definition"
+                | "class_declaration"
+                | "abstract_class_declaration"
+                | "decorated_definition"
+        ) {
+            return self.delete("", Span::from(node)).is_err();
+        }
+        let only_as_a_script = kind == "if_statement"
+            && node
+                .child_by_field_name("condition")
+                .is_some_and(|condition| self.text(condition).starts_with("__name__"));
+        let found = self.effects(node);
+        !only_as_a_script && (found.runs || found.exits)
     }
 
     fn only_marks(&self, decorator: Node<'_>) -> bool {

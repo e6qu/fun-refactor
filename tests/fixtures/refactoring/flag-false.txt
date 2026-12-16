@@ -209,3 +209,37 @@ f() {
 }
 f
 echo done
+##### keep | py: decorated helper
+FLAG = False
+
+def loud(f):
+    print('wrapped')
+    return f
+
+@loud
+def help():
+    return 1
+
+def f():
+    if FLAG:
+        return help()
+    return 2
+
+print(f())
+##### keep | rs: helper with an attribute
+const FLAG: bool = false;
+
+/// Helps.
+#[inline(never)]
+fn help() -> i32 {
+    1
+}
+
+fn f() -> i32 {
+    if FLAG {
+        return help();
+    }
+    2
+}
+
+fn main() { println!("{}", f()); }

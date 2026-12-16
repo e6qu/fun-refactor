@@ -253,3 +253,59 @@ END
 }
 f a
 f b
+##### refuse | ts: else without braces
+function f(a: boolean) {
+    <|if|> (a) {
+        console.log('yes');
+    } else console.log('no');
+}
+f(true);
+f(false);
+##### refuse | go: else if
+package main
+
+import "fmt"
+
+func f(a int) {
+	<|if|> a > 2 {
+		fmt.Println("big")
+	} else if a > 1 {
+		fmt.Println("two")
+	}
+}
+
+func main() {
+	f(1)
+	f(2)
+	f(3)
+}
+##### refuse | ts: body of a loop without braces
+function f() {
+    for (let i = 0; i < 3; i++)
+        <|if|> (i > 0) {
+            console.log(i);
+            console.log('next');
+        }
+}
+f();
+##### refuse | sh: branch before more work
+f() {
+  if [ "$1" = a ]; then
+    <|if|> [ "$2" = b ]; then
+      echo both
+    fi
+    echo after
+  fi
+}
+f a b
+f a c
+##### keep | sh: loop inside a function
+f() {
+  for n in 1 2 3; do
+    <|if|> [ "$n" != 2 ]; then
+      echo "$n"
+    fi
+  done
+  echo done
+}
+f

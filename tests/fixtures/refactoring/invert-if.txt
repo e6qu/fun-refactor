@@ -248,3 +248,38 @@ f() {
 f a
 f b
 f c
+##### refuse | go: else if
+package main
+
+import "fmt"
+
+func f(a int) {
+	<|if|> a > 2 {
+		fmt.Println("big")
+	} else if a > 1 {
+		fmt.Println("two")
+	}
+}
+
+func main() {
+	f(1)
+	f(2)
+	f(3)
+}
+##### keep | java: else holds an if
+public class Main {
+    static void f(int a) {
+        <|if|> (a > 2) {
+            System.out.println("big");
+        } else {
+            if (a > 1) {
+                System.out.println("two");
+            }
+        }
+    }
+    public static void main(String[] args) {
+        f(1);
+        f(2);
+        f(3);
+    }
+}

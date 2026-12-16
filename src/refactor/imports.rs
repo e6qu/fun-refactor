@@ -1,5 +1,6 @@
 //! Organize imports: drop the ones nothing names, sort the rest.
 
+use super::evaluation::Evaluation;
 use super::{Refusal, Warning, WarningKind};
 use crate::edit::{full_line_span, Edit, EditSet};
 use crate::index::Index;
@@ -42,6 +43,8 @@ struct InvisibleUses {
     type_queries: HashSet<String>,
     /// Spans of TypeScript import statements carrying a `type` modifier.
     type_only: HashSet<Span>,
+    /// Python imports whose absence the code around them handles or needs.
+    required: HashSet<Span>,
 }
 
 impl InvisibleUses {
@@ -53,6 +56,9 @@ impl InvisibleUses {
         };
         match language {
             Language::Python => for_each_node(parsed.root(), |node| {
+                if node.kind().starts_with("import") && needed_where_it_stands(node) {
+                    uses.required.insert(Span::from(node));
+                }
                 if !matches!(node.kind(), "assignment" | "augmented_assignment") {
                     return;
                 }
@@ -174,7 +180,24 @@ fn hold_back_reason(
                     statement.path
                 ));
             }
-            // In a package's `__init__.py`, an import *is* the public API.
+            if uses.required.contains(&statement.span) {
+                return Some(format!(
+                    "'{}' stands alone in its block or inside a `try`, so the code around it \
+                     depends on the import happening",
+                    statement.path
+                ));
+            }
+            if let Some(reader) = statement
+                .bindings
+                .iter()
+                .find_map(|binding| python_reader(index, file, binding))
+            {
+                return Some(format!(
+                    "{} reads a name that '{}' binds here, so it stays",
+                    reader.display(),
+                    statement.path
+                ));
+            }
             if uses.package_init {
                 return Some(format!(
                     "'{}' is imported in a package __init__.py, which re-exports \
@@ -258,6 +281,172 @@ fn hold_back_reason(
         // use of it spells that const's name.
         _ => None,
     }
+}
+
+fn needed_where_it_stands(import: Node<'_>) -> bool {
+    let alone = import
+        .parent()
+        .is_some_and(|block| block.kind() == "block" && super::blocks::named(block).len() == 1);
+    let mut current = import.parent();
+    while let Some(node) = current {
+        if node.kind() == "try_statement" {
+            return true;
+        }
+        current = node.parent();
+    }
+    alone
+}
+
+/// Another Python file that takes `binding` from this one.
+fn python_reader(index: &Index, file: &Path, binding: &str) -> Option<PathBuf> {
+    index
+        .files()
+        .filter(|(other, info)| info.language == Language::Python && *other != file)
+        .find(|(other, info)| {
+            let reaches =
+                |path: &str| index.resolve_import_path(other, path).as_deref() == Some(file);
+            let mut imports = false;
+            for import in &info.imports {
+                if reaches(&import.path) {
+                    imports = true;
+                    if import.names.iter().any(|name| name.original == binding) {
+                        return true;
+                    }
+                }
+                imports |= import.names.iter().any(|name| {
+                    submodule(index, other, &import.path, &name.original).as_deref() == Some(file)
+                });
+            }
+            imports
+                && index
+                    .references_in(other)
+                    .any(|reference| reference.name == binding)
+        })
+        .map(|(other, _)| other.clone())
+}
+
+fn is_module_language(language: Language) -> bool {
+    matches!(
+        language,
+        Language::Python | Language::TypeScript | Language::Tsx
+    )
+}
+
+/// The file `from path import name` loads for `name`, where `name` is itself a module.
+fn submodule(index: &Index, from: &Path, path: &str, name: &str) -> Option<PathBuf> {
+    let package = path.rsplit('.').next().unwrap_or_default();
+    let inner = if package.is_empty() {
+        format!("{path}{name}")
+    } else {
+        format!("{path}.{name}")
+    };
+    index.resolve_import_path(from, &inner).filter(|module| {
+        let folder = match module.file_name().is_some_and(|name| name == "__init__.py") {
+            true => module.parent().and_then(Path::parent),
+            false => module.parent(),
+        };
+        package.is_empty()
+            || folder
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == package)
+    })
+}
+
+/// The first of these modules to do work when it loads, itself or through its imports.
+fn working_module(
+    index: &Index,
+    modules: Vec<PathBuf>,
+    seen: &mut BTreeSet<PathBuf>,
+) -> Option<PathBuf> {
+    for module in modules {
+        let Some(info) = index.file(&module).filter(|_| seen.insert(module.clone())) else {
+            continue;
+        };
+        if !is_module_language(info.language) {
+            continue;
+        }
+        let Ok(source) = crate::vfs::read_to_string(&module) else {
+            return Some(module);
+        };
+        let Ok(parsed) = Parsers::new().parse(info.language, &source) else {
+            return Some(module);
+        };
+        if Evaluation::new(&parsed, &source, info.language).runs_on_load() {
+            return Some(module);
+        }
+        let mut deeper = Vec::new();
+        for import in &info.imports {
+            deeper.extend(index.resolve_import_path(&module, &import.path));
+            deeper.extend(
+                import
+                    .names
+                    .iter()
+                    .filter(|_| info.language == Language::Python)
+                    .filter_map(|name| submodule(index, &module, &import.path, &name.original)),
+            );
+        }
+        if let Some(found) = working_module(index, deeper, seen) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn loading_reason(
+    index: &Index,
+    file: &Path,
+    language: Language,
+    path: &str,
+    names: &[String],
+    names_only: bool,
+) -> Option<String> {
+    if !is_module_language(language) {
+        return None;
+    }
+    let mut modules = Vec::new();
+    if !names_only {
+        modules.extend(index.resolve_import_path(file, path));
+    }
+    if language == Language::Python {
+        modules.extend(
+            names
+                .iter()
+                .filter_map(|name| submodule(index, file, path, name)),
+        );
+    }
+    let mut seen = BTreeSet::from([file.to_path_buf()]);
+    let module = working_module(index, modules, &mut seen)?;
+    Some(format!(
+        "'{path}' stays because loading it runs code in {}",
+        module.display()
+    ))
+}
+
+/// Whether these imports can change places without changing what the program does.
+fn can_reorder(index: &Index, file: &Path, language: Language, kept: &[&Statement]) -> bool {
+    if !is_module_language(language) {
+        return true;
+    }
+    let mut named: HashSet<&str> = HashSet::new();
+    let mut plain: HashSet<&str> = HashSet::new();
+    for statement in kept {
+        let names_everything = statement.is_glob && !statement.explicit_binding;
+        if names_everything || statement.bindings.is_empty() {
+            return false;
+        }
+        for name in statement.bindings.iter().map(String::as_str) {
+            if !statement.explicit_binding {
+                plain.insert(name);
+            } else if !named.insert(name) {
+                return false;
+            }
+        }
+        let (path, names) = (&statement.path, &statement.bindings);
+        if loading_reason(index, file, language, path, names, false).is_some() {
+            return false;
+        }
+    }
+    named.is_disjoint(&plain)
 }
 
 fn rust_child_uses_binding(index: &Index, file: &Path, binding: &str) -> bool {
@@ -607,6 +796,15 @@ pub(crate) fn plan_in_consulting(
                         hold_back_reason(oracle, file, info.language, &alone, &invisible)
                     })
             });
+        let held = held.or_else(|| {
+            let mut paths = vec![statement.path.as_str()];
+            paths.extend(statement.named.iter().map(|name| name.path.as_str()));
+            paths.dedup();
+            let names = &statement.bindings;
+            paths
+                .into_iter()
+                .find_map(|path| loading_reason(oracle, file, info.language, path, names, false))
+        });
         if let Some(detail) = held {
             warnings.push(Warning {
                 kind: WarningKind::WeaklyResolved,
@@ -645,6 +843,18 @@ pub(crate) fn plan_in_consulting(
                     ..(*statement).clone()
                 };
                 hold_back_reason(oracle, file, info.language, &alone, &invisible).is_none()
+                    && loading_reason(
+                        oracle,
+                        file,
+                        info.language,
+                        &name.path,
+                        std::slice::from_ref(&name.local),
+                        name.path == statement.path && info.language != Language::Python
+                            || statement.named.iter().any(|other| {
+                                other.path == name.path && live.contains(other.local.as_str())
+                            }),
+                    )
+                    .is_none()
             })
             .collect();
         if dead.is_empty() || dead.len() == statement.named.len() {
@@ -714,14 +924,19 @@ pub(crate) fn plan_in_consulting(
             .collect();
 
         let before = region.text(source);
-        let after = rebuild(&kept, source, before.ends_with('\n'));
+        let ordered = if can_reorder(oracle, file, info.language, &kept) {
+            sorted(&kept)
+        } else {
+            kept.clone()
+        };
+        let after = rebuild(&ordered, source, before.ends_with('\n'));
         if after == before {
             continue;
         }
 
         let reordered = kept
             .iter()
-            .zip(sorted(&kept))
+            .zip(&ordered)
             .any(|(original, sorted)| original.span != sorted.span);
         if reordered {
             sorted_blocks += 1;
@@ -1129,7 +1344,7 @@ fn blocks(statements: &[Statement]) -> Vec<std::ops::Range<usize>> {
 
 fn sorted<'a>(statements: &[&'a Statement]) -> Vec<&'a Statement> {
     let mut out = statements.to_vec();
-    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out.sort_by(|a, b| (a.path != "__future__", &a.path).cmp(&(b.path != "__future__", &b.path)));
     out
 }
 
@@ -1204,7 +1419,7 @@ fn without_names(
 }
 
 fn rebuild(kept: &[&Statement], source: &str, trailing_newline: bool) -> String {
-    let parts: Vec<String> = sorted(kept)
+    let parts: Vec<String> = kept
         .iter()
         .map(|s| {
             let text = s
