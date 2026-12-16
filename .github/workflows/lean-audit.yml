@@ -202,6 +202,9 @@ jobs:
           REPLAYS: ${{ needs.external-replays.result }}
         run: test "$PREPARE" = success && test "$AUDIT" = success && test "$REPLAYS" = success
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: deep-*

@@ -250,9 +250,9 @@ def entry():
 This sends zero. The indexed update changes the shared inner dictionary without
 changing the outer dictionary's keys, so its iterator stays valid.
 
-The existing 64-object, 64-item and control-flow step limits remain. Explicit
-`iter`/`next`, custom iterators and mappings, view set operations and attribute
-targets for `|=` remain incomplete.
+The existing 64-object, 64-item and control-flow step limits remain. Custom
+iterators and mappings, view set operations and attribute targets for `|=`
+remain incomplete.
 Binary `|` requires dictionaries; it does not accept a list of pairs.
 [Runtime comparisons](../sdk/python/tests/test_mapping_operations.py) cover copying,
 aliases, evaluation order and partial updates. The [combined dictionary checks](../sdk/python/tests/test_mapping_iteration.py)

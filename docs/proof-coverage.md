@@ -43,7 +43,8 @@ The older hosted results above predate this discovery change; its candidate qual
 | [Original M3 comparison](../tests/agent-eval/proof-writing/local-results/README.md) | 150 seconds per complete attempt | 28 of 36 accepted deliveries; GLM and Kimi lack accepted page-count proofs using fr |
 | [Later page-count study](../tests/agent-eval/proof-page-count/local-results/summary.json) | 300 seconds per complete attempt | Four accepted proofs under the separate protocol; the original M3 gate stays open |
 | Product-order fact selection from #619 | No new live comparison | Hosted checks cover the feature; its effect on agent delivery remains unmeasured |
-| [Initial product comparison](../tests/agent-eval/product-validation/initial/README.md) | 150 seconds per complete attempt | Ordinary tools completed 6/6 proofs and fr completed 3/6; the selected discovery correction awaits reserved validation |
+| [Initial product comparison](../tests/agent-eval/product-validation/initial/README.md) | 150 seconds per complete attempt | Ordinary tools completed 6/6 proofs and fr completed 3/6; the selected discovery correction then went to reserved validation |
+| [Reserved validation](../tests/agent-eval/product-validation/validation/README.md) | 150 seconds per complete attempt | Ordinary tools and fr each completed 6/6 proofs; matched fr times were longer, so no general time saving is claimed |
 
 A passing implementation check cannot replace a missing agent outcome.
 Any new live comparison needs its own declared question, controls, limits and decision rule before calls.
