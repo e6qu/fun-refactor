@@ -249,6 +249,27 @@ fn inlining_a_variable_preserves_behavior() {
             "fn f(mut a: i32) -> i32 {\n    let <|old|> = a * 10;\n    a += 2;\n    old + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
         case("rs: call moved past a call", "a.rs", INLINE, Refuse,
             "fn say(n: i32) -> i32 { println!(\"{n}\"); n }\nfn f() -> i32 {\n    let <|first|> = say(1);\n    say(2);\n    first\n}\nfn main() { println!(\"{}\", f()); }\n"),
+        case("py: list operand mutated", "a.py", INLINE, Refuse, "def f():\n    a = [1]\n    <|c|> = a + [2]\n    a.append(9)\n    return c\n\nprint(f())\n"),
+        case("py: length before growth", "a.py", INLINE, Refuse, "def f(xs):\n    <|n|> = len(xs)\n    xs.append(1)\n    return n\n\nprint(f([]))\n"),
+        case("py: names swapped", "a.py", INLINE, Refuse, "def f(a, b):\n    <|old|> = a\n    a, b = b, a\n    return old, a, b\n\nprint(f(1, 2))\n"),
+        case("py: loop target reuses the name", "a.py", INLINE, Refuse, "def f(i):\n    <|old|> = i\n    for i in range(3):\n        pass\n    return old\n\nprint(f(9))\n"),
+        case("py: early return skips the call", "a.py", INLINE, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f(stop):\n    <|got|> = say(1)\n    if stop:\n        return 0\n    return got\n\nprint(f(True))\n"),
+        case("py: global changed by a call", "a.py", INLINE, Refuse, "count = 1\n\ndef bump():\n    global count\n    count += 1\n\ndef f():\n    <|old|> = count\n    bump()\n    return old\n\nprint(f())\n"),
+        case("py: attribute changed by a call", "a.py", INLINE, Refuse, "class Box:\n    v = 1\n\ndef bump(box):\n    box.v += 1\n\ndef f(box):\n    <|old|> = box.v\n    bump(box)\n    return old\n\nprint(f(Box()))\n"),
+        case("py: conditional binding", "a.py", INLINE, Refuse, "def f(wide):\n    size = 1\n    if wide:\n        <|size|> = 2\n    return size\n\nprint(f(False))\n"),
+        case("py: comprehension use of a call", "a.py", INLINE, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f():\n    <|got|> = say(1)\n    return [got for _ in range(3)]\n\nprint(f())\n"),
+        case("py: unrelated call between", "a.py", INLINE, Keep, "def f(a, b):\n    <|n|> = a + b\n    print(\"working\")\n    return n\n\nprint(f(1, 2))\n"),
+        case("py: formatted string", "a.py", INLINE, Keep, "def f(a, b):\n    <|n|> = a + b\n    return f\"total {n}\"\n\nprint(f(1, 2))\n"),
+        case("py: constant used in a function", "a.py", INLINE, Keep, "<|LIMIT|> = 10\n\ndef f(n):\n    return n > LIMIT\n\nprint(f(11))\n"),
+        case("py: same name in another function", "a.py", INLINE, Keep, "def g():\n    n = 1\n    n += 1\n    return n\n\ndef f(a):\n    <|n|> = a * 2\n    return n + 1\n\nprint(f(1), g())\n"),
+        case("ts: captured counter", "a.ts", INLINE, Refuse, "let count = 0;\nfunction bump() { count++; }\nfunction f() {\n    const <|old|> = count;\n    bump();\n    return old;\n}\nconsole.log(f());\n"),
+        case("ts: destructuring swap", "a.ts", INLINE, Refuse, "function f(a: number, b: number) {\n    const <|old|> = a;\n    [a, b] = [b, a];\n    return old * 10 + a;\n}\nconsole.log(f(1, 2));\n"),
+        case("ts: logged call", "a.ts", INLINE, Keep, "function say(n: number) { console.log(n); return n; }\nfunction f() {\n    const <|got|> = say(1);\n    console.log(got);\n}\nf();\n"),
+        case("go: write through an earlier pointer", "a.go", INLINE, Refuse, "package main\n\nimport \"fmt\"\n\nfunc f(a int) int {\n\tp := &a\n\t<|old|> := a\n\t*p = 5\n\treturn old\n}\n\nfunc main() {\n\tfmt.Println(f(1))\n}\n"),
+        case("go: formatted message", "a.go", INLINE, Keep, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tn := 2\n\t<|msg|> := fmt.Sprintf(\"n=%d\", n)\n\tfmt.Println(msg)\n}\n"),
+        case("rs: shadowed input", "a.rs", INLINE, Refuse, "fn f(a: i32) -> i32 {\n    let <|old|> = a;\n    let a = 2;\n    old * 10 + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
+        case("rs: input lent out", "a.rs", INLINE, Refuse, "fn bump(n: &mut i32) { *n += 1; }\nfn f(mut a: i32) -> i32 {\n    let <|old|> = a;\n    bump(&mut a);\n    old * 10 + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
+        case("rs: binding lent out", "a.rs", INLINE, Refuse, "fn bump(n: &mut i32) { *n += 1; }\nfn f() -> i32 {\n    let mut <|n|> = 1;\n    bump(&mut n);\n    n\n}\nfn main() { println!(\"{}\", f()); }\n"),
     ]);
 }
 
@@ -277,6 +298,10 @@ fn inlining_a_call_preserves_behavior() {
             "fn area(w: i32, h: i32) -> i32 { w * h }\nfn main() { let a = 2; println!(\"{}\", a); let b = <|area|>(a + 1, 3) + 1; println!(\"{}\", b); }\n"),
         case("rs: argument behind a short circuit", "a.rs", CALL, Refuse,
             "fn say(n: i32) -> bool { println!(\"{n}\"); n > 0 }\nfn both(ready: bool, n: bool) -> bool { ready && n }\nfn main() { let b = <|both|>(false, say(2)); println!(\"{}\", b); }\n"),
+        case("py: one effect out of order with a literal", "a.py", CALL, Keep, "def say(n):\n    print(n)\n    return n\n\ndef minus(a, b):\n    return b - a\n\nprint(<|minus|>(say(1), 2))\n"),
+        case("py: argument changes another argument", "a.py", CALL, Refuse, "n = 1\n\ndef bump():\n    global n\n    n += 1\n    return n\n\ndef minus(a, b):\n    return b * 10 + a\n\nprint(<|minus|>(n, bump()))\n"),
+        case("py: body reads a global the argument changes", "a.py", CALL, Refuse, "n = 1\n\ndef bump():\n    global n\n    n += 1\n    return n\n\ndef add(a):\n    return n * 10 + a\n\nprint(<|add|>(bump()))\n"),
+        case("go: arguments run out of order", "a.go", CALL, Refuse, "package main\n\nimport \"fmt\"\n\nfunc say(n int) int {\n\tfmt.Println(n)\n\treturn n\n}\n\nfunc minus(a int, b int) int {\n\treturn b - a\n}\n\nfunc main() {\n\tfmt.Println(<|minus|>(say(1), say(2)))\n}\n"),
     ]);
 }
 
@@ -313,6 +338,17 @@ fn extracting_a_variable_preserves_behavior() {
             "fn f(a: i32, b: i32) -> i32 {\n    (<|a + b|>) * 2\n}\nfn main() { println!(\"{}\", f(2, 3)); }\n"),
         case("rs: call pulled out of a short circuit", "a.rs", EXTRACT, Refuse,
             "fn say(n: i32) -> bool { println!(\"{n}\"); n > 0 }\nfn f(ready: bool) -> bool {\n    ready && <|say(2)|>\n}\nfn main() { println!(\"{}\", f(false)); }\n"),
+        case("py: condition", "a.py", EXTRACT, Keep, "def f(a, b):\n    if <|a + b|> > 3:\n        return 1\n    return 0\n\nprint(f(2, 3))\n"),
+        case("py: every pure occurrence", "a.py", EXTRACT_ALL, Keep, "def f(n):\n    a = <|n * 2|>\n    b = n * 2\n    return a + b\n\nprint(f(3))\n"),
+        case("py: later condition", "a.py", EXTRACT, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f(n):\n    if n:\n        return 1\n    elif <|say(2)|> > 1:\n        return 2\n    return 3\n\nprint(f(True))\n"),
+        case("py: comprehension body", "a.py", EXTRACT, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f():\n    return [<|say(1)|> for _ in range(2)]\n\nprint(f())\n"),
+        case("py: lambda body", "a.py", EXTRACT, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f():\n    return lambda: <|say(1)|>\n\ng = f()\nprint(\"made\")\nprint(g())\n"),
+        case("py: chained comparison", "a.py", EXTRACT, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef f(n):\n    return 5 < n < <|say(9)|>\n\nprint(f(1))\n"),
+        case("py: running total", "a.py", EXTRACT, Refuse, "total = 1\n\ndef bump():\n    global total\n    total = 10\n    return 5\n\ndef f():\n    global total\n    total += <|bump()|>\n    return total\n\nprint(f())\n"),
+        case("ts: ternary", "a.ts", EXTRACT, Refuse, "function say(n: number) { console.log(n); return n; }\nfunction f(ready: boolean) {\n    return ready ? <|say(2)|> : 0;\n}\nconsole.log(f(false));\n"),
+        case("ts: object fields", "a.ts", EXTRACT, Refuse, "function say(n: number) { console.log(n); return n; }\nfunction f() {\n    return { a: say(1), b: <|say(2)|> };\n}\nconsole.log(f());\n"),
+        case("ts: optional call", "a.ts", EXTRACT, Refuse, "function say(n: number) { console.log(n); return n; }\nfunction f(g?: (n: number) => number) {\n    return g?.(<|say(2)|>);\n}\nconsole.log(f());\n"),
+        case("go: loop condition", "a.go", EXTRACT, Refuse, "package main\n\nimport \"fmt\"\n\nfunc f() int {\n\tseen := 0\n\tfor i := 0; <|i * 2|> < 6 && seen < 20; i++ {\n\t\tseen++\n\t}\n\treturn seen\n}\n\nfunc main() {\n\tfmt.Println(f())\n}\n"),
     ]);
 }
 
@@ -353,5 +389,13 @@ fn deleting_a_declaration_preserves_behavior() {
             "fn <|unused|>() -> i32 { 1 }\nfn main() { println!(\"done\"); }\n"),
         case("rs: initializer with an effect", "a.rs", DELETE, Refuse,
             "fn say(n: i32) -> i32 { println!(\"{n}\"); n }\nfn main() {\n    let <|ignored|> = say(1);\n    println!(\"done\");\n}\n"),
+        case("py: unused constant", "a.py", DELETE, Keep, "<|UNUSED|> = 3\nprint(\"done\")\n"),
+        case("py: unused static method", "a.py", DELETE, Keep, "class A:\n    def keep(self):\n        return 1\n\n    @staticmethod\n    def <|unused|>():\n        return 2\n\nprint(A().keep())\n"),
+        case("py: class body with an effect", "a.py", DELETE, Refuse, "class <|Unused|>:\n    print(\"defined\")\n\nprint(\"done\")\n"),
+        case("py: default argument with an effect", "a.py", DELETE, Refuse, "def say(n):\n    print(n)\n    return n\n\ndef <|unused|>(n=say(1)):\n    return n\n\nprint(\"done\")\n"),
+        case("py: decorated method", "a.py", DELETE, Refuse, "seen = []\n\ndef register(f):\n    seen.append(f.__name__)\n    return f\n\nclass A:\n    x = 1\n\n    @register\n    def <|hook|>(self):\n        return 1\n\nprint(seen)\n"),
+        case("ts: static field with an effect", "a.ts", DELETE, Refuse, "function say(n: number) { console.log(n); return n; }\nclass <|Unused|> {\n    static first = say(1);\n}\nconsole.log(\"done\");\n"),
+        case("ts: instance field with a call", "a.ts", DELETE, Keep, "function say(n: number) { console.log(n); return n; }\nclass <|Unused|> {\n    first = say(1);\n}\nconsole.log(\"done\");\n"),
+        case("go: unused function", "a.go", DELETE, Keep, "package main\n\nimport \"fmt\"\n\nfunc <|unused|>() int {\n\treturn 1\n}\n\nfunc main() {\n\tfmt.Println(\"done\")\n}\n"),
     ]);
 }

@@ -94,7 +94,7 @@ fn comments_inside_the_region_survive() {
 }
 
 #[test]
-fn a_python_region_that_returns_nothing_becomes_a_flag() {
+fn an_unannotated_python_region_keeps_the_value_it_returns() {
     let src = "def main():\n    if bad():\n        return 1\n    print(2)\n";
     let (tmp, index) = workspace(&[("a.py", src)]);
     let path = tmp.path().join("a.py");
@@ -102,11 +102,30 @@ fn a_python_region_that_returns_nothing_becomes_a_flag() {
     let plan = extract::function(&index, &path, lines(src, 2, 3), "guard")
         .expect("python extracts a returning region too");
     let after = apply(&plan, &path);
-    // `main` answers nothing, so a flag is all the caller needs.
     assert!(after.contains("def guard():"), "{after}");
+    assert!(after.contains("return 1, True"), "{after}");
+    assert!(after.contains("return None, False"), "{after}");
+    assert!(after.contains("answer, ok = guard()"), "{after}");
+}
+
+#[test]
+fn a_python_region_with_a_bare_return_becomes_a_flag() {
+    let src = "def main():\n    if bad():\n        return\n    print(2)\n";
+    let (tmp, index) = workspace(&[("a.py", src)]);
+    let path = tmp.path().join("a.py");
+    let plan = extract::function(&index, &path, lines(src, 2, 3), "guard").unwrap();
+    let after = apply(&plan, &path);
     assert!(after.contains("return True"), "{after}");
-    assert!(after.contains("return False"), "{after}");
     assert!(after.contains("if guard():"), "{after}");
+}
+
+#[test]
+fn an_unannotated_typescript_region_that_returns_a_value_refuses() {
+    let src = "function main(n: number) {\n  if (n > 1) {\n    return 1;\n  }\n  return n;\n}\n";
+    let (tmp, index) = workspace(&[("a.ts", src)]);
+    let path = tmp.path().join("a.ts");
+    let error = extract::function(&index, &path, lines(src, 2, 4), "guard").unwrap_err();
+    assert!(error.to_string().contains("return type"), "{error}");
 }
 
 #[test]

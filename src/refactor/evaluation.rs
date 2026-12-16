@@ -14,6 +14,7 @@ struct Effects {
     reads_place: bool,
     can_fail: bool,
     arithmetic: bool,
+    inspects: bool,
     creates: bool,
     names: BTreeSet<String>,
 }
@@ -161,6 +162,21 @@ impl<'a> Evaluation<'a> {
         let kind = node.kind();
         if !node.is_named() {
             found.can_fail |= matches!(kind, "/" | "%" | "//" | "/=" | "%=" | "//=");
+            found.inspects |= matches!(
+                kind,
+                "+" | "-"
+                    | "*"
+                    | "%"
+                    | "=="
+                    | "!="
+                    | "<"
+                    | ">"
+                    | "<="
+                    | ">="
+                    | "in"
+                    | "not"
+                    | "not in"
+            );
             found.arithmetic |= matches!(kind, "+" | "-" | "*" | "**" | "<<" | ">>" | "@");
             return;
         }
@@ -171,6 +187,10 @@ impl<'a> Evaluation<'a> {
             found.names.insert(self.text(node).to_owned());
         }
         found.creates |= creates_an_object(kind);
+        found.inspects |= matches!(
+            kind,
+            "interpolation" | "template_substitution" | "list_splat"
+        );
         if is_closure(kind) {
             self.collect_closure(node, found);
             return;
@@ -471,6 +491,9 @@ impl<'a> Evaluation<'a> {
         let here = self.function_around(site).map(|node| node.id());
         let mut stack = vec![self.parsed.root()];
         while let Some(node) = stack.pop() {
+            if self.lends(node, name) {
+                return true;
+            }
             let writes = !declares(node.kind())
                 && bound_side(node).is_some_and(|bound| self.mentions(bound, name));
             if writes {
@@ -514,10 +537,14 @@ impl<'a> Evaluation<'a> {
                         "the code at line {at} runs between the two places, so the order would change"
                     ));
                 }
-                let changed = value
-                    .names
-                    .iter()
-                    .find(|name| self.a_call_may_change(site, name));
+                let mutable = value.inspects
+                    && matches!(
+                        self.language,
+                        Language::Python | Language::TypeScript | Language::Tsx
+                    );
+                let changed = value.names.iter().find(|name| {
+                    mutable && passed.names.contains(*name) || self.a_call_may_change(site, name)
+                });
                 if let Some(name) = changed {
                     return Some(format!("the code at line {at} may change '{name}'"));
                 }
