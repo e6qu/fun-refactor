@@ -240,7 +240,7 @@ impl<'a> Evaluation<'a> {
             found.runs |= self.binds_a_place(bound);
         }
         for (field, child) in children(node) {
-            let callee = call && field == Some("function");
+            let callee = call && matches!(field, Some("function" | "object"));
             self.collect(child, callee, found);
         }
     }
@@ -407,7 +407,9 @@ impl<'a> Evaluation<'a> {
                     if sibling.id() == current.id() {
                         break;
                     }
-                    if field != Some("function") || self.effects(sibling).runs {
+                    let callee = field == Some("function")
+                        || field == Some("object") && parent.kind() == "method_invocation";
+                    if !callee || self.effects(sibling).runs {
                         route.crossed.push(sibling);
                     }
                 }
@@ -429,11 +431,8 @@ impl<'a> Evaluation<'a> {
             if without == Some(Span::from(node)) || own {
                 continue;
             }
-            if bound_side(node).is_some_and(|bound| self.mentions(bound, name)) {
-                count += 1;
-            } else if self.lends(node, name) {
-                count += 1;
-            }
+            let bound = bound_side(node).is_some_and(|bound| self.mentions(bound, name));
+            count += usize::from(bound || self.lends(node, name));
             stack.extend(children(node).into_iter().map(|(_, child)| child));
         }
         count

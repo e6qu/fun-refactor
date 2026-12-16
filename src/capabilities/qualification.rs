@@ -126,7 +126,7 @@ impl Capability {
                 | C::InlineVariable
                 | C::InlineCall => Some(IndependentCheck {
                     target: "tests/refactoring_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go and Rust programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
+                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
                 }),
                 C::Translate => Some(IndependentCheck {
                     target: "tests/translate_integer_division.rs",

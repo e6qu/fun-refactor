@@ -86,8 +86,8 @@ For example, extracting `10 // n` from `n != 0 and 10 // n > 1` would divide by 
 | Extract variable | The expression stands behind a condition or in a loop condition, or follows other work in its statement |
 | Delete | The initializer, decorator, default argument or class body runs code |
 
-The [behavior tests](../tests/refactoring_behavior.rs) run Python, TypeScript, Go and Rust programs before and after each edit.
-The same check covers Java, TSX and Zig, but no test runs those programs yet.
+The [behavior tests](../tests/refactoring_behavior.rs) run Python, TypeScript, Go, Rust and Java programs before and after each edit.
+The same check covers TSX and Zig, but no test runs those programs yet.
 
 The check reads one file. It does not see a change made through another name for the same object,
 or by another module or thread. It assumes that plain arithmetic, comparisons and field reads run no user code.

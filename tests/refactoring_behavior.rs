@@ -82,6 +82,7 @@ fn run(dir: &Path, file: &str) -> String {
     let (mut command, broken) = match file.rsplit('.').next().unwrap() {
         "py" => (Command::new("python3"), None),
         "ts" => (Command::new("node"), None),
+        "java" => (Command::new("java"), None),
         "go" => (Command::new(&program), compile("go", &["build"])),
         "rs" => (
             Command::new(&program),
@@ -92,7 +93,10 @@ fn run(dir: &Path, file: &str) -> String {
     if let Some(error) = broken {
         return error;
     }
-    if file.ends_with(".py") || file.ends_with(".ts") {
+    if [".py", ".ts", ".java"]
+        .iter()
+        .any(|end| file.ends_with(end))
+    {
         command.arg(file);
     }
     let Some(output) = finish(command.current_dir(dir)) else {
@@ -182,6 +186,7 @@ fn check(cases: &[Case]) {
         ("python3", "--version"),
         ("node", "--version"),
         ("go", "version"),
+        ("java", "--version"),
         ("rustc", "--version"),
     ]
     .iter()
@@ -270,6 +275,11 @@ fn inlining_a_variable_preserves_behavior() {
         case("rs: shadowed input", "a.rs", INLINE, Refuse, "fn f(a: i32) -> i32 {\n    let <|old|> = a;\n    let a = 2;\n    old * 10 + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
         case("rs: input lent out", "a.rs", INLINE, Refuse, "fn bump(n: &mut i32) { *n += 1; }\nfn f(mut a: i32) -> i32 {\n    let <|old|> = a;\n    bump(&mut a);\n    old * 10 + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
         case("rs: binding lent out", "a.rs", INLINE, Refuse, "fn bump(n: &mut i32) { *n += 1; }\nfn f() -> i32 {\n    let mut <|n|> = 1;\n    bump(&mut n);\n    n\n}\nfn main() { println!(\"{}\", f()); }\n"),
+        case("java: plain use", "A.java", INLINE, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int a = 2;\n        int <|n|> = a + 3;\n        System.out.println(n * 2);\n    }\n}\n"),
+        case("java: printed call", "A.java", INLINE, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int <|got|> = say(1);\n        System.out.println(got);\n    }\n}\n"),
+        case("java: input incremented", "A.java", INLINE, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int a = 2;\n        int <|old|> = a;\n        a++;\n        System.out.println(old * 10 + a);\n    }\n}\n"),
+        case("java: call moved past a call", "A.java", INLINE, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int <|got|> = say(1);\n        say(2);\n        System.out.println(got);\n    }\n}\n"),
+        case("java: call moved into a loop", "A.java", INLINE, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int total = 0;\n        int <|got|> = say(1);\n        for (int i = 0; i < 3; i++) {\n            total += got;\n        }\n        System.out.println(total);\n    }\n}\n"),
     ]);
 }
 
@@ -302,6 +312,8 @@ fn inlining_a_call_preserves_behavior() {
         case("py: argument changes another argument", "a.py", CALL, Refuse, "n = 1\n\ndef bump():\n    global n\n    n += 1\n    return n\n\ndef minus(a, b):\n    return b * 10 + a\n\nprint(<|minus|>(n, bump()))\n"),
         case("py: body reads a global the argument changes", "a.py", CALL, Refuse, "n = 1\n\ndef bump():\n    global n\n    n += 1\n    return n\n\ndef add(a):\n    return n * 10 + a\n\nprint(<|add|>(bump()))\n"),
         case("go: arguments run out of order", "a.go", CALL, Refuse, "package main\n\nimport \"fmt\"\n\nfunc say(n int) int {\n\tfmt.Println(n)\n\treturn n\n}\n\nfunc minus(a int, b int) int {\n\treturn b - a\n}\n\nfunc main() {\n\tfmt.Println(<|minus|>(say(1), say(2)))\n}\n"),
+        case("java: arguments run out of order", "A.java", CALL, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int minus(int a, int b) {\n        return b - a;\n    }\n\n    public static void main(String[] args) {\n        int c = <|minus|>(say(1), say(2));\n        System.out.println(c);\n    }\n}\n"),
+        case("java: plain arguments", "A.java", CALL, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int area(int a, int b) {\n        return a * b;\n    }\n\n    public static void main(String[] args) {\n        int c = <|area|>(2, 3) + 1;\n        System.out.println(c);\n    }\n}\n"),
     ]);
 }
 
@@ -349,6 +361,9 @@ fn extracting_a_variable_preserves_behavior() {
         case("ts: object fields", "a.ts", EXTRACT, Refuse, "function say(n: number) { console.log(n); return n; }\nfunction f() {\n    return { a: say(1), b: <|say(2)|> };\n}\nconsole.log(f());\n"),
         case("ts: optional call", "a.ts", EXTRACT, Refuse, "function say(n: number) { console.log(n); return n; }\nfunction f(g?: (n: number) => number) {\n    return g?.(<|say(2)|>);\n}\nconsole.log(f());\n"),
         case("go: loop condition", "a.go", EXTRACT, Refuse, "package main\n\nimport \"fmt\"\n\nfunc f() int {\n\tseen := 0\n\tfor i := 0; <|i * 2|> < 6 && seen < 20; i++ {\n\t\tseen++\n\t}\n\treturn seen\n}\n\nfunc main() {\n\tfmt.Println(f())\n}\n"),
+        case("java: plain expression", "A.java", EXTRACT, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int a = 2;\n        System.out.println((<|a + 3|>) * 2);\n    }\n}\n"),
+        case("java: call pulled out of a short circuit", "A.java", EXTRACT, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        boolean ready = args.length > 0;\n        boolean c = ready && <|say(2) > 1|>;\n        System.out.println(c);\n    }\n}\n"),
+        case("java: call pulled out of a ternary", "A.java", EXTRACT, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int c = args.length > 0 ? <|say(2)|> : 0;\n        System.out.println(c);\n    }\n}\n"),
     ]);
 }
 
@@ -397,5 +412,7 @@ fn deleting_a_declaration_preserves_behavior() {
         case("ts: static field with an effect", "a.ts", DELETE, Refuse, "function say(n: number) { console.log(n); return n; }\nclass <|Unused|> {\n    static first = say(1);\n}\nconsole.log(\"done\");\n"),
         case("ts: instance field with a call", "a.ts", DELETE, Keep, "function say(n: number) { console.log(n); return n; }\nclass <|Unused|> {\n    first = say(1);\n}\nconsole.log(\"done\");\n"),
         case("go: unused function", "a.go", DELETE, Keep, "package main\n\nimport \"fmt\"\n\nfunc <|unused|>() int {\n\treturn 1\n}\n\nfunc main() {\n\tfmt.Println(\"done\")\n}\n"),
+        case("java: initializer with an effect", "A.java", DELETE, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int <|ignored|> = say(1);\n\n    public static void main(String[] args) {\n        System.out.println(\"done\");\n    }\n}\n"),
+        case("java: unused method", "A.java", DELETE, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int <|unused|>() {\n        return 1;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"done\");\n    }\n}\n"),
     ]);
 }
