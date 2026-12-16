@@ -1,5 +1,6 @@
 //! Inline a variable: replace its uses with its value and remove the binding.
 
+use super::evaluation::Evaluation;
 use super::Refusal;
 use crate::edit::{full_line_span, Edit, EditSet};
 use crate::index::Index;
@@ -173,6 +174,18 @@ pub fn variable(index: &Index, symbol: SymbolId) -> Result<InlinePlan> {
             .into());
         }
     }
+
+    let local: Vec<Span> = references
+        .iter()
+        .filter(|reference| reference.file == sym.file)
+        .map(|reference| reference.span)
+        .collect();
+    Evaluation::new(&parsed, &source, sym.language).inline_variable(
+        &sym.name,
+        sym.full_span,
+        value,
+        &local,
+    )?;
 
     // Wrap a compound value only where the use site needs it.
     let mut trees: std::collections::HashMap<std::path::PathBuf, (String, crate::parse::Parsed)> =
@@ -353,8 +366,17 @@ fn other_assignment(
     }
 
     // An assignment expression whose left side is this name.
+    let mut scope = parsed
+        .root()
+        .descendant_for_byte_range(sym.full_span.start, sym.full_span.end)?;
+    while let Some(parent) = scope.parent() {
+        scope = parent;
+        if super::is_function_definition(scope.kind()) {
+            break;
+        }
+    }
     let mut cursor = parsed.root().walk();
-    let mut stack = vec![parsed.root()];
+    let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         if node.kind().contains("assignment") {
             if let Some(left) = node.child_by_field_name("left") {
@@ -882,8 +904,12 @@ pub fn call(index: &Index, file: &std::path::Path, offset: usize) -> Result<Inli
     }
     let parameter_ids = parameter_ids(index, callee, &parameters)?;
     let mut replacements = Vec::new();
-    for ((parameter, parameter_id), argument) in
-        parameters.iter().zip(parameter_ids).zip(arguments.iter())
+    let mut evaluated = Vec::new();
+    for (at, ((parameter, parameter_id), argument)) in parameters
+        .iter()
+        .zip(parameter_ids)
+        .zip(arguments.iter())
+        .enumerate()
     {
         let mut uses: Vec<Span> = match parameter_id {
             Some(parameter_id) => index
@@ -925,6 +951,7 @@ pub fn call(index: &Index, file: &std::path::Path, offset: usize) -> Result<Inli
             }
             .into());
         }
+        evaluated.extend(uses.iter().map(|span| (at, *span)));
         for reference in uses {
             if parameter_is_written(body_node, reference) {
                 return Err(Refusal::Declined {
@@ -949,6 +976,15 @@ pub fn call(index: &Index, file: &std::path::Path, offset: usize) -> Result<Inli
             replacements.push((span, replacement));
         }
     }
+
+    let spans: Vec<Span> = arguments.iter().map(|argument| argument.span).collect();
+    Evaluation::new(&callee_parsed, &callee_source, callee.language).inline_call(
+        &callee.name,
+        body_node,
+        &evaluated,
+        &Evaluation::new(&caller_parsed, &caller_source, reference.language),
+        &spans,
+    )?;
 
     // The body may bind an argument more tightly than the caller wrote it.
     let mut expansion = substitute_references(&callee_source, body_expression, replacements)?;
@@ -1086,6 +1122,7 @@ struct Argument {
     /// As it goes into the body, grouped when the body could bind it more tightly
     /// than the caller wrote it.
     grouped: String,
+    span: Span,
 }
 
 fn arguments_at(call: tree_sitter::Node<'_>, source: &str, language: Language) -> Vec<Argument> {
@@ -1094,7 +1131,11 @@ fn arguments_at(call: tree_sitter::Node<'_>, source: &str, language: Language) -
         .map(|node| {
             let text = Span::from(node).text(source).trim().to_string();
             let grouped = substitution(language, node, &text);
-            Argument { text, grouped }
+            Argument {
+                text,
+                grouped,
+                span: Span::from(node),
+            }
         })
         .collect()
 }
@@ -1112,6 +1153,7 @@ fn receiver_at(call: tree_sitter::Node<'_>, source: &str, language: Language) ->
     Some(Argument {
         grouped: substitution(language, receiver, &text),
         text,
+        span: Span::from(receiver),
     })
 }
 

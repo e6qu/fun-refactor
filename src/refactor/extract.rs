@@ -1,5 +1,6 @@
 //! Extract a subexpression into a named binding.
 
+use super::evaluation::Evaluation;
 use super::Refusal;
 use crate::edit::{full_line_span, line_indent, Edit, EditSet};
 use crate::index::Index;
@@ -150,6 +151,18 @@ pub fn variable(
     } else {
         vec![expr_span]
     };
+    if targets
+        .iter()
+        .any(|target| target.start < statement_span.start)
+    {
+        return Err(Refusal::Declined {
+            detail: "an earlier statement holds the same expression; select that one, so the \
+                     binding comes before every use"
+                .to_string(),
+        }
+        .into());
+    }
+    Evaluation::new(&parsed, &source, language).extract_variable(expr, statement, &targets)?;
 
     let indent = line_indent(&source, statement_span.start);
     let binding = format!("{}\n{indent}", render_binding(language, name, &expr_text));
@@ -674,6 +687,23 @@ pub fn function(index: &Index, file: &Path, span: Span, name: &str) -> Result<Ex
     let escaping = escaping_control_flow(&parsed, region);
     let enclosing_returns = enclosing_definition_node(&parsed, region)
         .and_then(|node| crate::analysis::types::return_type(&parsed, &source, Span::from(node)));
+    let answers_a_value = escaping == Some("return")
+        && returns_within(&parsed, region, &source)
+            .iter()
+            .any(|(_, value)| value.is_some());
+    let enclosing_returns = match enclosing_returns {
+        None if answers_a_value && language == Language::Python => Some("object".to_string()),
+        None if answers_a_value => {
+            return Err(Refusal::NotHere {
+                operation: "extracting a function".into(),
+                detail: "the selected code returns a value and the enclosing function does not \
+                         state its return type. Write that type and try again"
+                    .to_string(),
+            }
+            .into());
+        }
+        stated => stated,
+    };
     let leaving = match escaping {
         Some("return") => match early_exit(language, enclosing_returns.as_deref()) {
             Some(form) => Some(form),
@@ -1630,7 +1660,10 @@ fn early_exit(language: Language, enclosing_returns: Option<&str>) -> Option<Ear
         // A pair: `None` and `null` mean absence and a value alike.
         (Language::Python, Some(ty)) => Some(EarlyExit {
             answers: format!("tuple[{ty}, bool]"),
-            carrying: |value| format!("return {value}, True"),
+            carrying: |value| match value.is_empty() {
+                true => "return None, True".to_string(),
+                false => format!("return {value}, True"),
+            },
             falling_through: "    return None, False".to_string(),
             call: |call| format!("answer, ok = {call}\nif ok:\n    return answer"),
         }),
@@ -1697,6 +1730,14 @@ fn returns_within(parsed: &Parsed, region: Span, source: &str) -> Vec<(Span, Opt
         // Never the bare keyword: its span stops before the value.
         let returns = node.is_named()
             && (node.kind() == "return_statement" || node.kind() == "return_expression");
+        let nested = crate::refactor::is_function_definition(node.kind())
+            || matches!(
+                node.kind(),
+                "lambda" | "closure_expression" | "lambda_expression"
+            );
+        if region.contains(span) && nested {
+            continue;
+        }
         if region.contains(span) && returns {
             let value = node
                 .named_children(&mut node.walk())
