@@ -485,13 +485,15 @@ fn invert_if(
 
 /// The block an else clause wraps, when the clause holds nothing else.
 fn else_body_of(alternative: Node<'_>) -> Option<Node<'_>> {
-    if alternative.kind().contains("block") && alternative.kind() != "block_expression" {
-        return Some(alternative);
+    let wraps = matches!(
+        alternative.kind(),
+        "else_clause" | "block_expression" | "labeled_statement"
+    );
+    match named(alternative).as_slice() {
+        [only] if wraps => else_body_of(*only),
+        _ if !wraps && alternative.kind().contains("block") => Some(alternative),
+        _ => None,
     }
-    if !matches!(alternative.kind(), "else_clause" | "block_expression") {
-        return None;
-    }
-    named(alternative).into_iter().find_map(else_body_of)
 }
 
 /// Push a negation through a boolean operator.
