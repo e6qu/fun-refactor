@@ -301,9 +301,9 @@ export const CATALOG = [
     note: "Named honestly: this is not Fowler's Consolidate Conditional Expression (§10.2), which combines several conditionals that produce the same result. It is a law of logic applied by the grammar and not by eye. The two forms mean the same thing and one of them is usually the one you meant.",
     command: "fr rewrite src/alerts.py:2:12 de-morgan",
     files: [
-      { path: "src/alerts.py", before: "def should_alert(reading, limits):\n    if not (reading.celsius < limits.high and reading.humidity < limits.wet):\n        return True\n    return False\n", after: "def should_alert(reading, limits):\n    if reading.celsius >= limits.high or reading.humidity >= limits.wet:\n        return True\n    return False\n" },
+      { path: "src/alerts.py", before: "def should_alert(reading, limits):\n    if not (reading.celsius < limits.high and reading.humidity < limits.wet):\n        return True\n    return False\n", after: "def should_alert(reading, limits):\n    if not (reading.celsius < limits.high) or not (reading.humidity < limits.wet):\n        return True\n    return False\n" },
     ],
-    output: "--- a/src/alerts.py\n+++ b/src/alerts.py\n@@ -1,4 +1,4 @@\n def should_alert(reading, limits):\n-    if not (reading.celsius < limits.high and reading.humidity < limits.wet):\n+    if reading.celsius >= limits.high or reading.humidity >= limits.wet:\n         return True\n     return False\n\nde-morgan: distribute the negation over the operator\n\nNothing written. Re-run with --write to apply.",
+    output: "--- a/src/alerts.py\n+++ b/src/alerts.py\n@@ -1,4 +1,4 @@\n def should_alert(reading, limits):\n-    if not (reading.celsius < limits.high and reading.humidity < limits.wet):\n+    if not (reading.celsius < limits.high) or not (reading.humidity < limits.wet):\n         return True\n     return False\n\nde-morgan: distribute the negation over the operator\n\nNothing written. Re-run with --write to apply.",
   },
   {
     id: "substitute-algorithm",
