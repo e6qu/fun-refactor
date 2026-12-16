@@ -1,3 +1,5 @@
+//! Would moving or removing this code change when, or how often, it runs?
+
 use super::{is_function_definition, Refusal};
 use crate::lang::Language;
 use crate::parse::Parsed;
