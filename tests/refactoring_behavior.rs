@@ -1,0 +1,335 @@
+//! Does a program print the same thing after the refactoring as before it?
+//!
+//! Each case runs the original program, asks the `fr` command for one edit, and runs the
+//! result with the language's own toolchain. `fr` may refuse an edit, and then it has to
+//! leave the file alone. A `Keep` case must edit, so a planner cannot pass by refusing
+//! everything.
+
+mod common;
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Expect {
+    /// The edit is safe: it has to apply and preserve the output.
+    Keep,
+    /// The edit would change the output, so the only right answer is a refusal.
+    Refuse,
+}
+use Expect::{Keep, Refuse};
+
+struct Case {
+    name: &'static str,
+    file: &'static str,
+    /// `<|` and `|>` mark the selection; a position uses the start alone.
+    source: &'static str,
+    command: &'static [&'static str],
+    expect: Expect,
+}
+
+const INLINE: &[&str] = &["inline", "@"];
+const CALL: &[&str] = &["inline", "@", "--call"];
+const EXTRACT: &[&str] = &["extract", "@@", "picked"];
+const EXTRACT_ALL: &[&str] = &["extract", "@@", "picked", "--all"];
+const FUNCTION: &[&str] = &["extract", "@@", "picked", "--function"];
+const DELETE: &[&str] = &["delete", "@"];
+
+fn case(
+    name: &'static str,
+    file: &'static str,
+    command: &'static [&'static str],
+    expect: Expect,
+    source: &'static str,
+) -> Case {
+    Case {
+        name,
+        file,
+        source,
+        command,
+        expect,
+    }
+}
+
+fn run(dir: &Path, file: &str) -> String {
+    let output: Output = match file.rsplit('.').next().unwrap() {
+        "py" => Command::new("python3")
+            .arg("-B")
+            .arg(file)
+            .current_dir(dir)
+            .output(),
+        "ts" => Command::new("node").arg(file).current_dir(dir).output(),
+        "go" => Command::new("go")
+            .args(["run", file])
+            .current_dir(dir)
+            .output(),
+        "rs" => {
+            let built = tempfile::tempdir().unwrap();
+            let program = built.path().join("program");
+            let compiled = Command::new("rustc")
+                .args(["--edition", "2021", "-A", "warnings", "-o"])
+                .arg(&program)
+                .arg(file)
+                .current_dir(dir)
+                .output()
+                .unwrap();
+            if !compiled.status.success() {
+                return format!(
+                    "does not compile:\n{}",
+                    String::from_utf8_lossy(&compiled.stderr)
+                );
+            }
+            Command::new(program).output()
+        }
+        other => panic!("no runtime for {other}"),
+    }
+    .unwrap();
+    format!(
+        "{}exit {}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        output.status.success(),
+        if output.status.success() {
+            String::new()
+        } else {
+            String::from_utf8_lossy(&output.stderr).into_owned()
+        }
+    )
+}
+
+fn position(source: &str, at: usize) -> String {
+    let before = &source[..at];
+    let line = before.matches('\n').count() + 1;
+    let column = at - before.rfind('\n').map_or(0, |n| n + 1) + 1;
+    format!("{line}:{column}")
+}
+
+/// What went wrong with this case, if anything did.
+fn failure(case: &Case) -> Option<String> {
+    let start = case.source.find("<|").expect("a selection start");
+    let source = case.source.replacen("<|", "", 1);
+    let end = source.find("|>").expect("a selection end");
+    let source = source.replacen("|>", "", 1);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(case.file);
+    std::fs::write(&path, &source).unwrap();
+    let before = run(dir.path(), case.file);
+    assert!(
+        before.contains("exit true"),
+        "{}: the original does not run:\n{before}",
+        case.name
+    );
+
+    let at = format!("{}:{}", case.file, position(&source, start));
+    let range = format!("{at}-{}", position(&source, end));
+    let answer = Command::new(env!("CARGO_BIN_EXE_fr"))
+        .args(["--no-cache", "-C"])
+        .arg(dir.path())
+        .args(case.command.iter().map(|arg| match *arg {
+            "@" => at.as_str(),
+            "@@" => range.as_str(),
+            other => other,
+        }))
+        .arg("--write")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&answer.stderr).into_owned();
+    let after_source = std::fs::read_to_string(&path).unwrap();
+
+    if !answer.status.success() {
+        if after_source != source {
+            return Some(format!("{}: refused but wrote:\n{after_source}", case.name));
+        }
+        return (case.expect == Keep).then(|| format!("{}: refused a safe edit: {said}", case.name));
+    }
+    if after_source == source {
+        return Some(format!("{}: reported success and changed nothing", case.name));
+    }
+    let after = run(dir.path(), case.file);
+    if after != before {
+        return Some(format!(
+            "{}: CHANGED BEHAVIOR\n{after_source}\nbefore:\n{before}\nafter:\n{after}",
+            case.name
+        ));
+    }
+    (case.expect == Refuse).then(|| {
+        format!(
+            "{}: the witness did not tell the edit apart:\n{after_source}",
+            case.name
+        )
+    })
+}
+
+fn check(cases: &[Case]) {
+    let missing: Vec<String> = [("python3", "--version"), ("node", "--version"), ("go", "version"), ("rustc", "--version")]
+        .iter()
+        .filter(|(program, flag)| {
+            !Command::new(program)
+                .arg(flag)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
+        .map(|(program, _)| program.to_string())
+        .collect();
+    common::require_on_ci("refactoring behavior", &missing);
+    if !missing.is_empty() {
+        eprintln!("refactoring behavior skipped: {missing:?} absent");
+        return;
+    }
+    let failures: Vec<String> = cases.iter().filter_map(failure).collect();
+    assert!(
+        failures.is_empty(),
+        "{} of {} cases failed\n\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n----\n")
+    );
+}
+
+#[test]
+fn inlining_a_variable_preserves_behavior() {
+    check(&[
+        case("py: plain use", "a.py", INLINE, Keep,
+            "def f(a, b):\n    <|n|> = a + b\n    return n * 2\n\nprint(f(2, 3))\n"),
+        case("py: adjacent call", "a.py", INLINE, Keep,
+            "def read():\n    print('read')\n    return 4\n\ndef f():\n    <|n|> = read()\n    return n + 1\n\nprint(f())\n"),
+        case("py: input reassigned", "a.py", INLINE, Refuse,
+            "def f(a):\n    <|old|> = a\n    a = 2\n    return old + a\n\nprint(f(1))\n"),
+        case("py: input augmented", "a.py", INLINE, Refuse,
+            "def f(a):\n    <|old|> = a * 10\n    a += 2\n    return old\n\nprint(f(1))\n"),
+        case("py: call moved past a call", "a.py", INLINE, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    <|first|> = say(1)\n    say(2)\n    return first\n\nprint(f())\n"),
+        case("py: call moved into a loop", "a.py", INLINE, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    total = 0\n    <|step|> = say(1)\n    for _ in range(3):\n        total += step\n    return total\n\nprint(f())\n"),
+        case("py: call moved into a branch", "a.py", INLINE, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f(wanted):\n    <|got|> = say(1)\n    if wanted:\n        return got\n    return 0\n\nprint(f(False))\n"),
+        case("py: call moved into a closure", "a.py", INLINE, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    <|got|> = say(1)\n    return lambda: got\n\ng = f()\nprint('made')\nprint(g())\n"),
+        case("py: shared list", "a.py", INLINE, Refuse,
+            "def f():\n    <|items|> = [1]\n    items.append(2)\n    return items\n\nprint(f())\n"),
+        case("ts: plain use", "a.ts", INLINE, Keep,
+            "function f(a: number, b: number) {\n    const <|n|> = a + b;\n    return n * 2;\n}\nconsole.log(f(2, 3));\n"),
+        case("ts: input reassigned", "a.ts", INLINE, Refuse,
+            "function f(a: number) {\n    const <|old|> = a;\n    a = 2;\n    return old + a;\n}\nconsole.log(f(1));\n"),
+        case("ts: input incremented", "a.ts", INLINE, Refuse,
+            "function f(a: number) {\n    const <|old|> = a * 10;\n    a++;\n    return old;\n}\nconsole.log(f(1));\n"),
+        case("ts: call moved into a loop", "a.ts", INLINE, Refuse,
+            "function say(n: number) { console.log(n); return n; }\nfunction f() {\n    let total = 0;\n    const <|step|> = say(1);\n    for (let i = 0; i < 3; i++) {\n        total += step;\n    }\n    return total;\n}\nconsole.log(f());\n"),
+        case("ts: shared array", "a.ts", INLINE, Refuse,
+            "function f() {\n    const <|items|> = [1];\n    items.push(2);\n    return items.length;\n}\nconsole.log(f());\n"),
+        case("go: plain use", "a.go", INLINE, Keep,
+            "package main\n\nimport \"fmt\"\n\nfunc f(a int, b int) int {\n\t<|n|> := a + b\n\treturn n * 2\n}\n\nfunc main() {\n\tfmt.Println(f(2, 3))\n}\n"),
+        case("go: input incremented", "a.go", INLINE, Refuse,
+            "package main\n\nimport \"fmt\"\n\nfunc f(a int) int {\n\t<|old|> := a * 10\n\ta++\n\treturn old + a\n}\n\nfunc main() {\n\tfmt.Println(f(1))\n}\n"),
+        case("rs: plain use", "a.rs", INLINE, Keep,
+            "fn f(a: i32, b: i32) -> i32 {\n    let <|n|> = a + b;\n    n * 2\n}\nfn main() { println!(\"{}\", f(2, 3)); }\n"),
+        case("rs: input reassigned", "a.rs", INLINE, Refuse,
+            "fn f(mut a: i32) -> i32 {\n    let <|old|> = a * 10;\n    a += 2;\n    old + a\n}\nfn main() { println!(\"{}\", f(1)); }\n"),
+        case("rs: call moved past a call", "a.rs", INLINE, Refuse,
+            "fn say(n: i32) -> i32 { println!(\"{n}\"); n }\nfn f() -> i32 {\n    let <|first|> = say(1);\n    say(2);\n    first\n}\nfn main() { println!(\"{}\", f()); }\n"),
+    ]);
+}
+
+#[test]
+fn inlining_a_call_preserves_behavior() {
+    check(&[
+        case("py: plain arguments", "a.py", CALL, Keep,
+            "def area(w, h):\n    return w * h\n\ndef f(a):\n    return <|area|>(a + 1, 3) + 1\n\nprint(f(2))\n"),
+        case("py: one effect", "a.py", CALL, Keep,
+            "def say(n):\n    print(n)\n    return n\n\ndef twice(n):\n    return n * 2\n\nprint(<|twice|>(say(4)))\n"),
+        case("py: arguments run out of order", "a.py", CALL, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef minus(a, b):\n    return b - a\n\nprint(<|minus|>(say(1), say(2)))\n"),
+        case("py: argument behind a short circuit", "a.py", CALL, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef both(ready, n):\n    return ready and n\n\nprint(<|both|>(False, say(2)))\n"),
+        case("py: argument behind a conditional", "a.py", CALL, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef pick(ready, n):\n    return n if ready else 0\n\nprint(<|pick|>(False, say(2)))\n"),
+        case("py: body effect before the argument", "a.py", CALL, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef add(n):\n    return say(1) + n\n\nprint(<|add|>(say(2)))\n"),
+        case("ts: arguments run out of order", "a.ts", CALL, Refuse,
+            "function say(n: number) { console.log(n); return n; }\nfunction minus(a: number, b: number) { return b - a; }\nconsole.log(<|minus|>(say(1), say(2)));\n"),
+        case("ts: argument behind a short circuit", "a.ts", CALL, Refuse,
+            "function say(n: number) { console.log(n); return n; }\nfunction both(ready: boolean, n: number) { return ready && n; }\nconsole.log(<|both|>(false, say(2)));\n"),
+        case("go: plain arguments", "a.go", CALL, Keep,
+            "package main\n\nimport \"fmt\"\n\nfunc area(w int, h int) int {\n\treturn w * h\n}\n\nfunc main() {\n\ta := 2\n\tfmt.Println(<|area|>(a+1, 3) + 1)\n}\n"),
+        case("rs: plain arguments", "a.rs", CALL, Keep,
+            "fn area(w: i32, h: i32) -> i32 { w * h }\nfn main() { let a = 2; println!(\"{}\", a); let b = <|area|>(a + 1, 3) + 1; println!(\"{}\", b); }\n"),
+        case("rs: argument behind a short circuit", "a.rs", CALL, Refuse,
+            "fn say(n: i32) -> bool { println!(\"{n}\"); n > 0 }\nfn both(ready: bool, n: bool) -> bool { ready && n }\nfn main() { let b = <|both|>(false, say(2)); println!(\"{}\", b); }\n"),
+    ]);
+}
+
+#[test]
+fn extracting_a_variable_preserves_behavior() {
+    check(&[
+        case("py: plain expression", "a.py", EXTRACT, Keep,
+            "def f(a, b):\n    return (<|a + b|>) * 2\n\nprint(f(2, 3))\n"),
+        case("py: first call", "a.py", EXTRACT, Keep,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    return <|say(1)|> + say(2)\n\nprint(f())\n"),
+        case("py: call pulled ahead of a call", "a.py", EXTRACT, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    return say(1) + <|say(2)|>\n\nprint(f())\n"),
+        case("py: call pulled out of a short circuit", "a.py", EXTRACT, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f(ready):\n    return ready and <|say(2)|>\n\nprint(f(False))\n"),
+        case("py: division pulled out of a guard", "a.py", EXTRACT, Refuse,
+            "def f(n):\n    return n != 0 and <|10 // n|> > 1\n\nprint(f(0))\n"),
+        case("py: call pulled out of a loop condition", "a.py", EXTRACT, Refuse,
+            "left = [1, 2, 3]\n\ndef take():\n    return left.pop()\n\ndef f():\n    seen = 0\n    while <|take()|> != 1:\n        seen += 1\n    return seen\n\nprint(f())\n"),
+        case("py: changing input in a loop condition", "a.py", EXTRACT, Refuse,
+            "def f(n):\n    seen = 0\n    while <|n * 2|> < 9 and seen < 20:\n        n += 1\n        seen += 1\n    return seen\n\nprint(f(1))\n"),
+        case("py: every occurrence of a call", "a.py", EXTRACT_ALL, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\ndef f():\n    a = <|say(1)|>\n    b = say(1)\n    return a + b\n\nprint(f())\n"),
+        case("py: occurrences across a write", "a.py", EXTRACT_ALL, Refuse,
+            "def f(n):\n    a = <|n * 2|>\n    n = 5\n    b = n * 2\n    return a + b\n\nprint(f(1))\n"),
+        case("ts: plain expression", "a.ts", EXTRACT, Keep,
+            "function f(a: number, b: number) {\n    return (<|a + b|>) * 2;\n}\nconsole.log(f(2, 3));\n"),
+        case("ts: call pulled out of a short circuit", "a.ts", EXTRACT, Refuse,
+            "function say(n: number) { console.log(n); return n; }\nfunction f(ready: boolean) {\n    return ready && <|say(2)|>;\n}\nconsole.log(f(false));\n"),
+        case("ts: changing input in a loop condition", "a.ts", EXTRACT, Refuse,
+            "function f(n: number) {\n    let seen = 0;\n    while (<|n * 2|> < 9 && seen < 20) {\n        n++;\n        seen++;\n    }\n    return seen;\n}\nconsole.log(f(1));\n"),
+        case("go: plain expression", "a.go", EXTRACT, Keep,
+            "package main\n\nimport \"fmt\"\n\nfunc f(a int, b int) int {\n\treturn (<|a + b|>) * 2\n}\n\nfunc main() {\n\tfmt.Println(f(2, 3))\n}\n"),
+        case("rs: plain expression", "a.rs", EXTRACT, Keep,
+            "fn f(a: i32, b: i32) -> i32 {\n    (<|a + b|>) * 2\n}\nfn main() { println!(\"{}\", f(2, 3)); }\n"),
+        case("rs: call pulled out of a short circuit", "a.rs", EXTRACT, Refuse,
+            "fn say(n: i32) -> bool { println!(\"{n}\"); n > 0 }\nfn f(ready: bool) -> bool {\n    ready && <|say(2)|>\n}\nfn main() { println!(\"{}\", f(false)); }\n"),
+    ]);
+}
+
+#[test]
+fn extracting_a_function_preserves_behavior() {
+    check(&[
+        case("py: statements with an effect", "a.py", FUNCTION, Keep,
+            "def f(a):\n    <|b = a + 1\n    print(b)|>\n    return b * 2\n\nprint(f(2))\n"),
+        case("py: early return", "a.py", FUNCTION, Keep,
+            "def f(a):\n    <|if a > 2:\n        return 9|>\n    return a\n\nprint(f(2), f(3))\n"),
+        case("ts: mutated binding", "a.ts", FUNCTION, Keep,
+            "function f(a: number): number {\n    let b: number = 1;\n    <|b = b + a;\n    console.log(b);|>\n    return b;\n}\nconsole.log(f(2));\n"),
+        case("go: mutated binding", "a.go", FUNCTION, Keep,
+            "package main\n\nimport \"fmt\"\n\nfunc f(a int) int {\n\tvar b int = 1\n\t<|b = b + a\n\tfmt.Println(b)|>\n\treturn b\n}\n\nfunc main() {\n\tfmt.Println(f(2))\n}\n"),
+        case("rs: mutated binding", "a.rs", FUNCTION, Keep,
+            "fn f(a: i32) -> i32 {\n    let mut b: i32 = 1;\n    <|b = b + a;\n    println!(\"{}\", b);|>\n    b\n}\nfn main() { println!(\"{}\", f(2)); }\n"),
+    ]);
+}
+
+#[test]
+fn deleting_a_declaration_preserves_behavior() {
+    check(&[
+        case("py: unused function", "a.py", DELETE, Keep,
+            "def <|unused|>():\n    return 1\n\ndef f():\n    return 2\n\nprint(f())\n"),
+        case("py: used function", "a.py", DELETE, Refuse,
+            "def <|used|>():\n    return 1\n\nprint(used())\n"),
+        case("py: initializer with an effect", "a.py", DELETE, Refuse,
+            "def say(n):\n    print(n)\n    return n\n\n<|ignored|> = say(1)\nprint('done')\n"),
+        case("py: decorator with an effect", "a.py", DELETE, Refuse,
+            "seen = []\n\ndef register(f):\n    seen.append(f.__name__)\n    return f\n\n@register\ndef <|hook|>():\n    return 1\n\nprint(seen)\n"),
+        case("ts: initializer with an effect", "a.ts", DELETE, Refuse,
+            "function say(n: number) { console.log(n); return n; }\nconst <|ignored|> = say(1);\nconsole.log('done');\n"),
+        case("ts: unused function", "a.ts", DELETE, Keep,
+            "function <|unused|>() { return 1; }\nconsole.log('done');\n"),
+        case("go: initializer with an effect", "a.go", DELETE, Refuse,
+            "package main\n\nimport \"fmt\"\n\nfunc say(n int) int {\n\tfmt.Println(n)\n\treturn n\n}\n\nvar <|ignored|> = say(1)\n\nfunc main() {\n\tfmt.Println(\"done\")\n}\n"),
+        case("rs: unused function", "a.rs", DELETE, Keep,
+            "fn <|unused|>() -> i32 { 1 }\nfn main() { println!(\"done\"); }\n"),
+        case("rs: initializer with an effect", "a.rs", DELETE, Refuse,
+            "fn say(n: i32) -> i32 { println!(\"{n}\"); n }\nfn main() {\n    let <|ignored|> = say(1);\n    println!(\"done\");\n}\n"),
+    ]);
+}
