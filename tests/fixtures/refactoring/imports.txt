@@ -1,0 +1,159 @@
+##### keep | py: unused standard module
+import os
+import sys
+
+print(sys.maxsize > 0)
+##### keep | py: future import stays first
+from __future__ import annotations
+from Zed import z
+import os
+
+print(z, os.sep)
+=== Zed.py
+z = 1
+##### refuse | py: unused module that registers
+import os
+import plugin
+
+print('main')
+=== plugin.py
+print('plugin loaded')
+##### refuse | py: unused module that loads another
+import plugin
+
+print('main')
+=== plugin.py
+import deeper
+
+def f():
+    return 1
+=== deeper.py
+print('deeper loaded')
+##### refuse | py: modules that run in order
+import second
+import first
+
+print(first.n, second.n)
+=== first.py
+print('first')
+n = 1
+=== second.py
+print('second')
+n = 2
+##### refuse | py: the later name wins
+from second import n
+from first import n
+
+print(n)
+=== first.py
+n = 1
+=== second.py
+n = 2
+##### refuse | py: a star hides a name
+from second import n
+from first import *
+
+print(n)
+=== first.py
+n = 1
+=== second.py
+n = 2
+##### refuse | py: imported through this file
+import os
+import holder
+
+print(holder.sep)
+=== holder.py
+from os import sep
+##### refuse | py: optional module
+try:
+    import missing_module
+    found = True
+except ImportError:
+    found = False
+
+print(found)
+##### keep | py: two plain modules sort
+import second
+import first
+
+print(first.n, second.n)
+=== first.py
+n = 1
+=== second.py
+n = 2
+##### keep | py: part of a statement
+from first import a, b
+
+print(b)
+=== first.py
+a = 1
+b = 2
+##### keep | ts: unused plain module
+import { a } from './first.ts';
+import { b } from './second.ts';
+
+console.log(b);
+=== first.ts
+export const a = 1;
+=== second.ts
+export const b = 2;
+##### refuse | ts: unused module that registers
+import { a } from './first.ts';
+
+console.log('main');
+=== first.ts
+console.log('first loaded');
+export const a = 1;
+##### refuse | ts: modules that run in order
+import { b } from './second.ts';
+import { a } from './first.ts';
+
+console.log(a, b);
+=== first.ts
+console.log('first');
+export const a = 1;
+=== second.ts
+console.log('second');
+export const b = 2;
+##### refuse | ts: a bare import runs first
+import './setup.ts';
+import { a } from './first.ts';
+
+console.log(a);
+=== first.ts
+export const a = (globalThis as any).ready;
+=== setup.ts
+(globalThis as any).ready = 'ready';
+##### keep | go: unused and unsorted
+package main
+
+import (
+	"strings"
+	"fmt"
+)
+
+func main() {
+	fmt.Println(strings.ToUpper("a"))
+}
+##### keep | rs: unsorted
+use std::fmt::Write;
+use std::collections::HashMap;
+
+fn main() {
+    let mut out = String::new();
+    let m: HashMap<i32, i32> = HashMap::new();
+    write!(out, "{}", m.len()).unwrap();
+    println!("{out}");
+}
+##### keep | java: unused and unsorted
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> out = new ArrayList<>();
+        System.out.println(out.size());
+    }
+}

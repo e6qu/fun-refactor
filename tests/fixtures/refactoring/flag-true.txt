@@ -1,0 +1,283 @@
+##### keep | py: plain
+FLAG = True
+
+def f():
+    if FLAG:
+        return 1
+    else:
+        return 2
+
+print(f())
+##### keep | py: long string
+FLAG = True
+
+def f():
+    if FLAG:
+        return '''one
+        two
+            three'''
+    return ''
+
+print(f())
+##### keep | py: generator
+FLAG = True
+
+def f():
+    if FLAG:
+        return
+    yield 1
+
+print(list(f()))
+##### keep | py: named argument
+FLAG = True
+
+def f(FLAG):
+    return FLAG
+
+if FLAG:
+    print(f(FLAG=3))
+##### refuse | py: changed later
+FLAG = True
+
+def off():
+    global FLAG
+    FLAG = False
+
+def f():
+    if FLAG:
+        return 1
+    return 2
+
+off()
+print(f())
+##### refuse | py: argument with an effect
+def say():
+    print('asked')
+
+def FLAG(a):
+    return True
+
+if FLAG(say()):
+    print('on')
+##### keep | ts: plain
+const FLAG = true;
+function f() {
+    if (FLAG) {
+        return 1;
+    }
+    return 2;
+}
+console.log(f());
+##### keep | ts: branch hides a name
+const FLAG = true;
+function f() {
+    const n = 1;
+    if (FLAG) {
+        const n = 2;
+        console.log(n);
+    }
+    console.log(n);
+}
+f();
+##### keep | ts: helper below a return
+const FLAG = true;
+function f() {
+    if (FLAG) {
+        return help();
+    }
+    function help() { return 3; }
+}
+console.log(f());
+##### keep | ts: short property
+const FLAG = true;
+const all = { FLAG };
+if (FLAG) {
+    console.log(all);
+}
+##### keep | ts: last link of a chain
+const FLAG = true;
+function f(a: boolean) {
+    if (a) {
+        console.log('a');
+    } else if (FLAG) {
+        console.log('b');
+        console.log('c');
+    }
+}
+f(true);
+f(false);
+##### keep | ts: body of a loop
+const FLAG = true;
+for (let i = 0; i < 2; i++)
+    if (FLAG) {
+        console.log('b');
+        console.log('c');
+    }
+##### keep | ts: no braces
+const FLAG = true;
+function f() {
+    if (FLAG) return 1;
+    return 2;
+}
+console.log(f());
+##### keep | ts: long string
+const FLAG = true;
+if (FLAG) {
+    console.log(`one
+    two`);
+}
+##### keep | go: initializer
+package main
+
+import "fmt"
+
+const FLAG = true
+
+func next() int {
+	fmt.Println("next")
+	return 1
+}
+
+func main() {
+	if n := next(); FLAG {
+		fmt.Println(n)
+	}
+	if FLAG {
+		fmt.Println("on")
+	}
+}
+##### keep | go: branch hides a name
+package main
+
+import "fmt"
+
+const FLAG = true
+
+func main() {
+	n := 1
+	if FLAG {
+		n := 2
+		fmt.Println(n)
+	}
+	fmt.Println(n)
+}
+##### keep | go: last link of a chain
+package main
+
+import "fmt"
+
+const FLAG = true
+
+func f(a bool) {
+	if a {
+		fmt.Println("a")
+	} else if FLAG {
+		fmt.Println("b")
+		fmt.Println("c")
+	}
+}
+
+func main() {
+	f(true)
+	f(false)
+}
+##### keep | rs: plain
+const FLAG: bool = true;
+fn f() -> i32 {
+    if FLAG {
+        1
+    } else {
+        2
+    }
+}
+fn main() { println!("{}", f()); }
+##### keep | rs: branch hides a name
+const FLAG: bool = true;
+fn main() {
+    let n = 1;
+    if FLAG {
+        let n = 2;
+        println!("{n}");
+    }
+    println!("{n}");
+}
+##### keep | rs: value released at the end
+const FLAG: bool = true;
+struct Guard;
+impl Drop for Guard {
+    fn drop(&mut self) { println!("released"); }
+}
+fn main() {
+    if FLAG {
+        let _guard = Guard;
+        println!("work");
+    }
+    println!("after");
+}
+##### keep | rs: value with steps
+const FLAG: bool = true;
+fn main() {
+    let n = if FLAG {
+        let a = 2;
+        a * 3
+    } else {
+        0
+    };
+    println!("{n}");
+}
+##### keep | rs: last call without a semicolon
+const FLAG: bool = true;
+fn say(n: i32) { println!("{n}"); }
+fn main() {
+    if FLAG {
+        say(1)
+    }
+    say(2);
+}
+##### keep | java: no braces
+public class Main {
+    static final boolean FLAG = true;
+    static int f() {
+        if (FLAG) return 1;
+        return 2;
+    }
+    public static void main(String[] args) {
+        System.out.println(f());
+    }
+}
+##### keep | java: branch reuses a later name
+public class Main {
+    static final boolean FLAG = true;
+    public static void main(String[] args) {
+        if (FLAG) {
+            int n = 2;
+            System.out.println(n);
+        }
+        int n = 1;
+        System.out.println(n);
+    }
+}
+##### keep | java: last link of a chain
+public class Main {
+    static final boolean FLAG = true;
+    static void f(boolean a) {
+        if (a) {
+            System.out.println("a");
+        } else if (FLAG) {
+            System.out.println("b");
+            System.out.println("c");
+        }
+    }
+    public static void main(String[] args) {
+        f(true);
+        f(false);
+    }
+}
+##### keep | sh: here document
+FLAG=true
+if [ "$FLAG" = true ]; then
+  cat <<END
+  one
+    two
+END
+fi

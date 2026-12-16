@@ -1,0 +1,255 @@
+##### keep | py: plain
+def f(a):
+    print('start')
+    <|if|> a:
+        print('yes')
+
+f(True)
+f(False)
+##### refuse | py: inside a longer branch
+def f(a, b):
+    if a:
+        <|if|> b:
+            print('both')
+    print('done')
+
+f(True, False)
+f(True, True)
+##### keep | py: inside a last branch
+def f(a, b):
+    print('start')
+    if a:
+        <|if|> b:
+            print('both')
+
+f(True, False)
+f(True, True)
+##### refuse | py: outside a function
+a = False
+<|if|> a:
+    print('yes')
+##### keep | py: in a loop
+for n in range(4):
+    <|if|> n % 2:
+        print(n)
+print('done')
+##### refuse | py: branch inside a loop
+for n in range(4):
+    if n > 1:
+        <|if|> n % 2:
+            print(n)
+    print('after', n)
+##### refuse | py: try with an else
+def f(a):
+    try:
+        <|if|> a:
+            print('yes')
+    except ValueError:
+        print('bad')
+    else:
+        print('fine')
+
+f(True)
+f(False)
+##### refuse | py: loop with an else
+def f(a):
+    for n in range(2):
+        print(n)
+    else:
+        <|if|> a:
+            print('yes')
+
+f(True)
+f(False)
+##### keep | py: long string
+def f(a):
+    <|if|> a:
+        print('''one
+        two
+            three''')
+
+f(True)
+f(False)
+##### keep | ts: plain
+function f(a: boolean) {
+    console.log('start');
+    <|if|> (a) {
+        console.log('yes');
+    }
+}
+f(true);
+f(false);
+##### keep | ts: callback
+[1, 2, 3].forEach((n) => {
+    <|if|> (n > 1) {
+        console.log(n);
+    }
+});
+##### refuse | ts: name hidden by the branch
+function f(a: number) {
+    const n = a + 1;
+    <|if|> (n > 1) {
+        const n = 5;
+        console.log(n);
+    }
+}
+f(0);
+f(3);
+##### refuse | ts: parameter hidden by the branch
+function f(n: number) {
+    <|if|> (n > 1) {
+        const n = 5;
+        console.log(n);
+    }
+}
+f(0);
+f(3);
+##### keep | ts: long string
+function f(a: boolean) {
+    <|if|> (a) {
+        console.log(`one
+        two`);
+    }
+}
+f(true);
+f(false);
+##### refuse | ts: switch
+function f(a: number) {
+    switch (a) {
+        case 1: {
+            <|if|> (a > 5) {
+                console.log('big');
+            }
+        }
+        case 2:
+            console.log('fell');
+    }
+}
+f(1);
+f(2);
+##### refuse | go: initializer
+package main
+
+import "fmt"
+
+func f(n int) {
+	<|if|> m := n * 2; m > 4 {
+		fmt.Println(m)
+	}
+}
+
+func main() {
+	f(1)
+	f(3)
+}
+##### refuse | go: name reused by the branch
+package main
+
+import "fmt"
+
+func f(n int) {
+	m := 1
+	defer func() { fmt.Println("m", m) }()
+	<|if|> n > 1 {
+		m, k := 2, 3
+		fmt.Println(m, k)
+	}
+}
+
+func main() {
+	f(1)
+	f(3)
+}
+##### refuse | go: branch before more work
+package main
+
+import "fmt"
+
+func f(a, b bool) {
+	if a {
+		if_b := b
+		<|if|> if_b {
+			fmt.Println("both")
+		}
+	}
+	fmt.Println("done")
+}
+
+func main() {
+	f(true, false)
+	f(true, true)
+}
+##### keep | rs: plain
+fn f(a: bool) {
+    println!("start");
+    <|if|> a {
+        println!("yes");
+    }
+}
+fn main() { f(true); f(false); }
+##### refuse | rs: branch before more work
+fn f(a: bool, b: bool) {
+    if a {
+        <|if|> b {
+            println!("both");
+        }
+    }
+    println!("done");
+}
+fn main() { f(true, true); f(true, false); }
+##### refuse | rs: pattern
+fn f(a: Option<i32>) {
+    <|if|> let Some(n) = a {
+        println!("{n}");
+    }
+}
+fn main() { f(Some(1)); f(None); }
+##### keep | java: plain
+public class Main {
+    static void f(boolean a) {
+        <|if|> (a) {
+            System.out.println("yes");
+        }
+    }
+    public static void main(String[] args) {
+        f(true);
+        f(false);
+    }
+}
+##### keep | java: lambda in a loop
+public class Main {
+    public static void main(String[] args) {
+        for (int i = 0; i < 2; i++) {
+            java.util.function.IntConsumer show = n -> {
+                <|if|> (n > 0) {
+                    System.out.println(n);
+                }
+            };
+            show.accept(i);
+        }
+    }
+}
+##### keep | sh: function
+f() {
+  echo start
+  <|if|> [ "$1" = a ]; then
+    echo yes
+  fi
+}
+f a
+f b
+##### refuse | sh: script
+<|if|> [ "$1" = a ]; then
+  echo yes
+fi
+##### keep | sh: here document
+f() {
+  <|if|> [ "$1" = a ]; then
+    cat <<END
+    one
+  two
+END
+  fi
+}
+f a
+f b
