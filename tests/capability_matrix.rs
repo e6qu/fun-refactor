@@ -272,7 +272,10 @@ fn qualification_references_exist_without_promoting_checks_to_completion() {
         assert!(!q.admitted_forms.is_empty());
         assert!(!q.remaining_obligation.is_empty());
         assert_eq!(q.qualification, "linked-checks-require-candidate-execution");
-        assert_eq!(q.agent_validation, "R3-comparison-complete-no-general-benefit");
+        assert_eq!(
+            q.agent_validation,
+            "R3-comparison-complete-no-general-benefit"
+        );
         assert_eq!(q.release, "R5-integrated-candidate-required");
     }
 }

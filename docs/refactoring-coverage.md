@@ -92,6 +92,7 @@ The same check covers TSX and Zig, but no test runs those programs yet.
 The check reads one file. It does not see a change made through another name for the same object,
 or by another module or thread. It assumes that plain arithmetic, comparisons and field reads run no user code.
 An operator overload or property with effects can therefore still change order.
+Inlining a Rust variable can move a panic from indexing or division later, but never removes it.
 Some safe edits refuse because the check cannot establish that they are safe.
 
 An unannotated Python function keeps the value that an extracted region returns.

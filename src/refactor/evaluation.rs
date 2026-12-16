@@ -419,6 +419,68 @@ impl<'a> Evaluation<'a> {
         Some(route)
     }
 
+    fn always_reached(&self, site: Node<'_>, block: Node<'_>, after: Node<'_>) -> bool {
+        let mut current = site;
+        while current.id() != block.id() {
+            let Some(parent) = current.parent() else {
+                return false;
+            };
+            let condition = parent.kind() == "while_expression"
+                && parent
+                    .child_by_field_name("condition")
+                    .is_some_and(|node| node.id() == current.id());
+            if self.step(current, parent) != Step::Straight && !condition {
+                return false;
+            }
+            let leaves = children(parent)
+                .into_iter()
+                .map(|(_, node)| node)
+                .take_while(|node| node.id() != current.id())
+                .filter(|node| node.start_byte() >= after.end_byte())
+                .any(|node| self.effects(node).exits);
+            if leaves {
+                return false;
+            }
+            current = parent;
+        }
+        true
+    }
+
+    fn reads_only_shared_places(&self, value: Node<'_>) -> bool {
+        let Some(function) = self.function_around(value) else {
+            return false;
+        };
+        let Some(parameters) = function.child_by_field_name("parameters") else {
+            return false;
+        };
+        let mut stack = vec![value];
+        while let Some(node) = stack.pop() {
+            if is_place(node.kind()) {
+                let mut base = node;
+                while is_place(base.kind()) {
+                    let Some(inner) = base.named_child(0) else {
+                        return false;
+                    };
+                    base = inner;
+                }
+                let name = self.text(base);
+                let shared = children(parameters).into_iter().any(|(_, parameter)| {
+                    let text = self.text(parameter);
+                    let bound = parameter
+                        .child_by_field_name("pattern")
+                        .map_or(text.trim_start_matches('&'), |node| self.text(node));
+                    bound == name && !text.contains("mut")
+                });
+                let declared = self.count_declarations(function, name, Span::from(parameters));
+                if !shared || declared > 0 {
+                    return false;
+                }
+            }
+            stack.extend(children(node).into_iter().map(|(_, child)| child));
+        }
+        true
+    }
+
     fn writes_name(&self, region: Node<'_>, name: &str, without: Option<Span>) -> bool {
         self.count_writes(region, name, without) > 0
     }
@@ -582,7 +644,7 @@ impl<'a> Evaluation<'a> {
         value: Node<'_>,
         uses: &[Span],
     ) -> Result<()> {
-        let effects = self.effects(value);
+        let mut effects = self.effects(value);
         let refuse = |why: String| -> Result<()> {
             Err(Refusal::Declined {
                 detail: format!("inlining '{name}' would change behaviour: {why}"),
@@ -604,6 +666,13 @@ impl<'a> Evaluation<'a> {
         let Some(block) = statement.parent() else {
             return Ok(());
         };
+        if self.language == Language::Rust {
+            effects.reads_place &= !self.reads_only_shared_places(value);
+            effects.can_fail &= !uses
+                .iter()
+                .filter_map(|span| root.descendant_for_byte_range(span.start, span.end))
+                .any(|site| self.always_reached(site, block, statement));
+        }
         if effects.creates && uses.len() > 1 {
             return refuse("each use would get its own copy of the value".to_owned());
         }
