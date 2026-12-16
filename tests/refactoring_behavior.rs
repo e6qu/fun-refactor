@@ -1,7 +1,8 @@
 mod common;
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Expect {
@@ -41,48 +42,68 @@ fn case(
     }
 }
 
+fn finish(command: &mut Command) -> Option<Output> {
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Some(child.wait_with_output().unwrap())
+}
+
 fn run(dir: &Path, file: &str) -> String {
-    let output: Output = match file.rsplit('.').next().unwrap() {
-        "py" => Command::new("python3")
-            .arg("-B")
+    let built = tempfile::tempdir().unwrap();
+    let program = built.path().join("program");
+    let compile = |compiler: &str, args: &[&str]| {
+        let compiled = Command::new(compiler)
+            .args(args)
+            .arg("-o")
+            .arg(&program)
             .arg(file)
             .current_dir(dir)
-            .output(),
-        "ts" => Command::new("node").arg(file).current_dir(dir).output(),
-        "go" => Command::new("go")
-            .args(["run", file])
-            .current_dir(dir)
-            .output(),
-        "rs" => {
-            let built = tempfile::tempdir().unwrap();
-            let program = built.path().join("program");
-            let compiled = Command::new("rustc")
-                .args(["--edition", "2021", "-A", "warnings", "-o"])
-                .arg(&program)
-                .arg(file)
-                .current_dir(dir)
-                .output()
-                .unwrap();
-            if !compiled.status.success() {
-                return format!(
-                    "does not compile:\n{}",
-                    String::from_utf8_lossy(&compiled.stderr)
-                );
-            }
-            Command::new(program).output()
-        }
+            .output()
+            .unwrap();
+        (!compiled.status.success()).then(|| {
+            format!(
+                "does not compile:\n{}",
+                String::from_utf8_lossy(&compiled.stderr)
+            )
+        })
+    };
+    let (mut command, broken) = match file.rsplit('.').next().unwrap() {
+        "py" => (Command::new("python3"), None),
+        "ts" => (Command::new("node"), None),
+        "go" => (Command::new(&program), compile("go", &["build"])),
+        "rs" => (
+            Command::new(&program),
+            compile("rustc", &["--edition", "2021", "-A", "warnings"]),
+        ),
         other => panic!("no runtime for {other}"),
+    };
+    if let Some(error) = broken {
+        return error;
     }
-    .unwrap();
+    if file.ends_with(".py") || file.ends_with(".ts") {
+        command.arg(file);
+    }
+    let Some(output) = finish(command.current_dir(dir)) else {
+        return "still running after 20 seconds".to_owned();
+    };
+    let status = output.status.success();
+    let errors = String::from_utf8_lossy(&output.stderr);
     format!(
-        "{}exit {}\n{}",
+        "{}exit {status}\n{}",
         String::from_utf8_lossy(&output.stdout),
-        output.status.success(),
-        if output.status.success() {
-            String::new()
-        } else {
-            String::from_utf8_lossy(&output.stderr).into_owned()
-        }
+        if status { "" } else { &errors }
     )
 }
 
