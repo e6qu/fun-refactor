@@ -120,6 +120,14 @@ impl Capability {
                     target: "sdk/python/tests/test_structural_change.py",
                     scope: "Selected Rust free-function rename and parameter edits, compiled behavior, reversal and patch replay. Other forms need their own checks.",
                 }),
+                C::SafeDelete
+                | C::ExtractVariable
+                | C::ExtractFunction
+                | C::InlineVariable
+                | C::InlineCall => Some(IndependentCheck {
+                    target: "tests/refactoring_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go and Rust programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
+                }),
                 C::Translate => Some(IndependentCheck {
                     target: "tests/translate_integer_division.rs",
                     scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",

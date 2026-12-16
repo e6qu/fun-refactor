@@ -10,6 +10,8 @@ on:
       - src/recipe/**
       - tests/signature*.rs
       - tests/refactor*.rs
+      - tests/inline*.rs
+      - tests/extract*.rs
       - tests/output_compiles.rs
       - tests/translate_floor_div.rs
       - tests/types.rs
@@ -34,7 +36,7 @@ env:
 jobs:
   behavior:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,8 +67,12 @@ jobs:
         with:
           name: refactoring-format
           path: ${{ runner.temp }}/format.patch
-      - run: cargo test --locked --no-fail-fast --test signature_safety --test signature_hierarchy --test signature_java --test signature_bash --test signature_config --test recipe --test output_compiles --test refactoring_behavior --test translate_floor_div --test types -- --test-threads=1
-      - run: 'cargo test --locked --lib refactor:: -- --test-threads=1'
+      - name: Compare programs before and after delete, extract and inline
+        run: cargo test --locked --no-fail-fast --test refactoring_behavior --test refactor_delete --test delete_widening --test extract_effects --test extract_function --test extract_inline_remaining --test inline_call --test inline_call_precedence --test inline_precedence --test inline_scope --test declaration_values --test rewrites_compile --test capability_claims --test capability_matrix --test refusals_mean_what_they_say --test refusal_advice -- --test-threads=2
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked --no-fail-fast --test signature_safety --test signature_hierarchy --test signature_java --test signature_bash --test signature_config --test recipe --test output_compiles --test translate_floor_div --test types -- --test-threads=1
+      - if: ${{ !cancelled() }}
+        run: 'cargo test --locked --lib refactor:: -- --test-threads=1'
       - run: cargo build --locked --bin fr
       - run: cargo clippy --locked --lib --bin fr -- -D warnings
       - name: Inspect advertised support

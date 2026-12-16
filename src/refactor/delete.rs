@@ -45,13 +45,28 @@ pub fn plan(index: &Index, symbol: SymbolId) -> Result<DeletePlan> {
     // Some definitions do not come away on their own.
     let parsers = crate::parse::Parsers::new();
     let mut sites: Vec<(PathBuf, Span)> = Vec::new();
+    let mut effects: Option<anyhow::Error> = None;
     for id in &group {
         let Some(definition) = index.symbol(*id) else {
             continue;
         };
         let span = match crate::vfs::read_to_string(&definition.file) {
             Ok(source) => match parsers.parse(definition.language, &source) {
-                Ok(parsed) => widen_for_delete(&parsed, &source, definition),
+                Ok(parsed) => {
+                    if crate::refactor::inline::groups_with_parentheses(definition.language) {
+                        let evaluation = crate::refactor::evaluation::Evaluation::new(
+                            &parsed,
+                            &source,
+                            definition.language,
+                        );
+                        if let Err(refusal) =
+                            evaluation.delete(&definition.name, definition.full_span)
+                        {
+                            effects.get_or_insert(refusal);
+                        }
+                    }
+                    widen_for_delete(&parsed, &source, definition)
+                }
                 Err(_) => definition.full_span,
             },
             Err(_) => definition.full_span,
@@ -111,6 +126,10 @@ pub fn plan(index: &Index, symbol: SymbolId) -> Result<DeletePlan> {
             references,
         }
         .into());
+    }
+
+    if let Some(refusal) = effects {
+        return Err(refusal);
     }
 
     // Nothing proven uses it, so the definitions can go.
