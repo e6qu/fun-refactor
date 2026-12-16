@@ -1,10 +1,3 @@
-//! Does a program print the same thing after the refactoring as before it?
-//!
-//! Each case runs the original program, asks the `fr` command for one edit, and runs the
-//! result with the language's own toolchain. `fr` may refuse an edit, and then it has to
-//! leave the file alone. A `Keep` case must edit, so a planner cannot pass by refusing
-//! everything.
-
 mod common;
 
 use std::path::Path;
@@ -12,9 +5,7 @@ use std::process::{Command, Output};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Expect {
-    /// The edit is safe: it has to apply and preserve the output.
     Keep,
-    /// The edit would change the output, so the only right answer is a refusal.
     Refuse,
 }
 use Expect::{Keep, Refuse};
@@ -22,7 +13,6 @@ use Expect::{Keep, Refuse};
 struct Case {
     name: &'static str,
     file: &'static str,
-    /// `<|` and `|>` mark the selection; a position uses the start alone.
     source: &'static str,
     command: &'static [&'static str],
     expect: Expect,
@@ -103,7 +93,6 @@ fn position(source: &str, at: usize) -> String {
     format!("{line}:{column}")
 }
 
-/// What went wrong with this case, if anything did.
 fn failure(case: &Case) -> Option<String> {
     let start = case.source.find("<|").expect("a selection start");
     let source = case.source.replacen("<|", "", 1);
@@ -137,13 +126,20 @@ fn failure(case: &Case) -> Option<String> {
     let after_source = std::fs::read_to_string(&path).unwrap();
 
     if !answer.status.success() {
+        if answer.status.code().is_none_or(|code| code == 101) {
+            return Some(format!("{}: fr crashed: {said}", case.name));
+        }
         if after_source != source {
             return Some(format!("{}: refused but wrote:\n{after_source}", case.name));
         }
-        return (case.expect == Keep).then(|| format!("{}: refused a safe edit: {said}", case.name));
+        return (case.expect == Keep)
+            .then(|| format!("{}: refused a safe edit: {said}", case.name));
     }
     if after_source == source {
-        return Some(format!("{}: reported success and changed nothing", case.name));
+        return Some(format!(
+            "{}: reported success and changed nothing",
+            case.name
+        ));
     }
     let after = run(dir.path(), case.file);
     if after != before {
@@ -161,16 +157,21 @@ fn failure(case: &Case) -> Option<String> {
 }
 
 fn check(cases: &[Case]) {
-    let missing: Vec<String> = [("python3", "--version"), ("node", "--version"), ("go", "version"), ("rustc", "--version")]
-        .iter()
-        .filter(|(program, flag)| {
-            !Command::new(program)
-                .arg(flag)
-                .output()
-                .is_ok_and(|o| o.status.success())
-        })
-        .map(|(program, _)| program.to_string())
-        .collect();
+    let missing: Vec<String> = [
+        ("python3", "--version"),
+        ("node", "--version"),
+        ("go", "version"),
+        ("rustc", "--version"),
+    ]
+    .iter()
+    .filter(|(program, flag)| {
+        !Command::new(program)
+            .arg(flag)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    })
+    .map(|(program, _)| program.to_string())
+    .collect();
     common::require_on_ci("refactoring behavior", &missing);
     if !missing.is_empty() {
         eprintln!("refactoring behavior skipped: {missing:?} absent");
