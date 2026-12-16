@@ -366,8 +366,17 @@ fn other_assignment(
     }
 
     // An assignment expression whose left side is this name.
+    let mut scope = parsed
+        .root()
+        .descendant_for_byte_range(sym.full_span.start, sym.full_span.end)?;
+    while let Some(parent) = scope.parent() {
+        scope = parent;
+        if super::is_function_definition(scope.kind()) {
+            break;
+        }
+    }
     let mut cursor = parsed.root().walk();
-    let mut stack = vec![parsed.root()];
+    let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         if node.kind().contains("assignment") {
             if let Some(left) = node.child_by_field_name("left") {

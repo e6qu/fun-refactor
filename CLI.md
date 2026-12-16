@@ -551,7 +551,8 @@ fr extract <RANGE> <NAME> [--function] [--all] [--write]
 An expression becomes a named binding. With `--function`, a run of statements
 becomes a function. Its parameters come from what the selection reads, and its
 return from what the rest of the body needs. `--all` extracts every occurrence
-of the same expression.
+of the same expression. An expression behind `and`, a branch or a loop condition
+refuses when evaluating it first could change the result.
 
 A region holding a `return` leaves the enclosing function, and a call does not.
 Every target extracts one anyway. The new function answers, and the call site
@@ -587,6 +588,10 @@ fr inline <TARGET> [--call] [--write]
 The inverse. A variable's uses take its value; with `--call`, a call takes the
 callee's body. Precedence is restored from structure, so an inlined `a + b`
 inside a multiplication keeps its brackets.
+
+Both forms refuse when the program would evaluate a value earlier, later, twice
+or never. For example, `old = a; a = 2; return old` keeps its variable.
+See [evaluation order](docs/refactoring-coverage.md#evaluation-order) for the checks and limits.
 
 ### `fr signature`
 
@@ -637,6 +642,7 @@ fr delete <TARGET> [--write]
 
 Delete a symbol, refusing if anything still uses it. A file that failed to parse
 counts as possibly hiding a use, so the refusal states what it could not see.
+Deleting an unused `x = send()` also refuses, because it would remove the call.
 
 ### `fr imports`
 

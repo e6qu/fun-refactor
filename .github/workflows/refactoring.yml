@@ -36,7 +36,7 @@ env:
 jobs:
   behavior:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +69,9 @@ jobs:
           path: ${{ runner.temp }}/format.patch
       - name: Compare programs before and after delete, extract and inline
         run: cargo test --locked --no-fail-fast --test refactoring_behavior --test refactor_delete --test delete_widening --test extract_effects --test extract_function --test extract_inline_remaining --test inline_call --test inline_call_precedence --test inline_precedence --test inline_scope --test declaration_values --test rewrites_compile --test capability_claims --test capability_matrix --test refusals_mean_what_they_say --test refusal_advice -- --test-threads=2
+      - name: Check the commands, recipes and projects that use those edits
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --no-fail-fast --test cli --test docs_recipes --test dogfood_write_commands --test cascade --test cascade_languages --test config_extract_inline --test validators_accept --test vocabulary --test project_cli --test agent_intent_cli -- --test-threads=2
       - if: ${{ !cancelled() }}
         run: cargo test --locked --no-fail-fast --test signature_safety --test signature_hierarchy --test signature_java --test signature_bash --test signature_config --test recipe --test output_compiles --test translate_floor_div --test types -- --test-threads=1
       - if: ${{ !cancelled() }}

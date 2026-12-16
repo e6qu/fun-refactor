@@ -24,9 +24,9 @@ The [capability drivers](../tests/capability_claims.rs) exercise those claims; t
 | Family | Contract and checks |
 | --- | --- |
 | Rename | Preserve unrelated bindings and import aliases; reject capture. [Scope](../tests/rename_scope.rs), [capture](../tests/rename_capture.rs), [aliases](../tests/rename_import_aliases.rs), [dispatch families](../tests/rename_hierarchy.rs), [reversal](../tests/rename_inverse.rs) |
-| Delete | Refuse declarations with remaining consumers. [Deletion](../tests/refactor_delete.rs), [method families](../tests/signature_hierarchy.rs) |
+| Delete | Refuse declarations with remaining consumers or initializers that run code. [Programs before and after](../tests/refactoring_behavior.rs), [Deletion](../tests/refactor_delete.rs), [method families](../tests/signature_hierarchy.rs) |
 | Signature changes | Update declarations and callers together; preserve binding and evaluation. [Evaluation and binding](../tests/signature_safety.rs), [Java](../tests/signature_java.rs), [shell](../tests/signature_bash.rs), [Terraform and Sass](../tests/signature_config.rs) |
-| Extract and inline | Preserve scope, expression precedence and evaluation counts. [Extraction effects](../tests/extract_effects.rs), [function extraction](../tests/extract_function.rs), [inline scope](../tests/inline_scope.rs), [calls](../tests/inline_call.rs), [precedence](../tests/inline_call_precedence.rs) |
+| Extract and inline | Preserve scope, expression precedence, evaluation order and counts. [Programs before and after](../tests/refactoring_behavior.rs), [Extraction effects](../tests/extract_effects.rs), [function extraction](../tests/extract_function.rs), [inline scope](../tests/inline_scope.rs), [calls](../tests/inline_call.rs), [precedence](../tests/inline_call_precedence.rs) |
 | Restructure and rewrite | Preserve identity, evaluation and untouched members. [Identity](../tests/restructure_identity.rs), [languages](../tests/restructure_languages.rs), [members](../tests/restructure_members.rs), [meaning](../tests/rewrite_meaning.rs), [compiler checks](../tests/rewrites_compile.rs) |
 | Imports and moves | Keep dependencies reachable and imports consistent. [Imports](../tests/refactor_imports.rs), [move dependencies](../tests/move_dependencies.rs), [language moves](../tests/move_languages.rs), [crate boundaries](../tests/move_out_of_the_crate.rs) |
 | Flag removal | Apply the declared constant through supported branches. [Cascade implementation and tests](../src/refactor/cascade.rs), [capability drivers](../tests/capability_claims.rs) |
@@ -73,6 +73,29 @@ The [structural-change guide](structural-changes.md) describes the narrower chec
 It supports Rust and Python free functions and requires independent compiler or runtime checks.
 An explicit documentation-preservation policy leaves comments unchanged during a rename;
 executable strings still need their references resolved before checked delivery.
+
+## Evaluation order
+
+Inlining, extracting and deleting move or remove code. Each edit must keep when that code runs, and how often.
+For example, extracting `10 // n` from `n != 0 and 10 // n > 1` would divide by zero, so `fr` refuses.
+
+| Operation | Refuses when |
+| --- | --- |
+| Inline variable | An input changes before the use, a call would cross other work, or a use sits in a loop, branch or closure that changes how often a call runs |
+| Inline call | The body uses arguments in another order, behind a condition, or after other work |
+| Extract variable | The expression stands behind a condition or in a loop condition, or follows other work in its statement |
+| Delete | The initializer, decorator, default argument or class body runs code |
+
+The [behavior tests](../tests/refactoring_behavior.rs) run Python, TypeScript, Go and Rust programs before and after each edit.
+The same check covers Java, TSX and Zig, but no test runs those programs yet.
+
+The check reads one file. It does not see a change made through another name for the same object,
+or by another module or thread. It assumes that plain arithmetic, comparisons and field reads run no user code.
+An operator overload or property with effects can therefore still change order.
+Some safe edits refuse because the check cannot establish that they are safe.
+
+An unannotated Python function keeps the value that an extracted region returns.
+An unannotated TypeScript function refuses until you state its return type.
 
 ## TypeScript moves behind a namespace export
 
