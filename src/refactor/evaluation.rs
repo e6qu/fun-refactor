@@ -37,7 +37,7 @@ pub(crate) struct Evaluation<'a> {
     language: Language,
 }
 
-fn children<'t>(node: Node<'t>) -> Vec<(Option<&'static str>, Node<'t>)> {
+fn children<'t>(node: Node<'t>) -> Vec<(Option<&'t str>, Node<'t>)> {
     let mut cursor = node.walk();
     let mut found = Vec::new();
     if cursor.goto_first_child() {
