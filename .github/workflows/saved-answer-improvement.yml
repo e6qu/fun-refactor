@@ -48,6 +48,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/*
+            /tests/agent-eval/results/2026-10-21-saved-work-39531778541/
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14.8'
@@ -389,7 +395,7 @@ jobs:
   publish:
     if: inputs.phase == 'publish'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: read
