@@ -728,7 +728,8 @@ fn carried_imports(
         }
         match repoint(&statement.path, &sym.file, destination) {
             Some(path) => {
-                let keep = |n: &crate::model::ImportedName| used.contains(&n.local);
+                let keep =
+                    |n: &crate::model::ImportedName| governs_the_file || used.contains(&n.local);
                 let text = without_names(sym.language, &statement, &path, source, keep);
                 statements.push(format!("{}\n", text.trim_end()));
             }
