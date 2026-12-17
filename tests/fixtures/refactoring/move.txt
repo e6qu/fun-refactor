@@ -111,13 +111,76 @@ def <|double|>(n):
 ##### refuse | py: name used while the destination loads | b.py
 import b
 
+print(b.start)
+=== b.py
+from c import double
+
+start = double(2)
+=== c.py
+def <|double|>(n):
+    return n * 2
+##### refuse | py: name used by a script before its last line | a.py
+from c import double
+
+def main():
+    print(double(2))
+
+if __name__ == '__main__':
+    main()
+=== c.py
+def <|double|>(n):
+    return n * 2
+##### keep | py: one of two names imported inside a function | b.py
+import c
+
+LIMIT = 3
+
 def <|double|>(n):
     return n * 2
 
-print(double(1), b.start)
+if __name__ == '__main__':
+    print(c.four())
+=== c.py
+def four():
+    from a import LIMIT, double
+    return double(LIMIT)
+##### keep | py: needs one of two renamed imports | b.py
+from c import LIMIT as most, sep as slash
+
+def <|show|>(n):
+    return str(n) + slash
+
+print(show(4), most)
+=== c.py
+LIMIT = 3
+sep = '/'
+##### keep | py: future import with others in the destination | b.py
+from __future__ import annotations
+import json
+
+def <|text|>(n: Missing):
+    return json.dumps(n)
+
+print(text([1]))
 === b.py
-start = 1
-print('loading', start)
+"""Words."""
+import os
+
+def other():
+    return os.sep
+##### keep | py: future import already there | b.py
+from __future__ import annotations
+
+def <|text|>(n: Missing):
+    return str(n)
+
+print(text([1]))
+=== b.py
+from __future__ import annotations
+import os
+
+def other():
+    return os.sep
 ##### refuse | py: changes a global | b.py
 count = 0
 
@@ -304,13 +367,17 @@ def four():
     import a
     return [getattr(a, name)(2) for name in a.__all__][0]
 ##### keep | ts: plain function | b.ts
+import { sep } from './c.ts';
+
 function <|double|>(n: number) {
   return n * 2;
 }
 
-console.log(double(4));
+console.log(double(4), sep);
 === b.ts
 export const LIMIT = 3;
+=== c.ts
+export const sep = '/';
 ##### keep | ts: reader in another file | b.ts
 import { four } from './c.ts';
 
@@ -338,6 +405,8 @@ console.log(show(4));
 === c.ts
 export const sep = '/';
 ##### keep | ts: type | b.ts
+import { sep } from './c.ts';
+
 interface <|Shape|> {
   size: number;
 }
@@ -346,8 +415,12 @@ function area(shape: Shape) {
   return shape.size;
 }
 
-console.log(area({ size: 2 }));
+console.log(area({ size: 2 }), sep);
+=== c.ts
+export const sep = '/';
 ##### keep | ts: needs a type | b.ts
+import { sep } from './c.ts';
+
 interface Shape {
   size: number;
 }
@@ -356,11 +429,37 @@ function <|area|>(shape: Shape) {
   return shape.size;
 }
 
-console.log(area({ size: 2 }));
+console.log(area({ size: 2 }), sep);
+=== c.ts
+export const sep = '/';
 ##### keep | ts: arrow function | b.ts
+import { sep } from './c.ts';
+
 const <|double|> = (n: number) => n * 2;
 
-console.log(double(4));
+console.log(double(4), sep);
+=== c.ts
+export const sep = '/';
+##### keep | ts: needs one of two renamed imports | b.ts
+import { LIMIT as most, sep as slash } from './c.ts';
+
+function <|show|>(n: number) {
+  return n + slash;
+}
+
+console.log(show(4), most);
+=== c.ts
+export const LIMIT = 3;
+export const sep = '/';
+##### refuse | ts: value from a file that needs it back | b.ts
+import { sep } from './c.ts';
+
+const LIMIT = 3;
+const <|most|> = LIMIT * 2;
+
+console.log(most, sep);
+=== c.ts
+export const sep = '/';
 ##### keep | ts: one name of two imported | b.ts
 import { show } from './c.ts';
 
@@ -581,7 +680,7 @@ fn main() {
 pub fn one() -> i32 {
     1
 }
-##### refuse | crate: needs a trait | src/b.rs
+##### keep | crate: needs a trait | src/b.rs
 mod b;
 
 use std::fmt::Write;
@@ -599,6 +698,27 @@ fn main() {
 === src/b.rs
 pub fn one() -> i32 {
     1
+}
+##### keep | crate: destination with a long import | src/b.rs
+mod b;
+
+const LIMIT: i32 = 3;
+
+pub fn <|show|>(n: i32) -> i32 {
+    n + LIMIT
+}
+
+fn main() {
+    println!("{} {:?}", show(4), b::both());
+}
+=== src/b.rs
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
+
+pub fn both() -> (BTreeMap<i32, i32>, BTreeSet<i32>) {
+    (BTreeMap::new(), BTreeSet::new())
 }
 ##### refuse | crate: type with methods left behind | src/b.rs
 mod b;
