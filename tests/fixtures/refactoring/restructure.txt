@@ -1,0 +1,404 @@
+##### keep | py: call | old($X) => new($X)
+def old(n):
+    return n + 1
+
+def new(n):
+    return n + 1
+
+print(old(1), old(old(2)))
+##### keep | py: other operator left alone | $A + $B => add($A, $B)
+def add(a, b):
+    return a - -b
+
+print(3 + 4, 9 - 4, 3 * 4)
+##### keep | py: other comparison left alone | $A == 1 => is_one($A)
+def is_one(n):
+    return not n != 1
+
+n = 1
+print(n == 1, n != 1, n <= 1)
+##### keep | py: other assignment left alone | total += $X => total = total + $X
+total = 5
+total += 2
+print(total)
+total -= 3
+print(total)
+##### keep | py: inside a product | add($A, $B) => $A + $B
+def add(a, b):
+    return a + b
+
+print(add(1, 2) * 3)
+##### keep | py: choice inside a sum | pick($C, $A, $B) => $A if $C else $B
+def pick(c, a, b):
+    return a if c else b
+
+print(pick(True, 1, 2) + 5)
+##### keep | py: choice inside a choice | pick($C, $A, $B) => $A if $C else $B
+def pick(c, a, b):
+    return a if c else b
+
+flag = False
+print(pick(1 if flag else 0, 'yes', 'no'))
+##### keep | py: negative base | square($X) => $X ** 2
+def square(n):
+    return n * n
+
+print(square(-3))
+##### keep | py: called at once | either($A, $B) => $A or $B
+def either(a, b):
+    return a or b
+
+def one(n):
+    return n + 1
+
+print(either(None, one)(3))
+##### keep | py: function value | twice($F) => $F(2)
+def twice(f):
+    return f(2)
+
+print(twice(lambda n: n + 1))
+##### keep | py: named argument | old($X) => new($X)
+def old(n):
+    return n
+
+def new(n):
+    return n
+
+print(old(n=3))
+##### refuse | py: named argument in a sum | old($X) => $X + 1
+def old(n):
+    return n + 1
+
+print(old(n=3))
+##### refuse | py: spread argument in a sum | old($X) => $X + 1
+def old(n):
+    return n + 1
+
+print(old(*[3]))
+##### refuse | py: call written twice | square($X) => $X * $X
+def square(n):
+    return n * n
+
+def say(n):
+    print(n)
+    return n
+
+print(square(say(3)))
+##### refuse | py: two calls become one | $A + $A => 2 * $A
+def say(n):
+    print(n)
+    return n
+
+print(say(3) + say(3))
+##### refuse | py: calls change places | minus($A, $B) => neg_minus($B, $A)
+def minus(a, b):
+    return a - b
+
+def neg_minus(b, a):
+    return a - b
+
+def say(n):
+    print(n)
+    return n
+
+print(minus(say(3), say(1)))
+##### keep | py: plain values change places | minus($A, $B) => neg_minus($B, $A)
+def minus(a, b):
+    return a - b
+
+def neg_minus(b, a):
+    return a - b
+
+print(minus(3, 1))
+##### keep | py: value written twice | square($X) => $X * $X
+def square(n):
+    return n * n
+
+n = 4
+print(square(n), square(n + 1))
+##### keep | py: text left alone | old($X) => new($X)
+def old(n):
+    return n
+
+def new(n):
+    return n
+
+print("old(1)", old(2))
+##### keep | py: text with operators | join($A, $B) => $A + $B
+def join(a, b):
+    return a + b
+
+print(join('a - b', "c") * 2)
+##### keep | py: waiting stays outside | old($X) => new($X)
+import asyncio
+
+async def old(n):
+    return n
+
+async def new(n):
+    return n
+
+async def main():
+    print(await old(1))
+
+asyncio.run(main())
+##### keep | py: plain loop only | for $X in items(): print($X) => for $X in items(): print($X, end=';')
+import asyncio
+
+def items():
+    return [1]
+
+async def slow():
+    yield 1
+
+async def main():
+    async for n in slow(): print(n)
+
+asyncio.run(main())
+for _ in []: print(_)
+for n in items(): print(n)
+##### keep | ts: other operator left alone | $A + $B => add($A, $B)
+function add(a: number, b: number) {
+  return a - -b;
+}
+
+console.log(3 + 4, 9 - 4, 3 * 4);
+##### keep | ts: other step left alone | $A++ => $A += 1
+let n = 1;
+n++;
+console.log(n);
+n--;
+console.log(n);
+##### keep | ts: other logic left alone | $A && $B => both($A, $B)
+function both(a: any, b: any) {
+  return a ? b : a;
+}
+
+const a = 0;
+console.log(a && 1, a || 2, a ?? 3);
+##### keep | ts: choice inside a sum | pick($C, $A, $B) => $C ? $A : $B
+function pick(c: boolean, a: number, b: number) {
+  return c ? a : b;
+}
+
+console.log(pick(true, 1, 2) + 5);
+##### keep | ts: function as a test | run($F) => $F()
+function run(f: () => number) {
+  return f();
+}
+
+console.log(run(() => 3));
+##### keep | ts: object result | wrap($X) => { value: $X }
+function wrap(n: number) {
+  return { value: n };
+}
+
+const f = () => wrap(1);
+console.log(f());
+##### refuse | ts: call written twice | square($X) => $X * $X
+function square(n: number) {
+  return n * n;
+}
+
+function say(n: number) {
+  console.log(n);
+  return n;
+}
+
+console.log(square(say(3)));
+##### refuse | ts: steps written twice | square($X) => $X * $X
+function square(n: number) {
+  return n * n;
+}
+
+let n = 2;
+console.log(square(n++), n);
+##### keep | ts: negative base | half($X) => $X.toFixed(1)
+function half(n: number) {
+  return n.toFixed(1);
+}
+
+console.log(half(-3), half(1 + 2));
+##### keep | rs: other operator left alone | $A + $B => add($A, $B)
+fn add(a: i32, b: i32) -> i32 {
+    a.wrapping_add(b)
+}
+
+fn main() {
+    let (a, b) = (9, 4);
+    let up = a + b;
+    let down = a - b;
+    println!("{} {}", up, down);
+}
+##### keep | rs: sum turned into another type | widen($X) => $X as i64
+fn widen(n: i32) -> i64 {
+    n as i64
+}
+
+fn main() {
+    let a = i32::MAX - 1;
+    let wide = widen(a + 1);
+    println!("{}", wide);
+}
+##### keep | rs: negative number with a method | size($X) => $X.abs()
+fn size(n: i32) -> i32 {
+    n.abs()
+}
+
+fn main() {
+    let got = size(-3i32);
+    println!("{}", got);
+}
+##### keep | rs: result used by a method | sum($A, $B) => $A + $B
+fn sum(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+fn main() {
+    let got = sum(1, -5).abs();
+    println!("{}", got);
+}
+##### keep | rs: inside a macro | sum($A, $B) => $A + $B
+fn sum(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+fn main() {
+    println!("{}", sum(1, 2) * 3);
+}
+##### keep | rs: sum inside a macro | twice($A) => $A * 2
+fn twice(a: i32) -> i32 {
+    a * 2
+}
+
+fn main() {
+    println!("{}", twice(1 + 2));
+}
+##### refuse | rs: call written twice | square($X) => $X * $X
+fn square(n: i32) -> i32 {
+    n * n
+}
+
+fn say(n: i32) -> i32 {
+    println!("{n}");
+    n
+}
+
+fn main() {
+    let got = square(say(3));
+    println!("{}", got);
+}
+##### keep | go: other operator left alone | $A + $B => add($A, $B)
+package main
+
+import "fmt"
+
+func add(a, b int) int {
+	return a - -b
+}
+
+func main() {
+	a, b := 9, 4
+	fmt.Println(a+b, a-b, a*b)
+}
+##### keep | go: other assignment left alone | $A += $B => $A = $A + $B
+package main
+
+import "fmt"
+
+func main() {
+	n := 5
+	n += 2
+	fmt.Println(n)
+	n -= 3
+	fmt.Println(n)
+}
+##### keep | go: other step left alone | $A++ => $A += 1
+package main
+
+import "fmt"
+
+func main() {
+	n := 5
+	n++
+	fmt.Println(n)
+	n--
+	fmt.Println(n)
+}
+##### keep | go: inside a product | sum($A, $B) => $A + $B
+package main
+
+import "fmt"
+
+func sum(a, b int) int {
+	return a + b
+}
+
+func main() {
+	fmt.Println(sum(1, 2) * 3)
+}
+##### refuse | go: call written twice | square($X) => $X * $X
+package main
+
+import "fmt"
+
+func square(n int) int {
+	return n * n
+}
+
+func say(n int) int {
+	fmt.Println(n)
+	return n
+}
+
+func main() {
+	fmt.Println(square(say(3)))
+}
+##### keep | java: other operator left alone | $A + 4 => add($A, 4)
+public class Main {
+    static int add(int a, int b) {
+        return a - -b;
+    }
+
+    public static void main(String[] args) {
+        int a = 9;
+        int up = a + 4;
+        int down = a - 4;
+        System.out.println(up);
+        System.out.println(down);
+    }
+}
+##### keep | java: choice inside a sum | pick($C, $A, $B) => $C ? $A : $B
+public class Main {
+    static int pick(boolean c, int a, int b) {
+        return c ? a : b;
+    }
+
+    public static void main(String[] args) {
+        int got = pick(true, 1, 2) + 5;
+        System.out.println(got);
+    }
+}
+##### keep | java: sum turned into another type | widen($X) => (long) $X
+public class Main {
+    static long widen(int n) {
+        return (long) n;
+    }
+
+    public static void main(String[] args) {
+        int a = 2147483647;
+        long got = widen(a + 1);
+        double half = widen(7) / 2;
+        System.out.println(got);
+        System.out.println(half);
+    }
+}
+##### keep | sh: command | old $X => new $X
+#!/bin/bash
+old() {
+  echo "$1"
+}
+new() {
+  echo "$1"
+}
+old 'a b'
