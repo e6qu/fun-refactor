@@ -201,7 +201,7 @@ fn top_level<'a>(index: &'a Index, file: &Path) -> impl Iterator<Item = &'a Symb
         .file(file)
         .into_iter()
         .flat_map(|info| info.symbols.iter())
-        .filter_map(|id| index.symbol(*id))
+        .filter_map(move |id| index.symbol(*id))
         .filter(|s| {
             s.is_top_level() && !matches!(s.kind, SymbolKind::Parameter | SymbolKind::Field)
         })

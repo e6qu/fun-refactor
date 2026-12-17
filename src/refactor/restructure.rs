@@ -275,7 +275,6 @@ struct Placement {
     name: String,
     /// The operator that holds it, and which operand it is.
     held_by: Option<String>,
-    /// Whether it stands as a whole argument, where a spread or a name may go.
     argument: bool,
     /// Whether the code around it can skip it or run it later.
     lazy: bool,
