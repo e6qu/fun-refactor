@@ -27,8 +27,8 @@ The [capability drivers](../tests/capability_claims.rs) exercise those claims; t
 | Delete | Refuse declarations with remaining consumers or initializers that run code. [Programs before and after](../tests/refactoring_behavior.rs), [Deletion](../tests/refactor_delete.rs), [method families](../tests/signature_hierarchy.rs) |
 | Signature changes | Update declarations and callers together; preserve binding and evaluation. [Evaluation and binding](../tests/signature_safety.rs), [Java](../tests/signature_java.rs), [shell](../tests/signature_bash.rs), [Terraform and Sass](../tests/signature_config.rs) |
 | Extract and inline | Preserve scope, expression precedence, evaluation order and counts. [Programs before and after](../tests/refactoring_behavior.rs), [Extraction effects](../tests/extract_effects.rs), [function extraction](../tests/extract_function.rs), [inline scope](../tests/inline_scope.rs), [calls](../tests/inline_call.rs), [precedence](../tests/inline_call_precedence.rs) |
-| Restructure and rewrite | Preserve identity, evaluation and untouched members. Only the small rewrites have [programs before and after](../tests/refactoring_behavior.rs). [Identity](../tests/restructure_identity.rs), [languages](../tests/restructure_languages.rs), [members](../tests/restructure_members.rs), [meaning](../tests/rewrite_meaning.rs), [compiler checks](../tests/rewrites_compile.rs) |
-| Imports and moves | Keep dependencies reachable and imports consistent. Only import changes have [programs before and after](../tests/refactoring_behavior.rs). [Imports](../tests/refactor_imports.rs), [move dependencies](../tests/move_dependencies.rs), [language moves](../tests/move_languages.rs), [crate boundaries](../tests/move_out_of_the_crate.rs) |
+| Restructure and rewrite | Preserve identity, evaluation and untouched members. [Programs before and after](../tests/refactoring_behavior.rs), [Identity](../tests/restructure_identity.rs), [languages](../tests/restructure_languages.rs), [members](../tests/restructure_members.rs), [meaning](../tests/rewrite_meaning.rs), [compiler checks](../tests/rewrites_compile.rs) |
+| Imports and moves | Keep dependencies reachable and imports consistent. [Programs before and after](../tests/refactoring_behavior.rs), [Imports](../tests/refactor_imports.rs), [move dependencies](../tests/move_dependencies.rs), [language moves](../tests/move_languages.rs), [crate boundaries](../tests/move_out_of_the_crate.rs) |
 | Flag removal | Apply the declared constant through supported branches. [Programs before and after](../tests/refactoring_behavior.rs), [Cascade implementation and tests](../src/refactor/cascade.rs), [capability drivers](../tests/capability_claims.rs) |
 | Authoring and recipes | Preview coordinated edits; refuse overlap and partial failure. [Author batches](../tests/author_cli.rs), [recipes](../tests/recipe.rs), [checked structural delivery](../sdk/python/tests/test_structural_change.py) |
 | Translation | Retain the admitted arithmetic, evaluation, type and runtime rules. [Corpus](../tests/translate_corpus_sweep.rs), [projects](../tests/translate_projects.rs), [division](../tests/translate_integer_division.rs), [evaluation order](../tests/translate_precedence.rs), [exceptions](../tests/translate_exceptions.rs) |
@@ -89,6 +89,8 @@ For example, extracting `10 // n` from `n != 0 and 10 // n > 1` would divide by 
 | Return early | Other code follows, the function owes a value, or a name in the body would collide outside it |
 | Hoist a function | It uses something the function around it declares, or the module already uses its name |
 | Remove a flag | The flag gets another value somewhere, or its call runs code in an argument |
+| Move to a file | Declaring it runs code, it uses a name that changes, the new file gives a name another meaning, or a file would newly load one that does work |
+| Restructure | Skips a match when the template would repeat a call, reorder it or run it only sometimes |
 
 A negated `a < b` becomes `!(a < b)`, because `a >= b` gives another answer for NaN and for partly ordered values.
 Rust comparisons with a whole number still flip.
@@ -100,6 +102,15 @@ It cannot see what an external package does when it loads, so check those remova
 
 Removing a flag keeps a branch's braces when its names or cleanup must end with the branch.
 It assumes the flag always had the chosen value, so it drops any work the flag's own initializer did.
+
+A moved Rust item brings the `use` lines it needs, traits included.
+A moved TypeScript declaration is imported with the file extension that the workspace already writes.
+When the new file calls functions to set its own names, a move warns you and continues.
+The move checks cover Python, TypeScript, Go, Rust and shell. Moves in Zig, Lean and configuration files keep their older checks.
+
+Restructuring compares operators and keywords, so a pattern for `$A + $B` leaves `x - y` alone.
+A capture that the template leaves out goes away, even when it holds a call.
+The command lists each match it skips.
 
 The [behavior tests](../tests/refactoring_behavior.rs) run Python, TypeScript, Go, Rust, Java and shell programs before and after each edit.
 The same check covers TSX and Zig, but no test runs those programs yet.

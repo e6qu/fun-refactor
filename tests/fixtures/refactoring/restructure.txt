@@ -52,7 +52,7 @@ def one(n):
     return n + 1
 
 print(either(None, one)(3))
-##### keep | py: sum under a minus sign | $A + 0 => -(-$A)
+##### keep | py: sum under a minus sign | $A + 0 => 0 - (0 - $A)
 n = 3
 print(n + 4 + 0)
 ##### refuse | py: call that would be skipped | either($A, $B) => $A or $B
@@ -154,7 +154,7 @@ async def main():
     print(await old(1))
 
 asyncio.run(main())
-##### keep | py: plain loop only | for $X in items(): print($X) => for $X in items(): print($X, end=';')
+##### keep | py: plain loop only | for $X in items(): print($X) => for $X in items(): print($X, flush=True)
 import asyncio
 
 def items():
@@ -267,7 +267,7 @@ fn sum(a: i32, b: i32) -> i32 {
 }
 
 fn main() {
-    let got = sum(1, -5).abs();
+    let got = sum(1i32, -5).abs();
     println!("{}", got);
 }
 ##### keep | rs: inside a macro | sum($A, $B) => $A + $B

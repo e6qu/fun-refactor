@@ -200,14 +200,21 @@ def <|show|>():
 count = 5
 print(show())
 ##### refuse | py: variable changed later | b.py
+import b
+import c
+
+c.bump()
+print(b.show())
+=== b.py
+def show():
+    from c import count
+    return count
+=== c.py
 <|count|> = 0
 
 def bump():
     global count
     count += 1
-
-bump()
-print(count)
 ##### refuse | py: value that runs code | b.py
 def say(n):
     print(n)
@@ -756,7 +763,7 @@ fn main() {
 pub fn one() -> i32 {
     1
 }
-##### refuse | crate: path that starts here | src/b.rs
+##### keep | crate: path that starts here | src/b.rs
 mod b;
 
 pub fn helper() -> i32 {
@@ -977,7 +984,7 @@ var <|first|> = say(1)
 func main() {
 	fmt.Println(first + second)
 }
-=== b.go
+=== n.go
 package main
 
 var second = say(2)
@@ -1138,11 +1145,11 @@ double "$limit"
 limit=9
 ##### refuse | sh: defined twice | b.sh
 #!/bin/bash
-<|show|>() {
+show() {
   echo first
 }
 show
-show() {
+<|show|>() {
   echo second
 }
 show
@@ -1170,16 +1177,15 @@ other() {
 other() {
   echo c
 }
-##### refuse | sh: changes directory first | b.sh
+##### refuse | sh: destination changes directory | b.sh
 #!/bin/bash
-cd /
-<|double|>() {
-  echo $(($1 * 2))
+<|here|>() {
+  pwd
 }
 
-double 4
+here
 === b.sh
 one() {
-  cd /
+  echo 1
 }
-cd /tmp
+cd /

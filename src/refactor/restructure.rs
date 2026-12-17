@@ -629,7 +629,12 @@ fn fragment_root<'a>(parsed: &'a Parsed, offset: usize, len: usize) -> Option<No
         if node.start_byte() < span.start {
             return named.iter().find(|c| c.start_byte() == span.start).copied();
         }
+        let mut cursor = node.walk();
+        let spells_more = node
+            .children(&mut cursor)
+            .any(|child| !child.is_named() && !matches!(child.kind(), ";" | "\n" | ""));
         let only_child = named.len() == 1
+            && !spells_more
             && named[0].start_byte() == node.start_byte()
             && (Span::from(named[0]) == Span::from(node) || node.kind().contains("statement"));
         if !only_child {

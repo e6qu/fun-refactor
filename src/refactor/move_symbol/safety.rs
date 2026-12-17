@@ -81,6 +81,15 @@ fn refuse<T>(sym: &Symbol, destination: &Path, why: String) -> Result<T> {
     .into())
 }
 
+pub(super) fn with_decorators(sym: &Symbol, source: &str) -> Span {
+    let code = Code::parse(&sym.file, sym.language, source.to_owned());
+    let decorated = code.as_ref().and_then(|code| {
+        let holder = code.node_at(sym.full_span)?.parent()?;
+        (holder.kind() == "decorated_definition").then(|| Span::from(holder))
+    });
+    decorated.unwrap_or(sym.full_span)
+}
+
 fn is_module_language(language: Language) -> bool {
     matches!(
         language,
@@ -396,11 +405,7 @@ impl Move<'_> {
                             && text.contains(['.', '/'])
                 }
                 Language::Rust => {
-                    matches!(node.kind(), "super")
-                        || node.kind() == "self"
-                            && node
-                                .parent()
-                                .is_some_and(|parent| parent.kind().starts_with("scoped_"))
+                    node.kind() == "super"
                         || node.kind() == "macro_invocation"
                             && text.split('!').next().is_some_and(|name| {
                                 matches!(

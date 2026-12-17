@@ -414,7 +414,26 @@ fn move_by_relative_import(index: &Index, sym: &Symbol, destination: &Path) -> R
     if let Some(plan) = typescript_namespace::plan(index, sym, destination, &source, &barrels)? {
         return Ok(plan);
     }
-    let removal = whole_lines(&source, sym.full_span);
+    let whole_module = index.files().find(|(file, info)| {
+        info.language != Language::Python
+            && info.imports.iter().any(|import| {
+                import.is_glob
+                    && !import.re_export
+                    && index.resolve_import_path(file, &import.path).as_ref() == Some(&sym.file)
+            })
+    });
+    if let Some((file, _)) = whole_module.filter(|_| sym.exported) {
+        return Err(Refusal::Declined {
+            detail: format!(
+                "{} imports all of {} under one name, and '{}' would leave it",
+                file.display(),
+                sym.file.display(),
+                sym.name
+            ),
+        }
+        .into());
+    }
+    let removal = whole_lines(&source, safety::with_decorators(sym, &source));
     let moved_text = removal.text(&source).to_string();
 
     let mut plan = MovePlan::new(sym, destination);
