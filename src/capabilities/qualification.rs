@@ -124,9 +124,12 @@ impl Capability {
                 | C::ExtractVariable
                 | C::ExtractFunction
                 | C::InlineVariable
-                | C::InlineCall => Some(IndependentCheck {
+                | C::InlineCall
+                | C::MicroRewrites
+                | C::OrganizeImports
+                | C::RemoveFlag => Some(IndependentCheck {
                     target: "tests/refactoring_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
+                    scope: "Selected Python, TypeScript, Go, Rust, Java and shell programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
                 }),
                 C::Translate => Some(IndependentCheck {
                     target: "tests/translate_integer_division.rs",

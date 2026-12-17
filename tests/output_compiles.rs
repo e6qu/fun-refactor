@@ -199,7 +199,7 @@ fn a_guard_clause_in_a_function_that_returns_a_value_compiles_or_refuses() {
         "a guard clause in a function that returns a value",
         &ws,
         planned,
-        "this function returns a value, so an early exit needs one too",
+        "the code around this `if` decides what runs next",
     );
 }
 

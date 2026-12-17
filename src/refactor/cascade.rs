@@ -5,7 +5,9 @@ use crate::index::Index;
 use crate::lang::Language;
 use crate::model::SymbolKind;
 use crate::parse::{Parsed, Parsers};
-use crate::refactor::Refusal;
+use crate::refactor::blocks::{self, named};
+use crate::refactor::evaluation::{bound_side, Evaluation};
+use crate::refactor::{is_statement_container, Refusal};
 #[cfg(feature = "cli")]
 use crate::scan::{scan, ScanOptions};
 use crate::span::{LineIndex, Span};
@@ -154,7 +156,7 @@ pub fn remove_flag_in_for(
     };
 
     // Which imports were unused before any of this started.
-    let already_dead_imports: HashSet<(PathBuf, Span)> = {
+    let already_dead_imports: HashSet<(PathBuf, String)> = {
         let snapshot: Vec<(PathBuf, Language, String)> = sources
             .iter()
             .map(|(p, (l, s))| (p.clone(), *l, s.clone()))
@@ -165,7 +167,7 @@ pub fn remove_flag_in_for(
             .flat_map(|(path, (_, text))| {
                 dead_import_spans(&index, path, text)
                     .into_iter()
-                    .map(|(span, _)| (path.clone(), span))
+                    .map(|(span, _)| (path.clone(), span.text(text).trim().to_owned()))
             })
             .collect()
     };
@@ -410,8 +412,25 @@ fn substitute_flag(
         .into());
     }
 
-    // A name means one thing throughout, so one use naming a type settles every other
-    // use.
+    for (path, (language, source)) in sources {
+        if *language != definition.language
+            || matches!(language, Language::Hcl | Language::Bash)
+            || !source.contains(flag.as_str())
+        {
+            continue;
+        }
+        let here = *path == definition.file;
+        if !here && *language != Language::Go {
+            continue;
+        }
+        let parsed = parsers.parse(*language, source)?;
+        let declaration = here.then_some(definition.name_span);
+        if let Some(at) = Evaluation::new(&parsed, source, *language).changed_at(flag, declaration)
+        {
+            return Err(changes_its_value(flag, path, source, at));
+        }
+    }
+
     if definition.language != Language::Hcl && definition.language != Language::Bash {
         for reference in index.references_to(definition.id) {
             let Some((language, source)) = sources.get(&reference.file) else {
@@ -457,6 +476,10 @@ fn substitute_flag(
             trees.insert(reference.file.clone(), parsers.parse(*language, source)?);
         }
         let parsed = &trees[&reference.file];
+        if assigned_through(parsed, reference.span) {
+            let at = reference.span.start;
+            return Err(changes_its_value(flag, &reference.file, source, at));
+        }
 
         match use_site(*language, definition.kind, parsed, source, reference.span) {
             UseSite::Replace(span) => {
@@ -484,6 +507,38 @@ fn substitute_flag(
         changes.push((definition.file.clone(), definition_span, String::new()));
     }
     Ok(Some((changes, definition.kind)))
+}
+
+fn changes_its_value(flag: &str, path: &Path, source: &str, at: usize) -> anyhow::Error {
+    let line = LineIndex::new(source).line_col(at, source).line;
+    Refusal::Declined {
+        detail: format!(
+            "'{flag}' gets another value at {}:{line}, so no single value describes it. This \
+             changed nothing.",
+            path.display()
+        ),
+    }
+    .into()
+}
+
+/// Whether this use is the target of an assignment, as in `flags.FLAG = false`.
+fn assigned_through(parsed: &Parsed, span: Span) -> bool {
+    let Some(node) = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end)
+    else {
+        return false;
+    };
+    let Some(member) = node
+        .parent()
+        .filter(|parent| member_of(*parent) == Some(node))
+    else {
+        return false;
+    };
+    member
+        .parent()
+        .and_then(bound_side)
+        .is_some_and(|bound| bound.id() == member.id())
 }
 
 /// Occurrences of the flag's name that resolution could not tie to the declaration.
@@ -815,12 +870,18 @@ fn use_site(
     match language {
         Language::Bash => bash_use_site(parsed, source, span),
         Language::Hcl => hcl_use_site(parsed, source, span),
-        _ => general_use_site(definition, parsed, source, span),
+        _ => general_use_site(language, definition, parsed, source, span),
     }
 }
 
 /// Where a boolean literal can stand, in a language that writes a use as the name.
-fn general_use_site(definition: SymbolKind, parsed: &Parsed, source: &str, span: Span) -> UseSite {
+fn general_use_site(
+    language: Language,
+    definition: SymbolKind,
+    parsed: &Parsed,
+    source: &str,
+    span: Span,
+) -> UseSite {
     let Some(node) = parsed
         .root()
         .descendant_for_byte_range(span.start, span.end)
@@ -847,8 +908,27 @@ fn general_use_site(definition: SymbolKind, parsed: &Parsed, source: &str, span:
         ));
     }
 
+    if parent.kind() == "keyword_argument" && parent.child_by_field_name("name") == Some(node) {
+        return UseSite::Binds(format!(
+            "`{}` names an argument here, not the flag",
+            span.text(source)
+        ));
+    }
+    if node.kind().starts_with("shorthand_") {
+        return UseSite::Refuse(format!(
+            "`{}` also names the property here, and a literal would lose that name",
+            span.text(source)
+        ));
+    }
+
     if let Some(call) = call_around(node) {
-        // Only a call reads a function.
+        let arguments = call.child_by_field_name("arguments");
+        if arguments.is_some_and(|node| Evaluation::new(parsed, source, language).runs(node)) {
+            return UseSite::Refuse(format!(
+                "`{}` runs code in its arguments, which a literal would drop",
+                Span::from(call).text(source)
+            ));
+        }
         return match definition == SymbolKind::Function {
             true => UseSite::Replace(Span::from(call)),
             false => UseSite::Refuse(format!(
@@ -1146,7 +1226,7 @@ fn constant_conditionals(
         Language::Zig => zig_conditionals(parsed, source),
         Language::Bash => bash_conditionals(parsed, source),
         Language::Hcl => hcl_constants(parsed, source, context),
-        _ => generic_conditionals(parsed, source),
+        _ => generic_conditionals(parsed, source, language),
     }
 }
 
@@ -1188,8 +1268,15 @@ fn boolean_literal(text: &str) -> Option<bool> {
     }
 }
 
+/// What remains of an `if` whose test is constant.
+enum Kept<'t> {
+    Nothing,
+    Block(Node<'t>),
+    Text(String),
+}
+
 /// Grammars that name an `if`'s three parts as fields: Rust, Go, TypeScript, Python.
-fn generic_conditionals(parsed: &Parsed, source: &str) -> Collapse {
+fn generic_conditionals(parsed: &Parsed, source: &str, language: Language) -> Collapse {
     let mut out = Collapse::default();
 
     for node in named_nodes(parsed) {
@@ -1202,89 +1289,273 @@ fn generic_conditionals(parsed: &Parsed, source: &str) -> Collapse {
         let Some(truth) = boolean_literal(Span::from(condition).text(source)) else {
             continue;
         };
-
         let Some(consequence) = node.child_by_field_name("consequence") else {
             continue;
         };
-        let alternative = node.child_by_field_name("alternative");
+        if node.child_by_field_name("initializer").is_some() {
+            out.refusals.push((
+                Span::from(node),
+                "this `if` runs a statement before its test, which its branches may need".into(),
+            ));
+            continue;
+        }
 
-        let kept = if truth {
+        let branch = if truth {
             Some(consequence)
         } else {
-            alternative.map(else_body)
+            node.child_by_field_name("alternative").map(else_branch)
         };
-
-        let span = Span::from(node);
-        let indent = crate::edit::line_indent(source, span.start);
-        let replacement = match kept {
-            // The surviving branch loses a level of nesting.
-            Some(branch) => dedent_block(Span::from(branch), source, &indent),
-            // A false `if` with no else leaves nothing behind.
-            None => String::new(),
+        if language == Language::Python && drops_the_last_yield(node, branch) {
+            out.refusals.push((
+                Span::from(node),
+                "dropping this branch would stop the function around it being a generator".into(),
+            ));
+            continue;
+        }
+        let kept = match branch {
+            None => Kept::Nothing,
+            Some(branch) if branch.kind().contains("block") => Kept::Block(branch),
+            Some(branch) if branch.kind() == "elif_clause" => Kept::Text(format!(
+                "if{}",
+                &source[branch.start_byte() + "elif".len()..node.end_byte()]
+            )),
+            Some(branch) => Kept::Text(Span::from(branch).text(source).to_string()),
         };
-        // A branch that always leaves takes the rest of its block with it.
-        let span = match kept.filter(|branch| always_leaves(*branch)) {
-            Some(_) => Span::new(span.start, trailing_end(node)),
-            None => span,
-        };
-        out.changes.push((span, replacement));
+        let leaves = branch.is_some_and(always_leaves);
+        out.changes
+            .push(put_in_place(parsed, source, language, node, kept, leaves));
     }
     out
 }
 
-/// Does this block always leave, so nothing after it can run?
-fn always_leaves(block: Node<'_>) -> bool {
-    // Go puts a `statement_list` between a block and its statements, so the
-    // block's own last child is that wrapper and never the `return` inside it.
-    let mut block = block;
-    loop {
-        let mut cursor = block.walk();
-        let Some(last) = block.named_children(&mut cursor).last() else {
-            return false;
-        };
-        if crate::refactor::is_statement_container(last.kind()) {
-            block = last;
-            continue;
-        }
-        // Rust spells a return as an expression, wrapped in a statement.
-        let last = match last.kind() {
-            "expression_statement" => last.named_child(0).unwrap_or(last),
-            _ => last,
-        };
-        let kind = last.kind();
-        return kind.starts_with("return")
-            || kind.starts_with("break")
-            || kind.starts_with("continue")
-            || kind.starts_with("throw");
+/// The branch an `else` leads to, whether or not it has braces.
+fn else_branch(alternative: Node<'_>) -> Node<'_> {
+    match alternative.kind() {
+        "else_clause" => named(alternative).into_iter().next().unwrap_or(alternative),
+        _ => alternative,
     }
 }
 
-/// Where this node's block ends, counting every sibling after it.
-fn trailing_end(node: Node<'_>) -> usize {
-    // Rust's `if` is an expression, wrapped in a statement.
-    let mut node = node;
-    while node
+fn drops_the_last_yield(node: Node<'_>, kept: Option<Node<'_>>) -> bool {
+    let Some(function) = blocks::function_around(node) else {
+        return false;
+    };
+    let whole = Span::from(node);
+    let yields: Vec<Node<'_>> = blocks::every(function)
+        .into_iter()
+        .filter(|found| {
+            found.kind() == "yield"
+                && found.is_named()
+                && blocks::function_around(*found).map(|f| f.id()) == Some(function.id())
+        })
+        .collect();
+    !yields.is_empty()
+        && yields.iter().all(|found| {
+            let span = Span::from(*found);
+            whole.contains(span) && !kept.is_some_and(|kept| Span::from(kept).contains(span))
+        })
+}
+
+/// Put what remains of a constant `if` where the `if` stood.
+fn put_in_place(
+    parsed: &Parsed,
+    source: &str,
+    language: Language,
+    node: Node<'_>,
+    kept: Kept<'_>,
+    leaves: bool,
+) -> (Span, String) {
+    let mut statement = node;
+    while let Some(parent) = statement
         .parent()
-        .is_some_and(|p| p.kind() == "expression_statement")
+        .filter(|parent| parent.kind() == "expression_statement")
     {
-        node = node.parent().expect("just checked");
+        statement = parent;
     }
-    let mut end = node.end_byte();
-    let mut next = node.next_named_sibling();
+    let parent = statement.parent();
+    let stands_alone = parent.is_some_and(|parent| {
+        is_statement_container(parent.kind())
+            || matches!(
+                parent.kind(),
+                "switch_case"
+                    | "switch_default"
+                    | "expression_case"
+                    | "type_case"
+                    | "default_case"
+                    | "communication_case"
+            )
+    });
+    let span = Span::from(node);
+    let indent = crate::edit::line_indent(source, span.start);
+    if !stands_alone {
+        return in_a_tight_spot(source, language, node, kept);
+    }
+
+    let next = statement.next_named_sibling();
+    let text = match kept {
+        Kept::Nothing => {
+            let alone =
+                parent.is_some_and(|parent| parent.kind() == "block" && named(parent).len() == 1);
+            match language == Language::Python && alone {
+                true => "pass".to_string(),
+                false => String::new(),
+            }
+        }
+        Kept::Text(text) => text,
+        Kept::Block(block) => {
+            let declares = !blocks::declared_in(block, source).is_empty();
+            let held_until_the_end = match language {
+                Language::Rust => declares && next.is_some(),
+                Language::Zig => {
+                    next.is_some()
+                        && named(block)
+                            .iter()
+                            .any(|child| child.kind().contains("defer"))
+                }
+                _ => false,
+            };
+            let own_scope = language != Language::Python
+                && (held_until_the_end || blocks::clashes(block, span, source).is_some());
+            if own_scope {
+                Span::from(block).text(source).to_string()
+            } else {
+                let mut text = dedent_block(parsed, Span::from(block), source, &indent);
+                let unfinished = named(block).last().is_some_and(|last| {
+                    let end = Span::from(*last).text(source);
+                    !end.ends_with(';') && !end.ends_with('}')
+                });
+                if language == Language::Rust && next.is_some() && unfinished {
+                    text.push(';');
+                }
+                text
+            }
+        }
+    };
+    let end = match leaves && !has_needed_code_below(statement, language) {
+        true => trailing_end(statement),
+        false => span.end,
+    };
+    (Span::new(span.start, end), text)
+}
+
+/// The same, where the `if` is an `else` branch, a loop body or a value.
+fn in_a_tight_spot(
+    source: &str,
+    language: Language,
+    node: Node<'_>,
+    kept: Kept<'_>,
+) -> (Span, String) {
+    let span = Span::from(node);
+    let parent = node.parent();
+    match kept {
+        Kept::Text(text) => (span, text),
+        Kept::Block(block) => {
+            let holds_a_value = parent.is_some_and(|parent| {
+                matches!(
+                    parent.kind(),
+                    "let_declaration"
+                        | "arguments"
+                        | "return_expression"
+                        | "assignment_expression"
+                        | "field_initializer"
+                )
+            });
+            let text = match named(block).as_slice() {
+                [only]
+                    if language == Language::Rust
+                        && holds_a_value
+                        && !only.kind().ends_with("_statement")
+                        && !only.kind().ends_with("_declaration")
+                        && !only.kind().ends_with("_item") =>
+                {
+                    Span::from(*only)
+                }
+                _ => Span::from(block),
+            };
+            (span, text.text(source).to_string())
+        }
+        Kept::Nothing => {
+            let clause = parent
+                .filter(|parent| parent.kind() == "else_clause")
+                .unwrap_or(node);
+            let is_else = clause.id() != node.id()
+                || parent.is_some_and(|parent| {
+                    parent
+                        .child_by_field_name("alternative")
+                        .is_some_and(|branch| branch.id() == node.id())
+                });
+            let before = parent
+                .map(|parent| {
+                    if clause.id() == node.id() {
+                        node
+                    } else {
+                        parent
+                    }
+                })
+                .and_then(|from| from.prev_named_sibling());
+            match before {
+                Some(before) if is_else => (Span::new(before.end_byte(), span.end), String::new()),
+                _ => (span, "{}".to_string()),
+            }
+        }
+    }
+}
+
+/// Whether code below this statement matters even though control never reaches it.
+fn has_needed_code_below(statement: Node<'_>, language: Language) -> bool {
+    let mut next = statement.next_named_sibling();
+    while let Some(node) = next {
+        let kind = node.kind();
+        let needed = match language {
+            Language::TypeScript | Language::Tsx => matches!(
+                kind,
+                "function_declaration" | "generator_function_declaration" | "variable_declaration"
+            ),
+            Language::Rust => kind.ends_with("_item") || kind == "use_declaration",
+            Language::Go => kind == "labeled_statement",
+            Language::Python => blocks::every(node)
+                .iter()
+                .any(|inner| inner.is_named() && inner.kind() == "yield"),
+            _ => false,
+        };
+        if needed {
+            return true;
+        }
+        next = node.next_named_sibling();
+    }
+    false
+}
+
+/// Does this code always leave, so nothing after it can run?
+fn always_leaves(branch: Node<'_>) -> bool {
+    let mut node = branch;
+    loop {
+        let kind = node.kind();
+        let inner = match kind {
+            "expression_statement" => named(node).into_iter().next(),
+            _ if is_statement_container(kind) => named(node).pop(),
+            _ => {
+                return ["return", "break", "continue", "throw", "raise"]
+                    .iter()
+                    .any(|start| kind.starts_with(start))
+            }
+        };
+        match inner {
+            Some(inner) => node = inner,
+            None => return false,
+        }
+    }
+}
+
+/// Where this statement's block ends, counting every sibling after it.
+fn trailing_end(statement: Node<'_>) -> usize {
+    let mut end = statement.end_byte();
+    let mut next = statement.next_named_sibling();
     while let Some(sibling) = next {
         end = sibling.end_byte();
         next = sibling.next_named_sibling();
     }
     end
-}
-
-/// The block an else clause wraps.
-fn else_body(alternative: Node<'_>) -> Node<'_> {
-    let mut cursor = alternative.walk();
-    let inner = alternative
-        .named_children(&mut cursor)
-        .find(|c| c.kind().contains("block"));
-    inner.unwrap_or(alternative)
 }
 
 /// Zig `if`s, in both the statement and the expression spelling.
@@ -1331,20 +1602,24 @@ fn zig_conditionals(parsed: &Parsed, source: &str) -> Collapse {
             .find(|c| c.kind() == "else_clause")
             .and_then(|c| c.child_by_field_name("alternative"));
 
-        let kept = if truth { Some(body) } else { alternative };
-        let span = Span::from(node);
-        let indent = crate::edit::line_indent(source, span.start);
-        let terminated = span.text(source).trim_end().ends_with(';');
-        let replacement = match kept {
-            None => String::new(),
-            Some(branch) => zig_branch_text(branch, source, &indent, terminated),
+        let branch = if truth { Some(body) } else { alternative };
+        let terminated = Span::from(node).text(source).trim_end().ends_with(';');
+        let kept = match branch {
+            None => Kept::Nothing,
+            Some(branch) => match zig_block(branch) {
+                Some(block) => Kept::Block(block),
+                None => Kept::Text(zig_branch_text(branch, source, terminated)),
+            },
         };
-        // A branch that always leaves takes the rest of its block with it.
-        let span = match kept.filter(|branch| always_leaves(*branch)) {
-            Some(_) => Span::new(span.start, trailing_end(node)),
-            None => span,
-        };
-        out.changes.push((span, replacement));
+        let leaves = branch.is_some_and(always_leaves);
+        out.changes.push(put_in_place(
+            parsed,
+            source,
+            Language::Zig,
+            node,
+            kept,
+            leaves,
+        ));
     }
     out
 }
@@ -1379,10 +1654,7 @@ fn zig_expression_branches<'a>(children: &[Node<'a>], truth: bool) -> Result<Nod
 }
 
 /// A Zig branch as it reads once the `if` around it is gone.
-fn zig_branch_text(branch: Node<'_>, source: &str, indent: &str, terminated: bool) -> String {
-    if let Some(block) = zig_block(branch) {
-        return dedent_block(Span::from(block), source, indent);
-    }
+fn zig_branch_text(branch: Node<'_>, source: &str, terminated: bool) -> String {
     let text = Span::from(branch).text(source).trim();
     if terminated && !text.ends_with(';') {
         format!("{text};")
@@ -1452,12 +1724,22 @@ fn bash_conditionals(parsed: &Parsed, source: &str) -> Collapse {
         let span = Span::from(node);
         let indent = crate::edit::line_indent(source, span.start);
         let replacement = match kept {
-            None => String::new(),
-            Some(branch) => dedent_to(branch.text(source), indent.as_str()),
+            None => shell_filler(node),
+            Some(branch) => blocks::reindent(parsed, source, branch, &indent),
         };
         out.changes.push((span, replacement));
     }
     out
+}
+
+/// What keeps the code around a removed `if` valid: a shell block cannot be empty.
+fn shell_filler(node: Node<'_>) -> String {
+    let needed = node.parent().is_some_and(|parent| match parent.kind() {
+        "program" => false,
+        "compound_statement" | "subshell" | "do_group" => named(parent).len() == 1,
+        _ => true,
+    });
+    if needed { ":" } else { "" }.to_string()
 }
 
 /// A shell `if`'s two branches, delimited by its keywords.
@@ -1999,6 +2281,7 @@ fn remove_orphans(
     initially_used: &HashSet<(String, PathBuf)>,
 ) -> Result<Vec<Change>> {
     let mut changes = Vec::new();
+    let parsers = Parsers::new();
 
     for symbol in &index.symbols {
         if symbol.name == flag || symbol.exported {
@@ -2021,7 +2304,25 @@ fn remove_orphans(
         if !sources.contains_key(&symbol.file) {
             continue;
         }
-        changes.push((symbol.file.clone(), symbol.full_span, String::new()));
+        let (language, source) = &sources[&symbol.file];
+        let parsed = parsers.parse(*language, source)?;
+        let whole = match symbol.kind {
+            SymbolKind::Constant => {
+                crate::refactor::delete::widen_for_delete(&parsed, source, symbol)
+            }
+            _ => parsed
+                .root()
+                .descendant_for_byte_range(symbol.full_span.start, symbol.full_span.end)
+                .and_then(|node| node.parent())
+                .filter(|parent| parent.kind() == "decorated_definition")
+                .map_or(symbol.full_span, Span::from),
+        };
+        let evaluation = Evaluation::new(&parsed, source, *language);
+        if evaluation.delete(&symbol.name, whole).is_err() {
+            continue;
+        }
+        let span = crate::refactor::delete::deletion_span(source, whole);
+        changes.push((symbol.file.clone(), span, String::new()));
         // One per round: the next round re-indexes and finds whatever this exposed.
         break;
     }
@@ -2032,11 +2333,11 @@ fn remove_orphans(
 fn remove_dead_imports(
     index: &Index,
     sources: &BTreeMap<PathBuf, (Language, String)>,
-    already_dead: &HashSet<(PathBuf, Span)>,
+    already_dead: &HashSet<(PathBuf, String)>,
 ) -> Result<Vec<Change>> {
     for (path, (_, text)) in sources {
         for (span, replacement) in dead_import_spans(index, path, text) {
-            if already_dead.contains(&(path.clone(), span)) {
+            if already_dead.contains(&(path.clone(), span.text(text).trim().to_owned())) {
                 continue;
             }
             // One per round: the next round re-indexes and finds whatever this exposed.
@@ -2055,53 +2356,17 @@ fn dead_import_spans(index: &Index, path: &Path, source: &str) -> Vec<(Span, Str
 }
 
 /// The statements inside a block, moved out one indentation level.
-fn dedent_block(block: Span, source: &str, indent: &str) -> String {
+fn dedent_block(parsed: &Parsed, block: Span, source: &str, indent: &str) -> String {
     let text = block.text(source);
     let trimmed = text.trim();
     let inner = if trimmed.starts_with('{') && trimmed.ends_with('}') {
         let lead = text.len() - text.trim_start().len();
         let trail = text.len() - text.trim_end().len();
-        &source[block.start + lead + 1..block.end - trail - 1]
+        Span::new(block.start + lead + 1, block.end - trail - 1)
     } else {
-        text
+        block
     };
-    dedent_to(inner, indent)
-}
-
-/// Re-indent a run of lines so its shallowest line sits at `indent`.
-fn dedent_to(text: &str, indent: &str) -> String {
-    let lines: Vec<&str> = text
-        .lines()
-        .skip_while(|l| l.trim().is_empty())
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .skip_while(|l| l.trim().is_empty())
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-
-    let common = lines
-        .iter()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| l.len() - l.trim_start().len())
-        .min()
-        .unwrap_or(0);
-
-    let body = lines
-        .iter()
-        .map(|line| {
-            if line.trim().is_empty() {
-                String::new()
-            } else {
-                format!("{indent}{}", &line[common..])
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-
-    body.trim_start().to_string()
+    blocks::reindent(parsed, source, inner, indent)
 }
 
 /// Apply changes to the in-memory sources, tidying the lines they empty.
@@ -2293,7 +2558,12 @@ mod tests {
     #[test]
     fn dedenting_keeps_the_nesting_inside_a_branch() {
         let text = "\n        if x {\n            deep();\n        }\n    ";
-        assert_eq!(dedent_to(text, ""), "if x {\n    deep();\n}");
+        let parsed = Parsers::new().parse(Language::Rust, text).unwrap();
+        let whole = Span::new(0, text.len());
+        assert_eq!(
+            blocks::reindent(&parsed, text, whole, ""),
+            "if x {\n    deep();\n}"
+        );
     }
 
     #[test]

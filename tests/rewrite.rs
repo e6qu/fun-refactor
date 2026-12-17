@@ -116,7 +116,7 @@ fn de_morgan_distributes_over_or_and_flips_comparisons() {
     let path = tmp.path().join("a.rs");
 
     let out = rewritten(&index, &path, src.find("!(a").unwrap(), Rewrite::DeMorgan);
-    assert!(out.contains("a != b && c >= d"), "got:\n{out}");
+    assert!(out.contains("a != b && !(c < d)"), "got:\n{out}");
 }
 
 #[test]

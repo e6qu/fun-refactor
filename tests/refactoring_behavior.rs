@@ -42,6 +42,31 @@ fn case(
     }
 }
 
+fn cases(command: &'static [&'static str], text: &'static str) -> Vec<Case> {
+    text.split("##### ")
+        .skip(1)
+        .map(|entry| {
+            let (title, source) = entry.split_once('\n').unwrap();
+            let (expect, name) = title.split_once(" | ").unwrap();
+            let file = match name.split(':').next().unwrap() {
+                "py" => "a.py",
+                "ts" => "a.ts",
+                "go" => "a.go",
+                "rs" => "a.rs",
+                "sh" => "a.sh",
+                "java" => "Main.java",
+                other => panic!("no language named {other}"),
+            };
+            let expect = match expect {
+                "keep" => Keep,
+                "refuse" => Refuse,
+                other => panic!("no expectation named {other}"),
+            };
+            case(name, file, command, expect, source)
+        })
+        .collect()
+}
+
 fn finish(command: &mut Command) -> Option<Output> {
     let mut child = command
         .stdout(Stdio::piped())
@@ -83,6 +108,7 @@ fn run(dir: &Path, file: &str) -> String {
         "py" => (Command::new("python3"), None),
         "ts" => (Command::new("node"), None),
         "java" => (Command::new("java"), None),
+        "sh" => (Command::new("bash"), None),
         "go" => (Command::new(&program), compile("go", &["build"])),
         "rs" => (
             Command::new(&program),
@@ -93,12 +119,13 @@ fn run(dir: &Path, file: &str) -> String {
     if let Some(error) = broken {
         return error;
     }
-    if [".py", ".ts", ".java"]
+    if [".py", ".ts", ".java", ".sh"]
         .iter()
         .any(|end| file.ends_with(end))
     {
         command.arg(file);
     }
+    command.env("PYTHONDONTWRITEBYTECODE", "1");
     let Some(output) = finish(command.current_dir(dir)) else {
         return "still running after 20 seconds".to_owned();
     };
@@ -118,15 +145,37 @@ fn position(source: &str, at: usize) -> String {
     format!("{line}:{column}")
 }
 
+fn written(root: &Path) -> String {
+    let mut files: Vec<_> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_file())
+        .collect();
+    files.sort();
+    files
+        .iter()
+        .map(|path| {
+            let name = path.file_name().unwrap().to_string_lossy();
+            format!("\n=== {name}\n{}", std::fs::read_to_string(path).unwrap())
+        })
+        .collect()
+}
+
 fn failure(case: &Case) -> Option<String> {
-    let start = case.source.find("<|").expect("a selection start");
+    let start = case.source.find("<|").unwrap_or(0);
     let source = case.source.replacen("<|", "", 1);
-    let end = source.find("|>").expect("a selection end");
+    let end = source.find("|>").unwrap_or(0);
     let source = source.replacen("|>", "", 1);
 
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join(case.file);
-    std::fs::write(&path, &source).unwrap();
+    let mut parts = source.split("\n=== ");
+    std::fs::write(dir.path().join(case.file), parts.next().unwrap()).unwrap();
+    for part in parts {
+        let (name, text) = part.split_once('\n').unwrap();
+        std::fs::write(dir.path().join(name), text).unwrap();
+    }
+    let selected = source;
+    let source = written(dir.path());
     let before = run(dir.path(), case.file);
     assert!(
         before.contains("exit true"),
@@ -134,21 +183,22 @@ fn failure(case: &Case) -> Option<String> {
         case.name
     );
 
-    let at = format!("{}:{}", case.file, position(&source, start));
-    let range = format!("{at}-{}", position(&source, end));
+    let at = format!("{}:{}", case.file, position(&selected, start));
+    let range = format!("{at}-{}", position(&selected, end));
     let answer = Command::new(env!("CARGO_BIN_EXE_fr"))
         .args(["--no-cache", "-C"])
         .arg(dir.path())
         .args(case.command.iter().map(|arg| match *arg {
             "@" => at.as_str(),
             "@@" => range.as_str(),
+            "@file" => case.file,
             other => other,
         }))
         .arg("--write")
         .output()
         .unwrap();
     let said = String::from_utf8_lossy(&answer.stderr).into_owned();
-    let after_source = std::fs::read_to_string(&path).unwrap();
+    let after_source = written(dir.path());
 
     if !answer.status.success() {
         if answer.status.code().is_none_or(|code| code == 101) {
@@ -161,10 +211,9 @@ fn failure(case: &Case) -> Option<String> {
             .then(|| format!("{}: refused a safe edit: {said}", case.name));
     }
     if after_source == source {
-        return Some(format!(
-            "{}: reported success and changed nothing",
-            case.name
-        ));
+        let nothing_to_do = case.command[0] == "imports" && case.expect == Refuse;
+        return (!nothing_to_do)
+            .then(|| format!("{}: reported success and changed nothing", case.name));
     }
     let after = run(dir.path(), case.file);
     if after != before {
@@ -188,6 +237,7 @@ fn check(cases: &[Case]) {
         ("go", "version"),
         ("java", "--version"),
         ("rustc", "--version"),
+        ("bash", "--version"),
     ]
     .iter()
     .filter(|(program, flag)| {
@@ -419,4 +469,60 @@ fn deleting_a_declaration_preserves_behavior() {
         case("java: initializer with an effect", "A.java", DELETE, Refuse, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int <|ignored|> = say(1);\n\n    public static void main(String[] args) {\n        System.out.println(\"done\");\n    }\n}\n"),
         case("java: unused method", "A.java", DELETE, Keep, "public class A {\n    static int say(int n) {\n        System.out.println(n);\n        return n;\n    }\n\n    static int <|unused|>() {\n        return 1;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"done\");\n    }\n}\n"),
     ]);
+}
+
+#[test]
+fn inverting_an_if_preserves_behavior() {
+    check(&cases(
+        &["rewrite", "@", "invert-if"],
+        include_str!("fixtures/refactoring/invert-if.txt"),
+    ));
+}
+
+#[test]
+fn distributing_a_negation_preserves_behavior() {
+    check(&cases(
+        &["rewrite", "@", "de-morgan"],
+        include_str!("fixtures/refactoring/de-morgan.txt"),
+    ));
+}
+
+#[test]
+fn returning_early_preserves_behavior() {
+    check(&cases(
+        &["rewrite", "@", "guard-clause"],
+        include_str!("fixtures/refactoring/guard-clause.txt"),
+    ));
+}
+
+#[test]
+fn hoisting_a_function_preserves_behavior() {
+    check(&cases(
+        &["rewrite", "@", "hoist-function"],
+        include_str!("fixtures/refactoring/hoist-function.txt"),
+    ));
+}
+
+#[test]
+fn organizing_imports_preserves_behavior() {
+    check(&cases(
+        &["imports", "@file"],
+        include_str!("fixtures/refactoring/imports.txt"),
+    ));
+}
+
+#[test]
+fn removing_a_true_flag_preserves_behavior() {
+    check(&cases(
+        &["remove-flag", "FLAG", "--value", "true"],
+        include_str!("fixtures/refactoring/flag-true.txt"),
+    ));
+}
+
+#[test]
+fn removing_a_false_flag_preserves_behavior() {
+    check(&cases(
+        &["remove-flag", "FLAG", "--value", "false"],
+        include_str!("fixtures/refactoring/flag-false.txt"),
+    ));
 }

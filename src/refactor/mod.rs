@@ -1,5 +1,6 @@
 //! Refactorings.
 
+pub(crate) mod blocks;
 pub mod cascade;
 pub mod delete;
 mod evaluation;

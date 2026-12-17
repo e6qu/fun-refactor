@@ -1,0 +1,76 @@
+##### keep | rs: plain
+fn f() -> i32 {
+    fn <|two|>() -> i32 {
+        2
+    }
+    two() + 1
+}
+fn main() { println!("{}", f()); }
+##### refuse | rs: uses a local constant
+fn f() -> i32 {
+    const N: i32 = 4;
+    fn <|two|>() -> i32 {
+        N * 2
+    }
+    two() + 1
+}
+fn main() { println!("{}", f()); }
+##### refuse | rs: local constant hides another
+const N: i32 = 100;
+fn f() -> i32 {
+    const N: i32 = 4;
+    fn <|two|>() -> i32 {
+        N * 2
+    }
+    two() + N
+}
+fn main() { println!("{} {}", f(), N); }
+##### keep | rs: inside a module
+mod inner {
+    pub fn f() -> i32 {
+        fn <|two|>() -> i32 {
+            2
+        }
+        two() + 1
+    }
+}
+fn main() { println!("{}", inner::f()); }
+##### refuse | rs: method
+struct A(i32);
+impl A {
+    fn <|get|>(&self) -> i32 {
+        self.0
+    }
+}
+fn main() { println!("{}", A(3).get()); }
+##### refuse | rs: hides a glob import
+mod lib {
+    pub fn two() -> i32 { 20 }
+}
+use lib::*;
+fn f() -> i32 {
+    fn <|two|>() -> i32 {
+        2
+    }
+    two() + 1
+}
+fn main() { println!("{} {}", f(), two()); }
+##### keep | rs: attribute travels
+fn f() -> i32 {
+    #[inline(never)]
+    fn <|two|>() -> i32 {
+        2
+    }
+    let n = two();
+    n + 1
+}
+fn main() { println!("{}", f()); }
+##### keep | rs: long string
+fn f() {
+    fn <|two|>() {
+        println!("one
+    two");
+    }
+    two();
+}
+fn main() { f(); }

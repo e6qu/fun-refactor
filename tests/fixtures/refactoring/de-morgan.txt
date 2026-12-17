@@ -1,0 +1,84 @@
+##### keep | py: plain
+def f(a, b):
+    return <|not|> (a and b)
+
+print([f(a, b) for a in (True, False) for b in (True, False)])
+##### keep | py: and before or
+def f(a, b, c):
+    return <|not|> (a and b or c)
+
+v = (True, False)
+print([f(a, b, c) for a in v for b in v for c in v])
+##### keep | py: or before and
+def f(a, b, c):
+    return <|not|> (a or b and c)
+
+v = (True, False)
+print([f(a, b, c) for a in v for b in v for c in v])
+##### keep | py: inner negation of a group
+def f(a, b, c):
+    return <|not|> (not (a or b) or c)
+
+v = (True, False)
+print([f(a, b, c) for a in v for b in v for c in v])
+##### keep | py: value is used
+def f(a, b):
+    return <|not|> (not a and b)
+
+print(f(5, 1), f(0, 1), f(0, 0))
+##### keep | py: word inside a string
+def f(a, b):
+    return <|not|> (a == 'x or y' and b)
+
+print(f('x or y', True), f('x or y', False), f('z', True))
+##### keep | ts: plain
+function f(a: boolean, b: boolean) { return <|!|>(a && b); }
+console.log(f(true, true), f(true, false), f(false, true));
+##### keep | ts: and before or
+const v = [true, false];
+for (const a of v) for (const b of v) for (const c of v) {
+    console.log(<|!|>(a && b || c));
+}
+##### keep | ts: value is used
+function f(a: any, b: any) { return <|!|>(!a && b); }
+console.log(f(5, 1), f(0, 1), f(0, 0));
+##### keep | ts: not a number
+function f(a: number, b: number) { return <|!|>(a < 1 || b > 1); }
+console.log(f(0, 0), f(2, 0), f(NaN, 0), f(NaN, NaN));
+##### keep | ts: negated side of a comparison
+function f(a: any, b: any, c: any) { return <|!|>(!a == b && c); }
+console.log(f(5, true, true), f(5, false, true), f(0, true, true));
+##### keep | go: and before or
+package main
+
+import "fmt"
+
+func main() {
+	v := []bool{true, false}
+	for _, a := range v {
+		for _, b := range v {
+			for _, c := range v {
+				fmt.Println(<|!|>(a && b || c))
+			}
+		}
+	}
+}
+##### keep | rs: and before or
+fn f(a: bool, b: bool, c: bool) -> bool { <|!|>(a && b || c) }
+fn main() {
+    for n in 0..8 { println!("{}", f(n & 1 == 1, n & 2 == 2, n & 4 == 4)); }
+}
+##### keep | rs: cast
+fn f(a: bool, b: bool) -> i32 { <|!|>(a && b) as i32 }
+fn main() { println!("{} {}", f(true, true), f(true, false)); }
+##### keep | java: and before or
+public class Main {
+    static boolean f(boolean a, boolean b, boolean c) {
+        return <|!|>(a && b || c);
+    }
+    public static void main(String[] args) {
+        for (int n = 0; n < 8; n++) {
+            System.out.println(f((n & 1) == 1, (n & 2) == 2, (n & 4) == 4));
+        }
+    }
+}

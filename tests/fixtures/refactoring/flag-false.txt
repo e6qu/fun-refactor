@@ -1,0 +1,245 @@
+##### keep | py: plain
+FLAG = False
+
+def f():
+    if FLAG:
+        return 1
+    return 2
+
+print(f())
+##### keep | py: elif
+FLAG = False
+
+def f(a):
+    if FLAG:
+        return 1
+    elif a > 2:
+        return 2
+    else:
+        return 3
+
+print(f(1), f(5))
+##### keep | py: only statement
+FLAG = False
+
+def f():
+    if FLAG:
+        print('on')
+
+print(f())
+##### keep | py: constant that runs code
+FLAG = False
+
+def connect():
+    print('connected')
+    return 1
+
+LINK = connect()
+
+def f():
+    if FLAG:
+        return LINK
+    return 2
+
+print(f())
+##### keep | py: unrelated unused import
+import json
+import plugin
+
+FLAG = False
+
+if FLAG:
+    print(json.dumps(1))
+print('main')
+=== plugin.py
+print('plugin loaded')
+##### keep | ts: else if
+const FLAG = false;
+function f(a: number) {
+    if (FLAG) {
+        return 1;
+    } else if (a > 2) {
+        return 2;
+    } else {
+        return 3;
+    }
+}
+console.log(f(1), f(5));
+##### keep | ts: middle of a chain
+const FLAG = false;
+function f(a: number) {
+    if (a > 5) {
+        console.log('big');
+    } else if (FLAG) {
+        console.log('flag');
+    } else {
+        console.log('one');
+        console.log('two');
+    }
+}
+f(1);
+f(9);
+##### keep | ts: end of a chain
+const FLAG = false;
+function f(a: number) {
+    if (a > 5) {
+        console.log('big');
+    } else if (FLAG) {
+        console.log('flag');
+    }
+    console.log('after');
+}
+f(1);
+f(9);
+##### keep | ts: body of a loop
+const FLAG = false;
+for (let i = 0; i < 2; i++)
+    if (FLAG) console.log('on');
+console.log('after');
+##### keep | ts: two constants declared together
+const FLAG = false;
+const low = 1, high = 2;
+if (FLAG) {
+    console.log(low);
+}
+console.log(high);
+##### keep | go: else if
+package main
+
+import "fmt"
+
+const FLAG = false
+
+func f(a int) int {
+	if FLAG {
+		return 1
+	} else if a > 2 {
+		return 2
+	}
+	return 3
+}
+
+func main() {
+	fmt.Println(f(1), f(5))
+}
+##### keep | go: end of a chain
+package main
+
+import "fmt"
+
+const FLAG = false
+
+func f(a int) {
+	if a > 2 {
+		fmt.Println("big")
+	} else if FLAG {
+		fmt.Println("flag")
+	}
+	fmt.Println("after")
+}
+
+func main() {
+	f(1)
+	f(5)
+}
+##### keep | rs: else if
+const FLAG: bool = false;
+fn f(a: i32) -> i32 {
+    if FLAG {
+        1
+    } else if a > 2 {
+        2
+    } else {
+        3
+    }
+}
+fn main() { println!("{} {}", f(1), f(5)); }
+##### keep | rs: middle of a chain
+const FLAG: bool = false;
+fn f(a: i32) -> i32 {
+    if a > 5 {
+        1
+    } else if FLAG {
+        2
+    } else {
+        let b = a * 2;
+        b + 1
+    }
+}
+fn main() { println!("{} {}", f(1), f(9)); }
+##### keep | java: else if
+public class Main {
+    static final boolean FLAG = false;
+    static int f(int a) {
+        if (FLAG) {
+            return 1;
+        } else if (a > 2) {
+            return 2;
+        }
+        return 3;
+    }
+    public static void main(String[] args) {
+        System.out.println(f(1) + " " + f(5));
+    }
+}
+##### keep | java: middle of a chain
+public class Main {
+    static final boolean FLAG = false;
+    static void f(int a) {
+        if (a > 5) {
+            System.out.println("big");
+        } else if (FLAG) {
+            System.out.println("flag");
+        } else {
+            System.out.println("one");
+            System.out.println("two");
+        }
+    }
+    public static void main(String[] args) {
+        f(1);
+        f(9);
+    }
+}
+##### keep | sh: only statement
+FLAG=false
+f() {
+  if [ "$FLAG" = true ]; then
+    echo on
+  fi
+}
+f
+echo done
+##### keep | py: decorated helper
+FLAG = False
+
+def loud(f):
+    print('wrapped')
+    return f
+
+@loud
+def help():
+    return 1
+
+def f():
+    if FLAG:
+        return help()
+    return 2
+
+print(f())
+##### keep | rs: helper with an attribute
+const FLAG: bool = false;
+
+/// Helps.
+#[inline(never)]
+fn help() -> i32 {
+    1
+}
+
+fn f() -> i32 {
+    if FLAG {
+        return help();
+    }
+    2
+}
+
+fn main() { println!("{}", f()); }

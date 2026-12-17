@@ -1,6 +1,7 @@
 //! Micro-rewrites: the small, local transformations editors offer as code actions.
 
-use super::Refusal;
+use super::blocks::{self, named};
+use super::{is_function_definition, is_statement_container, Refusal};
 use crate::edit::{Edit, EditSet};
 use crate::index::Index;
 use crate::lang::Language;
@@ -169,94 +170,116 @@ fn hoist_function(
         })
         .map_err(anyhow::Error::from)?;
 
-    // The innermost function containing the offset, and the top-level item above it.
-    let mut nested = None;
-    let mut top = None;
-    let mut current = Some(node);
-    while let Some(at) = current {
-        if at.kind() == "function_item" && nested.is_none() {
-            nested = Some(at);
-        }
-        if at.parent().is_some_and(|p| p.kind() == "source_file") {
-            top = Some(at);
-        }
-        current = at.parent();
+    let mut nested = node;
+    while nested.kind() != "function_item" {
+        nested = nested.parent().ok_or_else(|| {
+            anyhow::Error::from(Refusal::Declined {
+                detail: "that position is not inside a function".to_string(),
+            })
+        })?;
     }
-    let (Some(nested), Some(top)) = (nested, top) else {
-        return Err(Refusal::Declined {
-            detail: "that position is not inside a function".to_string(),
-        }
-        .into());
-    };
-    if Span::from(nested) == Span::from(top) {
-        return Err(Refusal::Declined {
+    let outer = blocks::function_around(nested).ok_or_else(|| {
+        anyhow::Error::from(Refusal::Declined {
             detail: "that function is already at module scope; point inside a nested one"
                 .to_string(),
+        })
+    })?;
+    let mut top = outer;
+    while let Some(parent) = top.parent() {
+        let module = parent.kind() == "source_file"
+            || parent
+                .parent()
+                .is_some_and(|node| node.kind() == "mod_item");
+        if module {
+            break;
         }
-        .into());
+        top = parent;
     }
 
     let name = nested
         .child_by_field_name("name")
         .map(|n| Span::from(n).text(source).to_string())
         .unwrap_or_default();
-    // A module-level item of the same name would now be two definitions of one thing.
-    if parsed
-        .root()
-        .named_children(&mut parsed.root().walk())
-        .any(|item| {
-            item.child_by_field_name("name")
-                .is_some_and(|n| Span::from(n).text(source) == name)
+    let within = Span::from(top);
+    let taken = top.parent().is_some_and(|module| {
+        blocks::every(module).into_iter().any(|node| {
+            blocks::is_name(node.kind())
+                && !within.contains(Span::from(node))
+                && Span::from(node).text(source) == name
         })
-    {
+    });
+    if taken {
         return Err(Refusal::Declined {
             detail: format!(
-                "the module already defines `{name}`, so the hoisted function would collide \
+                "the module already uses the name `{name}`, so the hoisted function would collide \
              with it"
             ),
         }
         .into());
     }
 
-    // The lines the nested function occupies, indentation and doc comments included.
-    let line_start = source[..nested.start_byte()]
-        .rfind('\n')
-        .map(|at| at + 1)
-        .unwrap_or(0);
-    let indent = &source[line_start..nested.start_byte()];
-    let mut from = line_start;
-    // A comment right above the function is about the function, and travels with it.
-    loop {
-        let above_end = match from.checked_sub(1) {
-            Some(end) if source.as_bytes().get(end) == Some(&b'\n') => end,
-            _ => break,
-        };
-        let above_start = source[..above_end]
-            .rfind('\n')
-            .map(|at| at + 1)
-            .unwrap_or(0);
-        let line = &source[above_start..above_end];
-        match line.strip_prefix(indent) {
-            Some(rest) if rest.starts_with("//") => from = above_start,
-            _ => break,
+    let moved = Span::from(nested);
+    let mut local: Vec<String> = Vec::new();
+    for item in blocks::every(outer) {
+        if moved.contains(Span::from(item)) || item.id() == outer.id() {
+            continue;
         }
+        if item.kind() == "use_declaration" {
+            local.extend(blocks::names_in(item, source));
+        } else if item.kind().ends_with("_item") || item.kind() == "macro_definition" {
+            local.extend(
+                item.child_by_field_name("name")
+                    .map(|node| Span::from(node).text(source).to_owned()),
+            );
+        }
+    }
+    let text = moved.text(source);
+    let used = local.into_iter().find(|item| {
+        *item != name
+            && text
+                .match_indices(item.as_str())
+                .any(|(at, _)| crate::mentions::is_word_boundary(text, at, item.len()))
+    });
+    if let Some(item) = used {
+        return Err(Refusal::Declined {
+            detail: format!(
+                "`{name}` uses `{item}`, which the function around it declares, so it would not \
+                 find it at module scope"
+            ),
+        }
+        .into());
+    }
+
+    let line_of = |at: usize| source[..at].rfind('\n').map_or(0, |found| found + 1);
+    let mut from = line_of(nested.start_byte());
+    let mut above = nested.prev_sibling();
+    while let Some(node) = above {
+        let kind = node.kind();
+        let attached = kind.contains("comment") || kind == "attribute_item";
+        let start = line_of(node.start_byte());
+        let gap = source.get(node.end_byte()..from).unwrap_or_default();
+        if !attached
+            || !source[start..node.start_byte()].trim().is_empty()
+            || gap.matches('\n').count() > 1
+        {
+            break;
+        }
+        from = start;
+        above = node.prev_sibling();
     }
     let to = source[nested.end_byte()..]
         .find('\n')
         .map(|at| nested.end_byte() + at + 1)
         .unwrap_or(source.len());
 
-    // The function, re-indented for module scope.
-    let dedented: String = source[from..to]
-        .lines()
-        .map(|line| line.strip_prefix(indent).unwrap_or(line))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let hoisted = format!("\n\n{}", dedented.trim_end());
-
+    let indent = crate::edit::line_indent(source, top.start_byte());
+    let text = blocks::reindent(parsed, source, Span::new(from, to), &indent);
     Ok(vec![
         (Span::new(from, blank_after(source, to)), String::new()),
-        (Span::new(top.end_byte(), top.end_byte()), hoisted),
+        (
+            Span::new(top.end_byte(), top.end_byte()),
+            format!("\n\n{indent}{text}"),
+        ),
     ])
 }
 
@@ -273,17 +296,18 @@ fn blank_after(source: &str, from: usize) -> usize {
 }
 
 /// The pieces of an `if`, however the grammar spells them.
-struct IfParts {
-    /// The expression a negation applies to.
-    condition: Span,
+struct IfParts<'t> {
+    condition: Node<'t>,
+    body: Option<Node<'t>>,
     consequence: Span,
     alternative: Option<Span>,
     /// The `else` leads to another `if` and not to a block.
     chained: bool,
+    otherwise: bool,
 }
 
 /// Locate an `if`'s condition and branches.
-fn if_parts(node: Node<'_>) -> Option<IfParts> {
+fn if_parts(node: Node<'_>) -> Option<IfParts<'_>> {
     let condition = condition_expression(node.child_by_field_name("condition")?);
 
     if let Some(consequence) = node
@@ -300,9 +324,11 @@ fn if_parts(node: Node<'_>) -> Option<IfParts> {
         });
         return Some(IfParts {
             condition,
+            body: Some(consequence),
             consequence: Span::from(consequence),
             alternative: else_clause.and_then(else_body_of).map(Span::from),
             chained: else_clause.is_some_and(continues_into_another_if),
+            otherwise: else_clause.is_some(),
         });
     }
 
@@ -337,28 +363,28 @@ fn if_parts(node: Node<'_>) -> Option<IfParts> {
 
     Some(IfParts {
         condition,
+        body: None,
         consequence: Span::new(then_end, consequence_end),
         alternative,
-        chained: else_clause.is_some_and(|c| c.kind().contains("elif")),
+        chained: children.iter().any(|c| c.kind().contains("elif")),
+        otherwise: children.iter().any(|c| c.kind().ends_with("_clause")),
     })
 }
 
-/// What a negation applies to, looking through the brackets a grammar folds into the condition.
-fn condition_expression(condition: Node<'_>) -> Span {
-    if condition.kind().contains("parenthesized") {
-        let mut cursor = condition.walk();
-        let inner: Vec<Node> = condition.named_children(&mut cursor).collect();
-        if let Some(first) = inner.first() {
-            return Span::from(*first);
-        }
+fn condition_expression(condition: Node<'_>) -> Node<'_> {
+    match named(condition).as_slice() {
+        [inner] if condition.kind().contains("parenthesized") => *inner,
+        _ => condition,
     }
-    Span::from(condition)
 }
 
 /// Reports whether this `else` leads to another `if` rather than to a block.
 fn continues_into_another_if(clause: Node<'_>) -> bool {
-    if clause.kind().contains("elif") {
+    if clause.kind().contains("elif") || clause.kind().starts_with("if_") {
         return true;
+    }
+    if clause.kind().contains("block") {
+        return false;
     }
     let mut cursor = clause.walk();
     let children: Vec<Node> = clause.named_children(&mut cursor).collect();
@@ -367,11 +393,42 @@ fn continues_into_another_if(clause: Node<'_>) -> bool {
         .any(|c| c.kind().starts_with("if_") || c.kind() == "if_expression")
 }
 
-/// Reports whether this `if` binds what it tested.
-fn binds_a_payload(node: Node<'_>) -> bool {
-    let mut cursor = node.walk();
-    let children: Vec<Node> = node.named_children(&mut cursor).collect();
-    children.iter().any(|child| child.kind() == "payload")
+/// Refuses an `if` whose test does more than answer yes or no.
+fn require_plain_test(node: Node<'_>, source: &str, language: Language) -> Result<()> {
+    let binds = named(node).iter().any(|child| child.kind() == "payload")
+        || node
+            .child_by_field_name("condition")
+            .is_some_and(|condition| {
+                blocks::every(condition)
+                    .iter()
+                    .any(|child| child.kind() == "let_condition")
+            });
+    if binds {
+        return Err(Refusal::Declined {
+            detail: "this `if` binds what it tested; there is no condition here to negate, and \
+             the payload would have nothing to bind"
+                .to_string(),
+        }
+        .into());
+    }
+    let tests = named(node)
+        .iter()
+        .filter(|child| {
+            let before_then = source[node.start_byte()..child.start_byte()]
+                .split_whitespace()
+                .all(|word| word != "then");
+            before_then && !child.kind().contains("clause")
+        })
+        .count();
+    if language == Language::Bash && tests > 1 {
+        return Err(Refusal::Declined {
+            detail: "this `if` runs more than one command before `then`, so there is no single \
+             condition to negate"
+                .to_string(),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 /// Swap an if/else's branches and negate its condition.
@@ -386,14 +443,7 @@ fn invert_if(
             detail: "no `if` at that position".to_string(),
         })
         .map_err(anyhow::Error::from)?;
-    if binds_a_payload(node) {
-        return Err(Refusal::Declined {
-            detail: "this `if` binds what it tested; there is no condition here to negate, and \
-             the payload would have nothing to bind"
-                .to_string(),
-        }
-        .into());
-    }
+    require_plain_test(node, source, language)?;
 
     let parts = if_parts(node)
         .ok_or_else(|| anyhow::anyhow!("could not find the condition and branches"))?;
@@ -409,7 +459,7 @@ fn invert_if(
             detail: "this `if` has no `else`; there is nothing to swap it with".to_string(),
         })
     })?;
-    let negated = negate(parts.condition.text(source), language);
+    let negated = negate(parts.condition, source, language, Place::WholeTest);
 
     let whole = Span::from(node);
     let text = whole.text(source);
@@ -418,7 +468,7 @@ fn invert_if(
     // Splice the three parts back in, so the spacing, keywords and comments between
     // them survive byte for byte.
     let base = whole.start;
-    let cond = parts.condition;
+    let cond = Span::from(parts.condition);
     let cons = parts.consequence;
     let alt = alternative;
 
@@ -433,18 +483,17 @@ fn invert_if(
     Ok((whole, out))
 }
 
-/// The block an else clause wraps.
+/// The block an else clause wraps, when the clause holds nothing else.
 fn else_body_of(alternative: Node<'_>) -> Option<Node<'_>> {
-    if alternative.kind().contains("block") {
-        return Some(alternative);
+    let wraps = matches!(
+        alternative.kind(),
+        "else_clause" | "block_expression" | "labeled_statement"
+    );
+    match named(alternative).as_slice() {
+        [only] if wraps => else_body_of(*only),
+        _ if !wraps && alternative.kind().contains("block") => Some(alternative),
+        _ => None,
     }
-    let mut cursor = alternative.walk();
-    let children: Vec<Node> = alternative.named_children(&mut cursor).collect();
-    children
-        .iter()
-        .find(|c| c.kind().contains("block"))
-        .copied()
-        .or_else(|| children.iter().find_map(|c| else_body_of(*c)))
 }
 
 /// Push a negation through a boolean operator.
@@ -473,26 +522,32 @@ fn de_morgan(
         .into());
     }
 
-    // The operand, with any wrapping parentheses removed.
-    let mut cursor = unary.walk();
-    let operand = unary
-        .named_children(&mut cursor)
+    let operand = named(unary)
+        .into_iter()
         .next()
         .ok_or_else(|| anyhow::anyhow!("could not find what is being negated"))?;
-    let inner = strip_parentheses(Span::from(operand), source);
-    let inner_text = inner.text(source);
-
-    let (left, op, right) = split_boolean(inner_text, and_op, or_op)
+    let (left, op, right) = boolean_parts(bare(operand, source), source)
         .ok_or_else(|| Refusal::Declined {
             detail: "the negated expression is not an `and`/`or`".to_string(),
         })
         .map_err(anyhow::Error::from)?;
 
-    let flipped = if op == and_op { or_op } else { and_op };
+    let flipped = if Span::from(op).text(source) == and_op {
+        or_op
+    } else {
+        and_op
+    };
+    let place = if is_tested(unary) {
+        Place::PartOfTest
+    } else {
+        Place::Value
+    };
     let rewritten = format!(
-        "{} {flipped} {}",
-        negate(left.trim(), language),
-        negate(right.trim(), language)
+        "{}{}{flipped}{}{}",
+        negate(left, source, language, place),
+        &source[left.end_byte()..op.start_byte()],
+        &source[op.end_byte()..right.start_byte()],
+        negate(right, source, language, place)
     );
 
     // `!(a && b)` is one operand and `!a || !b` is two, and the negation took the brackets that
@@ -517,6 +572,11 @@ fn binds_operands(kind: &str) -> bool {
         || kind.contains("unary")
         || kind.contains("boolean_operator")
         || kind.contains("not_operator")
+        || kind.contains("cast")
+        || matches!(
+            kind,
+            "as_expression" | "satisfies_expression" | "await" | "await_expression"
+        )
 }
 
 /// Turn a trailing whole-body `if` into an early return.
@@ -531,49 +591,44 @@ fn guard_clause(
             detail: "no `if` at that position".to_string(),
         })
         .map_err(anyhow::Error::from)?;
-    if binds_a_payload(node) {
-        return Err(Refusal::Declined {
-            detail: "this `if` binds what it tested; there is no condition here to negate, and \
-             the payload would have nothing to bind"
-                .to_string(),
-        }
-        .into());
-    }
+    require_plain_test(node, source, language)?;
 
     let parts = if_parts(node)
         .ok_or_else(|| anyhow::anyhow!("could not find the condition and branches"))?;
-    if parts.alternative.is_some() {
+    if parts.otherwise {
         return Err(Refusal::Declined {
             detail: "this `if` has an `else`; invert it instead of guarding".to_string(),
         }
         .into());
     }
 
-    // The `if` must come last in its enclosing block, or an early return would skip whatever
-    // follows.
-    let (statement, block) = statement_in_block(node)
-        .ok_or_else(|| Refusal::Declined {
-            detail: "the `if` has no enclosing block".to_string(),
-        })
-        .map_err(anyhow::Error::from)?;
-    let mut cursor = block.walk();
-    let siblings: Vec<Node> = block
-        .named_children(&mut cursor)
-        .filter(|c| !c.kind().contains("comment"))
-        .collect();
-    if siblings.last().copied().map(Span::from) != Some(Span::from(statement)) {
+    if node.child_by_field_name("initializer").is_some() {
         return Err(Refusal::Declined {
-            detail: "the `if` is not the last statement in its block; returning early would \
-             skip the statements after it"
+            detail: "this `if` declares a name its body uses, and that name ends with the `if`"
                 .to_string(),
         }
         .into());
     }
+    if let Some(body) = parts.body.filter(|_| {
+        matches!(
+            language,
+            Language::TypeScript | Language::Tsx | Language::Go | Language::Java | Language::Zig
+        )
+    }) {
+        if let Some(name) = blocks::clashes(body, Span::from(body), source) {
+            return Err(Refusal::Declined {
+                detail: format!(
+                    "this body declares its own '{name}', and the code around it uses that name \
+                     too, so the two would collide outside the `if`"
+                ),
+            }
+            .into());
+        }
+    }
 
-    // The block decides what "early exit" means.
-    let exit = early_exit(block, source, language)?;
+    let exit = early_exit(node, source, language)?;
 
-    let negated = negate(parts.condition.text(source), language);
+    let negated = negate(parts.condition, source, language, Place::WholeTest);
     let body = strip_block(parts.consequence, source);
     let indent = crate::edit::line_indent(source, Span::from(node).start);
 
@@ -582,8 +637,8 @@ fn guard_clause(
     let start = Span::from(node).start;
     let header = format!(
         "{}{negated}{}",
-        &source[start..parts.condition.start],
-        &source[parts.condition.end..parts.consequence.start]
+        &source[start..parts.condition.start_byte()],
+        &source[parts.condition.end_byte()..parts.consequence.start]
     );
     let header = header.trim_end();
 
@@ -598,61 +653,89 @@ fn guard_clause(
         _ => format!("{header} {{\n{indent}{unit}{exit};\n{indent}}}\n"),
     };
 
-    // The body loses one level of indentation as it leaves the block.
-    let dedented: Vec<String> = body
-        .text(source)
-        .lines()
-        .skip_while(|l| l.trim().is_empty())
-        .map(|line| {
-            if line.trim().is_empty() {
-                String::new()
-            } else {
-                let stripped = line
-                    .strip_prefix(&format!("{indent}{unit}"))
-                    .unwrap_or_else(|| line.trim_start());
-                format!("{indent}{stripped}")
-            }
-        })
-        .collect();
-    let body_text = dedented
-        .iter()
-        .rev()
-        .skip_while(|l| l.trim().is_empty())
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .cloned()
-        .collect::<Vec<_>>()
-        .join("\n");
-
-    // The guard ends in a newline, so every body line, including the first, needs
-    // the indentation above it.
-    Ok((Span::from(node), format!("{guard}{body_text}")))
+    let body_text = blocks::reindent(parsed, source, body, &indent);
+    Ok((Span::from(node), format!("{guard}{indent}{body_text}")))
 }
 
-/// The statement that exits the block early: `continue` in a loop, `return` in a function.
-fn early_exit(block: Node<'_>, source: &str, language: Language) -> Result<&'static str> {
-    let mut current = block;
+/// How to skip the rest from here, when nothing after the `if` would be missed.
+fn early_exit(node: Node<'_>, source: &str, language: Language) -> Result<&'static str> {
+    let declined = |detail: &str| -> anyhow::Error {
+        Refusal::Declined {
+            detail: detail.to_string(),
+        }
+        .into()
+    };
+    let holds_statements = |kind: &str| is_statement_container(kind) || kind == "do_group";
+    let mut current = node;
+    while current
+        .parent()
+        .is_some_and(|parent| parent.kind() == "expression_statement")
+    {
+        current = current.parent().expect("just checked");
+    }
+    let in_a_shell_branch = |parent: Node<'_>| {
+        language == Language::Bash
+            && (parent.kind() == "if_statement" || parent.kind().ends_with("_clause"))
+    };
+    if !current
+        .parent()
+        .is_some_and(|parent| holds_statements(parent.kind()) || in_a_shell_branch(parent))
+    {
+        return Err(declined("the `if` has no enclosing block"));
+    }
     while let Some(parent) = current.parent() {
         let kind = parent.kind();
-        if kind.contains("for") || kind.contains("while") || kind == "loop_expression" {
-            return Ok("continue");
+        if kind == "async_block" {
+            return Ok("return");
         }
-        if kind.contains("function") || kind.contains("method") || kind.contains("closure") {
+        if holds_statements(kind) || in_a_shell_branch(parent) {
+            let mut next = current.next_named_sibling();
+            while next.is_some_and(|node| node.kind().contains("comment")) {
+                next = next.and_then(|node| node.next_named_sibling());
+            }
+            let last = next.is_none_or(|node| {
+                language == Language::Bash && matches!(node.kind(), "elif_clause" | "else_clause")
+            });
+            if !last {
+                return Err(declined(
+                    "the `if` is not the last statement in its block; returning early would \
+                     skip the statements after it",
+                ));
+            }
+        } else if (kind.contains("for") || kind.contains("while") || kind == "loop_expression")
+            && current.kind() != "else_clause"
+        {
+            return Ok("continue");
+        } else if is_function_definition(kind)
+            || matches!(kind, "lambda_expression" | "closure_expression")
+        {
             if declares_a_return_value(parent, source, language) {
-                return Err(Refusal::Declined {
-                    detail: "this function returns a value, so an early exit needs one too, and \
-                     what to return is not something this can decide"
-                        .to_string(),
-                }
-                .into());
+                return Err(declined(
+                    "this function returns a value, so an early exit needs one too, and \
+                     what to return is not something this can decide",
+                ));
             }
             return Ok("return");
+        } else {
+            let branch = kind.starts_with("if_")
+                || kind == "elif_clause"
+                || kind == "expression_statement"
+                || kind == "else_clause"
+                    && parent
+                        .parent()
+                        .is_some_and(|node| node.kind().starts_with("if_"));
+            if !branch {
+                return Err(declined(
+                    "the code around this `if` decides what runs next, so leaving early could \
+                     skip or repeat it",
+                ));
+            }
         }
         current = parent;
     }
-    // No loop and no function: a bare block, a module body, a shell script.
-    Ok("return")
+    Err(declined(
+        "this `if` is outside any function or loop, so there is nothing to leave early",
+    ))
 }
 
 /// Reports whether this function declares that it returns something.
@@ -678,19 +761,6 @@ fn declares_a_return_value(function: Node<'_>, source: &str, language: Language)
         }
     }
     false
-}
-
-/// The statement a node forms, and the block that statement sits in.
-fn statement_in_block(node: Node<'_>) -> Option<(Node<'_>, Node<'_>)> {
-    let mut current = node;
-    for _ in 0..8 {
-        let parent = current.parent()?;
-        if crate::refactor::is_statement_container(parent.kind()) {
-            return Some((current, parent));
-        }
-        current = parent;
-    }
-    None
 }
 
 /// The innermost `if` construct containing `offset`.
@@ -729,115 +799,181 @@ fn boolean_spelling(language: Language) -> (&'static str, &'static str, &'static
     }
 }
 
-/// Where `needle` sits at the top level of `text`, outside every bracket.
-fn top_level_find(text: &str, needle: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut depth = 0usize;
-    for i in 0..bytes.len() {
-        match bytes[i] {
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            _ if depth == 0 && text[i..].starts_with(needle) => return Some(i),
-            _ => {}
-        }
-    }
-    None
+/// What surrounds an expression about to be negated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    WholeTest,
+    PartOfTest,
+    Value,
 }
 
-/// Negate an expression, simplifying instead of piling up operators.
-fn negate(expression: &str, language: Language) -> String {
-    let trimmed = expression.trim();
-    let (not_token, and_op, or_op) = boolean_spelling(language);
-
-    // A double negative cancels when the `!` covers the whole expression.
-    if split_boolean(trimmed, and_op, or_op).is_none() {
-        if let Some(rest) = trimmed.strip_prefix(not_token) {
-            let inner = rest.trim();
-            return strip_outer_parentheses(inner).to_string();
+/// The expression inside any wrapping parentheses.
+fn bare<'t>(node: Node<'t>, source: &str) -> Node<'t> {
+    let mut node = node;
+    loop {
+        let wrapped = !node.kind().contains("tuple")
+            && !node.kind().contains("generator")
+            && is_parenthesised(Span::from(node).text(source).trim());
+        match named(node).as_slice() {
+            [inner] if wrapped => node = *inner,
+            _ => return node,
         }
     }
+}
 
-    // A comparison flips to its opposite instead of gaining a `!`.
-    if split_boolean(trimmed, and_op, or_op).is_none() {
-        let mut flips: Vec<(&str, &str)> = vec![
-            (" == ", " != "),
-            (" != ", " == "),
-            (" >= ", " < "),
-            (" <= ", " > "),
-            (" > ", " <= "),
-            (" < ", " >= "),
-        ];
-        if language == Language::Python {
-            // Longest first, or ` is ` matches inside ` is not `.
-            flips.splice(
-                0..0,
-                [
-                    (" is not ", " is "),
-                    (" not in ", " in "),
-                    (" is ", " is not "),
-                    (" in ", " not in "),
-                ],
-            );
+fn operands<'t>(node: Node<'t>) -> Option<(Node<'t>, Node<'t>, Node<'t>)> {
+    let mut cursor = node.walk();
+    let parts: Vec<Node<'t>> = node
+        .children(&mut cursor)
+        .filter(|child| !child.kind().contains("comment"))
+        .collect();
+    match parts.as_slice() {
+        [left, op, right] if left.is_named() && !op.is_named() && right.is_named() => {
+            Some((*left, *op, *right))
         }
-        for (from, to) in flips {
-            if let Some(at) = top_level_find(trimmed, from) {
-                return format!("{}{to}{}", &trimmed[..at], &trimmed[at + from.len()..]);
-            }
-        }
+        _ => None,
     }
+}
 
-    // A compound expression needs brackets so the negation binds to all of it.
-    if language != Language::Bash && trimmed.contains(' ') && !is_parenthesised(trimmed) {
-        format!("{not_token}({trimmed})")
+fn boolean_parts<'t>(node: Node<'t>, source: &str) -> Option<(Node<'t>, Node<'t>, Node<'t>)> {
+    operands(node)
+        .filter(|(_, op, _)| matches!(Span::from(*op).text(source), "&&" | "||" | "and" | "or"))
+}
+
+fn compares(node: Node<'_>, source: &str) -> bool {
+    node.kind() == "comparison_operator"
+        || operands(node).is_some_and(|(_, op, _)| {
+            matches!(
+                Span::from(op).text(source),
+                "==" | "!=" | "===" | "!==" | "<" | ">" | "<=" | ">="
+            )
+        })
+}
+
+fn negated_operand<'t>(node: Node<'t>, source: &str, language: Language) -> Option<Node<'t>> {
+    let kind = node.kind();
+    let (not_token, _, _) = boolean_spelling(language);
+    let negates = kind.contains("unary")
+        || matches!(
+            kind,
+            "not_operator" | "error_union_type" | "negated_command"
+        );
+    let spelled = Span::from(node).text(source).starts_with(not_token.trim());
+    (negates && spelled).then(|| named(node).pop()).flatten()
+}
+
+/// Whether the value here only ever decides a branch.
+fn is_tested(node: Node<'_>) -> bool {
+    let mut current = node;
+    while let Some(parent) = current.parent() {
+        let kind = parent.kind();
+        let passes_through = kind.contains("parenthesized")
+            || kind == "boolean_operator"
+            || kind == "not_operator"
+            || operands(parent).is_some_and(|(_, op, _)| matches!(op.kind(), "&&" | "||"));
+        if !passes_through {
+            return parent
+                .child_by_field_name("condition")
+                .is_some_and(|condition| condition.id() == current.id());
+        }
+        current = parent;
+    }
+    false
+}
+
+/// An expression a negation can sit in front of without brackets.
+fn binds_tightly(node: Node<'_>) -> bool {
+    let kind = node.kind();
+    blocks::is_name(kind)
+        || super::evaluation::is_place(kind)
+        || matches!(
+            kind,
+            "call"
+                | "call_expression"
+                | "method_invocation"
+                | "macro_invocation"
+                | "scoped_identifier"
+                | "await_expression"
+                | "true"
+                | "false"
+                | "boolean_literal"
+                | "this"
+                | "self"
+                | "command"
+                | "test_command"
+        )
+}
+
+/// The opposite comparison, where every pair of values gives exactly one of the two.
+fn opposite(node: Node<'_>, source: &str, language: Language) -> Option<String> {
+    let (left, op, right) = operands(node)?;
+    let whole_numbers = language == Language::Rust
+        && [left, right]
+            .iter()
+            .any(|side| side.kind() == "integer_literal");
+    let words: Vec<&str> = Span::from(op).text(source).split_whitespace().collect();
+    let flipped = match words.join(" ").as_str() {
+        "==" => "!=",
+        "!=" => "==",
+        "===" => "!==",
+        "!==" => "===",
+        "is" => "is not",
+        "is not" => "is",
+        "in" => "not in",
+        "not in" => "in",
+        "<" if whole_numbers => ">=",
+        ">=" if whole_numbers => "<",
+        ">" if whole_numbers => "<=",
+        "<=" if whole_numbers => ">",
+        _ => return None,
+    };
+    Some(format!(
+        "{}{flipped}{}",
+        &source[left.start_byte()..op.start_byte()],
+        &source[op.end_byte()..right.end_byte()]
+    ))
+}
+
+/// Negate an expression, simplifying where the result is the same value.
+fn negate(node: Node<'_>, source: &str, language: Language, place: Place) -> String {
+    let node = bare(node, source);
+    let text = Span::from(node).text(source);
+    let (not_token, _, _) = boolean_spelling(language);
+
+    if let Some(operand) = negated_operand(node, source, language) {
+        let inner = bare(operand, source);
+        let always_boolean = !matches!(
+            language,
+            Language::Python | Language::TypeScript | Language::Tsx
+        ) || compares(inner, source)
+            || negated_operand(inner, source, language).is_some();
+        if place == Place::Value && !always_boolean {
+            return format!("{not_token}{text}");
+        }
+        let inner_text = Span::from(inner).text(source);
+        let alone = place == Place::WholeTest
+            || binds_tightly(inner)
+            || compares(inner, source)
+            || negated_operand(inner, source, language).is_some();
+        return if alone {
+            inner_text.to_string()
+        } else {
+            format!("({inner_text})")
+        };
+    }
+    if let Some(flipped) = opposite(node, source, language) {
+        return flipped;
+    }
+    if language == Language::Bash && node.kind() == "list" {
+        return format!("! {{ {text}; }}");
+    }
+    if language == Language::Bash && !text.contains("&&") && !text.contains("||")
+        || binds_tightly(node)
+    {
+        format!("{not_token}{text}")
     } else {
-        format!("{not_token}{trimmed}")
+        format!("{not_token}({text})")
     }
-}
-
-/// Split on the outermost `&&` or `||`, ignoring bracketed sections.
-fn split_boolean<'a>(
-    text: &'a str,
-    and_op: &'static str,
-    or_op: &'static str,
-) -> Option<(&'a str, &'static str, &'a str)> {
-    let bytes = text.as_bytes();
-    let mut depth = 0usize;
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'(' | b'[' => depth += 1,
-            b')' | b']' => depth = depth.saturating_sub(1),
-            _ if depth == 0 => {
-                for op in [and_op, or_op] {
-                    if text[i..].starts_with(op) {
-                        // Word operators must not match inside an identifier.
-                        let alpha = op.chars().all(|c| c.is_alphabetic());
-                        let before_ok = !alpha || i == 0 || !bytes[i - 1].is_ascii_alphanumeric();
-                        let after = i + op.len();
-                        let after_ok =
-                            !alpha || after >= bytes.len() || !bytes[after].is_ascii_alphanumeric();
-                        if before_ok && after_ok {
-                            return Some((&text[..i], op, &text[after..]));
-                        }
-                    }
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
-}
-
-/// Remove one layer of wrapping parentheses from a span.
-fn strip_parentheses(span: Span, source: &str) -> Span {
-    let text = span.text(source);
-    if is_parenthesised(text.trim()) {
-        let lead = text.len() - text.trim_start().len();
-        let trail = text.len() - text.trim_end().len();
-        return Span::new(span.start + lead + 1, span.end - trail - 1);
-    }
-    span
 }
 
 /// The statements inside a block, without its braces.
@@ -874,60 +1010,52 @@ fn is_parenthesised(text: &str) -> bool {
     true
 }
 
-fn strip_outer_parentheses(text: &str) -> &str {
-    if is_parenthesised(text) {
-        text[1..text.len() - 1].trim()
-    } else {
-        text
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn negation_cancels_a_double_negative() {
-        assert_eq!(negate("!ready", Language::Rust), "ready");
-        assert_eq!(negate("!(a && b)", Language::Rust), "a && b");
-        assert_eq!(negate("not ready", Language::Python), "ready");
+    fn opposite_of(expression: &str, language: Language) -> String {
+        let source = match language {
+            Language::Python => format!("if {expression}:\n    pass\n"),
+            _ => format!("fn f() {{ if {expression} {{}} }}\n"),
+        };
+        let parsed = Parsers::new().parse(language, &source).unwrap();
+        let test = blocks::every(parsed.root())
+            .into_iter()
+            .find_map(|node| node.child_by_field_name("condition"))
+            .unwrap();
+        negate(test, &source, language, Place::WholeTest)
     }
 
     #[test]
-    fn negation_flips_a_comparison_rather_than_wrapping_it() {
-        assert_eq!(negate("a == b", Language::Rust), "a != b");
-        assert_eq!(negate("x < y", Language::Rust), "x >= y");
-        assert_eq!(negate("x >= y", Language::Rust), "x < y");
+    fn negation_cancels_a_double_negative() {
+        assert_eq!(opposite_of("!ready", Language::Rust), "ready");
+        assert_eq!(opposite_of("!(a && b)", Language::Rust), "a && b");
+        assert_eq!(opposite_of("not ready", Language::Python), "ready");
+    }
+
+    #[test]
+    fn negation_flips_only_a_comparison_with_one_opposite() {
+        assert_eq!(opposite_of("a == b", Language::Rust), "a != b");
+        assert_eq!(opposite_of("x < 3", Language::Rust), "x >= 3");
+        assert_eq!(opposite_of("x < y", Language::Rust), "!(x < y)");
+        assert_eq!(
+            opposite_of("a < b < c", Language::Python),
+            "not (a < b < c)"
+        );
     }
 
     #[test]
     fn python_negation_uses_python_spelling() {
-        assert_eq!(negate("ready", Language::Python), "not ready");
-        assert_eq!(negate("x is None", Language::Python), "x is not None");
-        assert_eq!(negate("k in d", Language::Python), "k not in d");
+        assert_eq!(opposite_of("ready", Language::Python), "not ready");
+        assert_eq!(opposite_of("x is None", Language::Python), "x is not None");
+        assert_eq!(opposite_of("k in d", Language::Python), "k not in d");
     }
 
     #[test]
     fn negation_brackets_a_compound_expression() {
-        assert_eq!(negate("a && b", Language::Rust), "!(a && b)");
-        assert_eq!(negate("ready", Language::Rust), "!ready");
-    }
-
-    #[test]
-    fn boolean_split_ignores_bracketed_operators() {
-        let (l, op, r) = split_boolean("(a || b) && c", "&&", "||").unwrap();
-        assert_eq!(op, "&&");
-        assert_eq!(l.trim(), "(a || b)");
-        assert_eq!(r.trim(), "c");
-    }
-
-    #[test]
-    fn word_operators_do_not_match_inside_identifiers() {
-        // `android` contains "and" but is one identifier.
-        assert!(split_boolean("android", "and", "or").is_none());
-        let (l, op, _) = split_boolean("a and b", "and", "or").unwrap();
-        assert_eq!(op, "and");
-        assert_eq!(l.trim(), "a");
+        assert_eq!(opposite_of("a && b", Language::Rust), "!(a && b)");
+        assert_eq!(opposite_of("android", Language::Python), "not android");
     }
 
     #[test]

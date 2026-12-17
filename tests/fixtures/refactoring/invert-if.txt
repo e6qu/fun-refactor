@@ -1,0 +1,285 @@
+##### keep | py: plain
+def f(a):
+    <|if|> a:
+        return 1
+    else:
+        return 2
+
+print(f(True), f(False))
+##### keep | py: not a number
+def f(a):
+    <|if|> a < 1:
+        return 'low'
+    else:
+        return 'other'
+
+print(f(0), f(2), f(float('nan')))
+##### keep | py: sets compare in part
+def f(a, b):
+    <|if|> a <= b:
+        return 'inside'
+    else:
+        return 'outside'
+
+print(f({1}, {2}), f({1}, {1, 2}))
+##### keep | py: chained comparison
+def f(a):
+    <|if|> 0 < a < 10:
+        return 'in'
+    else:
+        return 'out'
+
+print(f(-1), f(5), f(11))
+##### keep | py: chained equality
+def f(a, b, c):
+    <|if|> a == b == c:
+        return 'same'
+    else:
+        return 'mixed'
+
+print(f(1, 1, 1), f(1, 2, 2), f(1, 1, 2), f(1, 2, 3))
+##### keep | py: choice in the condition
+def f(a, b):
+    <|if|> a == 1 if b else a == 2:
+        return 'yes'
+    else:
+        return 'no'
+
+print([f(a, b) for a in (1, 2) for b in (True, False)])
+##### keep | py: negated side of an or
+def f(a, b):
+    <|if|> not a or b:
+        return 'yes'
+    else:
+        return 'no'
+
+print([f(a, b) for a in (True, False) for b in (True, False)])
+##### keep | py: operator inside a string
+def f(a):
+    <|if|> a != 'x == y':
+        return 'other'
+    else:
+        return 'same'
+
+print(f('x == y'), f('z'))
+##### keep | py: membership
+def f(a, b):
+    <|if|> a in b:
+        return 'in'
+    else:
+        return 'out'
+
+print(f(1, [1]), f(2, [1]))
+##### keep | ts: plain
+function f(a: boolean) {
+    <|if|> (a) {
+        return 1;
+    } else {
+        return 2;
+    }
+}
+console.log(f(true), f(false));
+##### keep | ts: not a number
+function f(a: number) {
+    <|if|> (a < 1) {
+        return 'low';
+    } else {
+        return 'other';
+    }
+}
+console.log(f(0), f(2), f(NaN));
+##### keep | ts: choice in the condition
+function f(a: number, b: boolean) {
+    <|if|> (a > 1 ? b : !b) {
+        return 'yes';
+    } else {
+        return 'no';
+    }
+}
+console.log(f(1, true), f(1, false), f(2, true), f(2, false));
+##### keep | ts: negated side of a comparison
+function f(a: any, b: any) {
+    <|if|> (!a == b) {
+        return 'yes';
+    } else {
+        return 'no';
+    }
+}
+console.log(f(5, true), f(5, false), f(0, true), f(0, false));
+##### refuse | ts: else holds a loop
+function f(a: boolean) {
+    <|if|> (a) {
+        console.log('yes');
+    } else for (let i = 0; i < 2; i++) {
+        console.log('no', i);
+    }
+}
+f(true);
+f(false);
+##### refuse | ts: else calls with a function
+function f(a: boolean) {
+    <|if|> (a) {
+        console.log('yes');
+    } else [1, 2].forEach((n) => {
+        console.log('no', n);
+    });
+}
+f(true);
+f(false);
+##### keep | go: initializer
+package main
+
+import "fmt"
+
+func f(n int) int {
+	<|if|> m := n * 2; m > 4 {
+		return m
+	} else {
+		return -m
+	}
+}
+
+func main() {
+	fmt.Println(f(1), f(2), f(3))
+}
+##### keep | go: not a number
+package main
+
+import (
+	"fmt"
+	"math"
+)
+
+func f(a float64) string {
+	<|if|> a >= 1 {
+		return "high"
+	} else {
+		return "other"
+	}
+}
+
+func main() {
+	fmt.Println(f(0), f(2), f(math.NaN()))
+}
+##### keep | rs: not a number
+fn f(a: f64, b: f64) -> &'static str {
+    <|if|> a < b {
+        "low"
+    } else {
+        "other"
+    }
+}
+fn main() { println!("{} {} {}", f(0.0, 1.0), f(2.0, 1.0), f(f64::NAN, 1.0)); }
+##### keep | rs: whole number
+fn f(a: i32) -> i32 {
+    <|if|> a > 3 {
+        1
+    } else {
+        2
+    }
+}
+fn main() { println!("{} {} {}", f(2), f(3), f(4)); }
+##### refuse | rs: pattern
+fn f(a: Option<i32>) -> i32 {
+    <|if|> let Some(n) = a {
+        n
+    } else {
+        0
+    }
+}
+fn main() { println!("{} {}", f(Some(3)), f(None)); }
+##### keep | rs: masked bits
+fn f(a: u8) -> i32 {
+    <|if|> a & 1 == 1 && a > 2 {
+        1
+    } else {
+        2
+    }
+}
+fn main() { println!("{} {} {}", f(1), f(2), f(3)); }
+##### keep | java: not a number
+public class Main {
+    static String f(double a) {
+        <|if|> (a < 1) {
+            return "low";
+        } else {
+            return "other";
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(f(0) + f(2) + f(Double.NaN));
+    }
+}
+##### keep | java: choice in the condition
+public class Main {
+    static int f(int a, boolean b) {
+        <|if|> (a == 1 ? b : !b) {
+            return 1;
+        } else {
+            return 2;
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(f(1, true) + " " + f(1, false) + " " + f(2, true) + " " + f(2, false));
+    }
+}
+##### keep | sh: two commands joined
+f() {
+  <|if|> [ "$1" = a ] && [ "$2" = b ]; then
+    echo yes
+  else
+    echo no
+  fi
+}
+f a b
+f a c
+f c b
+f c c
+##### refuse | sh: elif
+f() {
+  <|if|> [ "$1" = a ]; then
+    echo a
+  elif [ "$1" = b ]; then
+    echo b
+  else
+    echo c
+  fi
+}
+f a
+f b
+f c
+##### refuse | go: else if
+package main
+
+import "fmt"
+
+func f(a int) {
+	<|if|> a > 2 {
+		fmt.Println("big")
+	} else if a > 1 {
+		fmt.Println("two")
+	}
+}
+
+func main() {
+	f(1)
+	f(2)
+	f(3)
+}
+##### keep | java: else holds an if
+public class Main {
+    static void f(int a) {
+        <|if|> (a > 2) {
+            System.out.println("big");
+        } else {
+            if (a > 1) {
+                System.out.println("two");
+            }
+        }
+    }
+    public static void main(String[] args) {
+        f(1);
+        f(2);
+        f(3);
+    }
+}
