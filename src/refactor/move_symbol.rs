@@ -11,6 +11,8 @@ use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+mod rust_uses;
+mod safety;
 mod typescript_namespace;
 
 /// A move worked out but not applied.
@@ -112,6 +114,12 @@ pub fn to_file(index: &Index, symbol: SymbolId, destination: &Path) -> Result<Mo
         .into());
     }
 
+    let mut plan = planned(index, sym, destination)?;
+    safety::check(index, sym, destination, &mut plan)?;
+    Ok(plan)
+}
+
+fn planned(index: &Index, sym: &Symbol, destination: &Path) -> Result<MovePlan> {
     match sym.language {
         Language::TypeScript | Language::Tsx | Language::Python => {
             move_by_relative_import(index, sym, destination)
@@ -278,7 +286,7 @@ fn repoint_re_export(
             );
             return Ok(());
         }
-        let module = relative_module(barrel, destination).ok_or_else(|| {
+        let module = script_module(index, barrel, destination).ok_or_else(|| {
             anyhow::anyhow!(
                 "cannot express {} as a module path from {}, so nothing can repoint the \
                  re-export of '{}'",
@@ -291,7 +299,10 @@ fn repoint_re_export(
             barrel.to_path_buf(),
             Edit::new(
                 line,
-                format!("{replacement}export {{ {} }} from '{module}';\n", sym.name),
+                format!(
+                    "{replacement}export {{ {} }} from '{module}';\n",
+                    importable(sym)
+                ),
                 format!("re-export {} from its new home", sym.name),
             ),
         );
@@ -347,7 +358,7 @@ fn repoint_re_export(
         let onward = match barrel == destination {
             true => String::new(),
             false => {
-                let module = relative_module(barrel, destination).ok_or_else(|| {
+                let module = script_module(index, barrel, destination).ok_or_else(|| {
                     anyhow::anyhow!(
                         "cannot express {} as a module path from {}, so nothing can repoint \
                          the re-export of '{}'",
@@ -356,7 +367,7 @@ fn repoint_re_export(
                         sym.name
                     )
                 })?;
-                format!("export {{ {} }} from '{module}';\n", sym.name)
+                format!("export {{ {} }} from '{module}';\n", importable(sym))
             }
         };
 
@@ -440,7 +451,7 @@ fn move_by_relative_import(index: &Index, sym: &Symbol, destination: &Path) -> R
     // Code that moves has to keep working where it lands: it needs whatever it referenced.
     let used = names_used_in(sym.language, &source, removal)?;
     let (carried, imports_the_source_back) =
-        carried_imports(index, sym, destination, &used, &source, &mut plan);
+        carried_imports(index, sym, destination, &used, &source, &mut plan)?;
 
     // Both files would end up importing the other: the source needs the moved symbol back, and
     // the moved symbol needs names the source kept.
@@ -473,8 +484,23 @@ fn move_by_relative_import(index: &Index, sym: &Symbol, destination: &Path) -> R
         exported(sym.language, &moved_text)
     };
     // The imports the moved code needs go where imports go, not immediately above the code.
-    if !carried.is_empty() {
-        let existing = crate::vfs::read_to_string(destination).unwrap_or_default();
+    let (leading, carried): (Vec<&str>, Vec<&str>) = carried
+        .split_inclusive('\n')
+        .partition(|line| line.starts_with("from __future__"));
+    let existing = crate::vfs::read_to_string(destination).unwrap_or_default();
+    if !leading.is_empty() && !existing.contains(leading[0].trim()) {
+        let at = after_the_prologue(&existing);
+        plan.edits.add(
+            destination.to_path_buf(),
+            Edit::new(
+                Span::new(at, at),
+                leading.concat(),
+                format!("how {} reads its annotations", sym.name),
+            ),
+        );
+    }
+    let carried = carried.concat();
+    if !carried.trim().is_empty() {
         let at = import_insertion_point_for(index, destination, &existing);
         plan.edits.add(
             destination.to_path_buf(),
@@ -510,7 +536,7 @@ fn move_by_relative_import(index: &Index, sym: &Symbol, destination: &Path) -> R
             plan.imports_added.push(file.clone());
             continue;
         }
-        let statement = import_statement(sym.language, file, destination, &sym.name)?;
+        let statement = import_statement(index, sym, file, destination)?;
         let target_source = crate::vfs::read_to_string(file).unwrap_or_default();
         let insert = import_insertion_point_for(index, file, &target_source);
         plan.edits.add(
@@ -545,31 +571,20 @@ fn drop_local_import(
             continue;
         }
         // Only the import that names the file the symbol is leaving.
-        if !import_points_at(&import, destination, from) {
+        if index
+            .resolve_import_path(destination, &import.path)
+            .as_deref()
+            != Some(from)
+        {
             continue;
         }
-        let kept: Vec<&crate::model::ImportedName> =
-            import.names.iter().filter(|n| n.local != name).collect();
-        let replacement = match kept.is_empty() {
-            true => String::new(),
-            false => {
-                let spelled: Vec<String> = kept
-                    .iter()
-                    .map(|n| n.span.text(&source).to_string())
-                    .collect();
-                match info.language {
-                    Language::Python => {
-                        format!("from {} import {}\n", import.path, spelled.join(", "))
-                    }
-                    _ => format!(
-                        "import {{ {} }} from '{}';\n",
-                        spelled.join(", "),
-                        import.path
-                    ),
-                }
-            }
+        let rest = without_names(info.language, &import, &import.path, &source, |n| {
+            n.local != name
+        });
+        let (span, replacement) = match rest.is_empty() {
+            true => (whole_lines(&source, import.span), rest),
+            false => (import.span, rest),
         };
-        let span = whole_lines(&source, import.span);
         return Ok(Some(Edit::new(
             span,
             replacement,
@@ -579,21 +594,15 @@ fn drop_local_import(
     Ok(None)
 }
 
-/// Whether an import statement written in `file` names `target`.
-fn import_points_at(import: &ImportStatement, file: &Path, target: &Path) -> bool {
-    repoint(&import.path, file, target)
-        .map(|path| path == import.path)
-        .unwrap_or(false)
-        || import.path.ends_with(&stem(target))
-}
-
-/// Whether `destination` will still import from `from` once `name` stops coming from there.
 fn still_imports_from(index: &Index, destination: &Path, from: &Path, name: &str) -> bool {
     let Some(info) = index.file(destination) else {
         return false;
     };
     import_statements(&info.imports).iter().any(|import| {
-        import_points_at(import, destination, from)
+        index
+            .resolve_import_path(destination, &import.path)
+            .as_deref()
+            == Some(from)
             && import.names.iter().any(|imported| imported.local != name)
     })
 }
@@ -622,6 +631,9 @@ fn names_used_in(
         if node.kind().ends_with("identifier") {
             names.insert(span.text(source).to_string());
         }
+        if language == Language::Rust && node.kind().contains("string") {
+            names.extend(safety::captured_names(span.text(source)));
+        }
         let mut cursor = node.walk();
         stack.extend(node.children(&mut cursor));
     }
@@ -636,9 +648,9 @@ fn carried_imports(
     used: &std::collections::HashSet<String>,
     source: &str,
     plan: &mut MovePlan,
-) -> (String, bool) {
+) -> Result<(String, bool)> {
     let Some(info) = index.file(&sym.file) else {
-        return (String::new(), false);
+        return Ok((String::new(), false));
     };
     let mut statements: Vec<String> = Vec::new();
     // Whether the moved code has to reach back into the file it left, which is one half of an
@@ -696,24 +708,22 @@ fn carried_imports(
             continue;
         }
         match repoint(&statement.path, &sym.file, destination) {
-            Some(path) => statements.push(narrowed_import(
-                sym.language,
-                &statement,
-                used,
-                &path,
-                source,
-            )),
-            None => plan.warnings.push(format!(
-                "the moved code uses `{}`, imported from `{}`; the new file has no way to \
-                 spell that path, so this dropped the import",
-                statement
-                    .names
-                    .iter()
-                    .map(|n| n.local.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                statement.path
-            )),
+            Some(path) => {
+                let keep = |n: &crate::model::ImportedName| used.contains(&n.local);
+                let text = without_names(sym.language, &statement, &path, source, keep);
+                statements.push(format!("{}\n", text.trim_end()));
+            }
+            None => {
+                return Err(Refusal::Declined {
+                    detail: format!(
+                        "the moved code uses an import from `{}`, and {} has no way to spell \
+                         that path",
+                        statement.path,
+                        destination.display()
+                    ),
+                }
+                .into())
+            }
         }
     }
 
@@ -728,8 +738,8 @@ fn carried_imports(
     wanted.dedup_by(|a, b| a.name == b.name);
 
     if !wanted.is_empty() {
-        let names: Vec<String> = wanted.iter().map(|s| s.name.clone()).collect();
-        match back_import(sym.language, destination, &sym.file, &names) {
+        let names: Vec<String> = wanted.iter().map(|s| importable(s)).collect();
+        match back_import(index, sym.language, destination, &sym.file, &names) {
             Some(statement) => {
                 statements.push(statement);
                 for symbol in &wanted {
@@ -749,26 +759,88 @@ fn carried_imports(
     }
 
     if statements.is_empty() {
-        return (String::new(), imports_the_source_back);
+        return Ok((String::new(), imports_the_source_back));
     }
     // `__future__` must be the first statement in the file, so it leads whatever
     // else came along.
     statements.sort_by_key(|s| !s.contains("__future__"));
-    (
+    Ok((
         format!("{}\n", statements.join("")),
         imports_the_source_back,
-    )
+    ))
 }
 
 /// The same module, named from the destination instead of the source.
 fn repoint(path: &str, from: &Path, to: &Path) -> Option<String> {
-    if !path.starts_with('.') {
+    let from_dir = from.parent()?;
+    if !path.starts_with('.') || Some(from_dir) == to.parent() {
         return Some(path.to_string());
     }
-    let from_dir = from.parent()?;
+    if !path.contains('/') {
+        let name = path.trim_start_matches('.');
+        let mut target = from_dir.to_path_buf();
+        for _ in 1..path.len() - name.len() {
+            target.pop();
+        }
+        target.extend(name.split('.').filter(|part| !part.is_empty()));
+        return match name.is_empty() {
+            true => None,
+            false => python_module_path(to, &target.with_extension("py")),
+        };
+    }
     let target = crate::vfs::normalise(from_dir.join(path.trim_start_matches("./")));
-    let stem_holder = target.clone();
-    relative_module(to, &stem_holder.with_extension("ts")).or_else(|| Some(path.to_string()))
+    let (target, extension) = match script_extension(path) {
+        Some(extension) => (target, format!(".{extension}")),
+        None => {
+            let mut whole = target.into_os_string();
+            whole.push(".ts");
+            (PathBuf::from(whole), String::new())
+        }
+    };
+    let module = relative_module(to, &target)?;
+    Some(format!("{module}{extension}"))
+}
+
+fn script_extension(path: &str) -> Option<&str> {
+    let (_, extension) = path.rsplit_once('.')?;
+    ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]
+        .contains(&extension)
+        .then_some(extension)
+}
+
+/// A relative module path, with an extension where this workspace writes one.
+fn script_module(index: &Index, from: &Path, to: &Path) -> Option<String> {
+    let module = relative_module(from, to)?;
+    let style = |file: &Path| {
+        index
+            .file(file)?
+            .imports
+            .iter()
+            .filter(|import| import.path.starts_with('.'))
+            .map(|import| script_extension(&import.path).map(str::to_owned))
+            .next()
+    };
+    let neighbours = || {
+        index
+            .files()
+            .filter(|(_, info)| matches!(info.language, Language::TypeScript | Language::Tsx))
+            .find_map(|(path, _)| style(path))
+    };
+    let written = style(from).or_else(neighbours).flatten();
+    Some(match written {
+        Some(extension) if extension.contains("js") => format!("{module}.js"),
+        Some(_) => format!("{module}.{}", to.extension()?.to_str()?),
+        None => module,
+    })
+}
+
+/// The name as an import list spells it: a type has no value to import.
+fn importable(sym: &Symbol) -> String {
+    let script = matches!(sym.language, Language::TypeScript | Language::Tsx);
+    match sym.kind {
+        SymbolKind::Interface | SymbolKind::TypeAlias if script => format!("type {}", sym.name),
+        _ => sym.name.clone(),
+    }
 }
 
 /// One import statement, with every name it binds.
@@ -807,61 +879,80 @@ fn import_statements(imports: &[crate::model::Import]) -> Vec<ImportStatement> {
     grouped
 }
 
-/// The import as the destination needs it: the new path, and only the names the moved code
-/// uses.
-fn narrowed_import(
+/// An import statement from `path`, with only the listed names that `keep` accepts.
+fn without_names(
     language: Language,
     import: &ImportStatement,
-    used: &std::collections::HashSet<String>,
     path: &str,
     source: &str,
+    keep: impl Fn(&crate::model::ImportedName) -> bool,
 ) -> String {
-    let statement = import.span.text(source);
-    let rewritten = |text: &str| {
-        let replaced = text.replacen(&import.path, path, 1);
-        if replaced.ends_with('\n') {
-            replaced
-        } else {
-            format!("{replaced}\n")
-        }
-    };
-
-    let keep: Vec<&crate::model::ImportedName> = import
+    let text = import.span.text(source).replacen(&import.path, path, 1);
+    let open = import.span.text(source).find('{');
+    let listed: Vec<&crate::model::ImportedName> = import
         .names
         .iter()
-        .filter(|n| used.contains(&n.local))
-        .collect();
-    if keep.is_empty() || keep.len() == import.names.len() {
-        return rewritten(statement);
-    }
-
-    let spelled: Vec<String> = keep
-        .iter()
-        .map(|n| {
-            let written = n.span.text(source);
-            let before = source[..n.span.start].trim_end();
-            if before.ends_with("type") && !written.starts_with("type") {
-                format!("type {written}")
-            } else {
-                written.to_string()
-            }
+        .filter(|n| match language {
+            Language::Python => true,
+            _ => open.is_some_and(|open| n.span.start > import.span.start + open),
         })
         .collect();
-
-    match language {
-        Language::Python => format!("from {path} import {}\n", spelled.join(", ")),
-        _ => format!("import {{ {} }} from '{path}';\n", spelled.join(", ")),
+    let kept: Vec<String> = listed
+        .iter()
+        .filter(|n| keep(n))
+        .map(|n| spelled(n, source))
+        .collect();
+    if kept.len() == listed.len() {
+        return text;
+    }
+    if language == Language::Python {
+        return match kept.is_empty() {
+            true => String::new(),
+            false => format!("from {path} import {}", kept.join(", ")),
+        };
+    }
+    let (Some(open), Some(close)) = (text.find('{'), text.find('}')) else {
+        return text;
+    };
+    let before = &text[..open];
+    let named_first = before.trim_end().trim_end_matches(',');
+    if !kept.is_empty() {
+        format!("{before}{{ {} }}{}", kept.join(", "), &text[close + 1..])
+    } else if matches!(named_first.trim_end(), "import" | "import type") {
+        String::new()
+    } else {
+        format!("{named_first}{}", &text[close + 1..])
     }
 }
 
-/// An import in the destination naming symbols left behind in the source file.
-fn back_import(language: Language, from: &Path, to: &Path, names: &[String]) -> Option<String> {
+fn spelled(name: &crate::model::ImportedName, source: &str) -> String {
+    let whole = match name.is_aliased() {
+        true => format!("{} as {}", name.original, name.local),
+        false => name.original.clone(),
+    };
+    let entry = source[..name.span.start]
+        .rsplit(['{', ','])
+        .next()
+        .unwrap_or_default();
+    match entry.trim_start().starts_with("type ") {
+        true => format!("type {whole}"),
+        false => whole,
+    }
+}
+
+fn back_import(
+    index: &Index,
+    language: Language,
+    from: &Path,
+    to: &Path,
+    names: &[String],
+) -> Option<String> {
     let joined = names.join(", ");
     Some(match language {
         Language::TypeScript | Language::Tsx => {
             format!(
                 "import {{ {joined} }} from '{}';\n",
-                relative_module(from, to)?
+                script_module(index, from, to)?
             )
         }
         Language::Python => {
@@ -920,7 +1011,7 @@ fn repoint_existing_imports(
         return Ok(false);
     };
     let module = match sym.language {
-        Language::TypeScript | Language::Tsx => relative_module(file, destination),
+        Language::TypeScript | Language::Tsx => script_module(index, file, destination),
         Language::Python => python_module_path(file, destination),
         _ => None,
     };
@@ -933,21 +1024,25 @@ fn repoint_existing_imports(
         if index.resolve_import_path(file, &statement.path).as_deref() != Some(sym.file.as_path()) {
             continue;
         }
-        let (moving, staying): (
-            Vec<&crate::model::ImportedName>,
-            Vec<&crate::model::ImportedName>,
-        ) = statement.names.iter().partition(|n| n.original == sym.name);
+        let moving: Vec<&crate::model::ImportedName> = statement
+            .names
+            .iter()
+            .filter(|n| n.original == sym.name)
+            .collect();
         if moving.is_empty() {
             continue;
         }
         let text = statement.span.text(&source);
         let type_import = text.trim_start().starts_with("import type");
-        let moved_line = named_import(sym.language, type_import, &module, &moving);
-        let replacement = match staying.is_empty() {
+        let moved_line = named_import(sym, type_import, &module, &moving);
+        let rest = without_names(sym.language, &statement, &statement.path, &source, |n| {
+            n.original != sym.name
+        });
+        let replacement = match rest.is_empty() {
             true => moved_line,
             false => format!(
-                "{}\n{moved_line}",
-                named_import(sym.language, type_import, &statement.path, &staying)
+                "{rest}\n{}{moved_line}",
+                line_indent(&source, statement.span.start)
             ),
         };
         edits.add(
@@ -1054,20 +1149,26 @@ fn repoint_module_attribute_uses(
 
 /// A named-import statement, each name keeping the alias the source gave it.
 fn named_import(
-    language: Language,
+    sym: &Symbol,
     type_import: bool,
     module: &str,
     names: &[&crate::model::ImportedName],
 ) -> String {
     let list = names
         .iter()
-        .map(|n| match n.local == n.original {
-            true => n.original.clone(),
-            false => format!("{} as {}", n.original, n.local),
+        .map(|n| {
+            let name = match type_import {
+                true => n.original.clone(),
+                false => importable(sym),
+            };
+            match n.is_aliased() {
+                true => format!("{name} as {}", n.local),
+                false => name,
+            }
         })
         .collect::<Vec<_>>()
         .join(", ");
-    match language {
+    match sym.language {
         Language::Python => format!("from {module} import {list}"),
         _ => {
             let modifier = if type_import { "type " } else { "" };
@@ -1076,7 +1177,8 @@ fn named_import(
     }
 }
 
-fn import_statement(language: Language, from: &Path, to: &Path, name: &str) -> Result<String> {
+fn import_statement(index: &Index, sym: &Symbol, from: &Path, to: &Path) -> Result<String> {
+    let name = importable(sym);
     let unresolvable = || {
         anyhow::anyhow!(
             "cannot express {} as a module path from {}, so nothing can spell the \
@@ -1086,9 +1188,9 @@ fn import_statement(language: Language, from: &Path, to: &Path, name: &str) -> R
             name
         )
     };
-    Ok(match language {
+    Ok(match sym.language {
         Language::TypeScript | Language::Tsx => {
-            let module = relative_module(from, to).ok_or_else(unresolvable)?;
+            let module = script_module(index, from, to).ok_or_else(unresolvable)?;
             format!("import {{ {name} }} from '{module}';\n")
         }
         // Python spells a relative module with dots, not slashes.
@@ -1205,8 +1307,14 @@ fn import_insertion_point_for(index: &Index, file: &Path, source: &str) -> usize
     let Some(info) = index.file(file) else {
         return import_insertion_point(source);
     };
-    let Some(end) = info.imports.iter().map(|i| i.span.end).max() else {
-        return import_insertion_point(source);
+    let outermost = info
+        .imports
+        .iter()
+        .filter(|i| i.span.start == 0 || source[..i.span.start].ends_with('\n'))
+        .map(|i| i.span.end)
+        .max();
+    let Some(end) = outermost else {
+        return after_the_prologue(source);
     };
     // Just past the line the last import ends on.
     match source[end..].find('\n') {
@@ -1501,9 +1609,42 @@ fn move_rust(index: &Index, sym: &Symbol, destination: &Path) -> Result<MovePlan
         plan.imports_added.push(file.clone());
     }
 
+    carry_rust_uses(
+        sym,
+        destination,
+        removal,
+        (&from_module, &to_module),
+        &mut plan,
+    );
     warn_about_carried_imports(index, sym, destination, removal, &source, &mut plan);
     carry_defined_dependencies(index, sym, destination, removal, &source, &mut plan);
     Ok(plan)
+}
+
+fn carry_rust_uses(
+    sym: &Symbol,
+    destination: &Path,
+    removal: Span,
+    (from, to): (&CrateModule, &CrateModule),
+    plan: &mut MovePlan,
+) {
+    let Some(code) = safety::Code::read(&sym.file, Language::Rust) else {
+        return;
+    };
+    let landing = safety::Code::read(destination, Language::Rust);
+    let lines = rust_uses::carried(&code, from, landing.as_ref(), to, removal);
+    if lines.is_empty() {
+        return;
+    }
+    let at = landing.as_ref().map_or(0, rust_uses::insertion_point);
+    plan.edits.add(
+        destination.to_path_buf(),
+        Edit::new(
+            Span::new(at, at),
+            lines,
+            format!("what {} needs where it lands", sym.name),
+        ),
+    );
 }
 
 /// Where a Rust file sits in its crate.
@@ -1902,23 +2043,8 @@ fn list_entry_span(source: &str, name: Span) -> Span {
 
 /// Where a new `use` should go: after the file's header and any existing `use` lines.
 fn rust_use_insertion_point(source: &str) -> usize {
-    let mut offset = 0;
-    let mut point = 0;
-    for line in source.split_inclusive('\n') {
-        let trimmed = line.trim_start();
-        let is_prelude = trimmed.starts_with("//!")
-            || trimmed.starts_with("#![")
-            || trimmed.starts_with("use ")
-            || trimmed.starts_with("pub use ")
-            || trimmed.starts_with("extern crate ");
-        if is_prelude {
-            point = offset + line.len();
-        } else if !trimmed.is_empty() {
-            break;
-        }
-        offset += line.len();
-    }
-    point
+    safety::Code::parse(Path::new(""), Language::Rust, source.to_owned())
+        .map_or(0, |code| rust_uses::insertion_point(&code))
 }
 
 /// Widen a removal to swallow the attributes and doc comments written directly above
@@ -4103,7 +4229,7 @@ fn warn_about_carried_imports(
             let destination_has = index
                 .file(destination)
                 .is_some_and(|d| d.imports.iter().any(|i| i.path == import.path));
-            if !destination_has {
+            if !destination_has && sym.language != Language::Rust {
                 plan.warnings.push(format!(
                     "the moved code uses '{}' from '{}', which {} does not import",
                     name,
