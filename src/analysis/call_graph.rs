@@ -37,7 +37,6 @@ pub enum EdgeOrigin {
     /// A function assigned to the name the call goes through: `Held { run: candidate }` and,
     /// elsewhere, `(h.run)()`.
     FunctionValue,
-    /// The caller names the function without calling it, as in `map(double, items)`.
     FunctionReference,
 }
 
@@ -2547,7 +2546,6 @@ pub fn called_indirectly(index: &Index) -> HashSet<SymbolId> {
     found
 }
 
-/// The language calls this where the source writes no call: `__len__`, a Rust `Drop`.
 fn runs_without_a_call(index: &Index, symbol: &Symbol, source: &str) -> bool {
     let start = symbol.full_span.start.min(source.len());
     let Some(before) = source.get(..start) else {
