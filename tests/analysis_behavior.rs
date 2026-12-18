@@ -47,12 +47,13 @@ fn output(command: &mut Command) -> String {
 
 fn run(dir: &Path, language: &str, file: &str) -> String {
     let program = dir.join("built-program");
-    let build = |compiler: &str, args: &[&str]| {
+    let build = |compiler: &str, args: &[&str], target: &str| {
         output(
             Command::new(compiler)
                 .args(args)
                 .arg("-o")
                 .arg(&program)
+                .arg(target)
                 .current_dir(dir),
         );
         let printed = output(Command::new(&program).current_dir(dir));
@@ -68,8 +69,8 @@ fn run(dir: &Path, language: &str, file: &str) -> String {
         ),
         "ts" => output(Command::new("node").arg(file).current_dir(dir)),
         "java" => output(Command::new("java").arg(file).current_dir(dir)),
-        "go" => build("go", &["build", "."]),
-        "rs" => build("rustc", &["--edition", "2021", "-A", "warnings", file]),
+        "go" => build("go", &["build"], "."),
+        "rs" => build("rustc", &["--edition", "2021", "-A", "warnings"], file),
         other => panic!("no runtime for {other}"),
     }
 }
