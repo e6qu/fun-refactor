@@ -283,6 +283,7 @@ pub enum SparedReason {
     StructuresProse,
     /// A tool writes its file: `package-lock.json`, `go.sum`.
     Generated,
+    LookedUpAtRunTime,
 }
 
 /// [`find_unused`]'s answer with its reasoning attached.
@@ -315,6 +316,11 @@ impl UnusedReport {
             SparedReason::DeclaredUnused => {
                 "its name begins with an underscore, which says the author meant it to \
                  go unused"
+                    .to_string()
+            }
+            SparedReason::LookedUpAtRunTime => {
+                "its file looks declarations up by a name built at run time, so a call may \
+                 reach it that no source line spells"
                     .to_string()
             }
             SparedReason::NoAddressToReferenceIt => {
@@ -446,9 +452,11 @@ pub fn find_unused_report_with_graph(
         .filter(|s| s.exported)
         .map(|s| s.id)
         .collect();
-    let mut api_roots = entrypoints.to_vec();
+    let mut loaded = entrypoints.to_vec();
+    loaded.extend(crate::analysis::call_graph::run_on_load(index));
+    let mut api_roots = loaded.clone();
     api_roots.extend(exported_roots);
-    let reachable_from_entrypoints = call_graph.reachable_from(entrypoints);
+    let reachable_from_entrypoints = call_graph.reachable_from(&loaded);
     let reachable = call_graph.reachable_from(&api_roots);
 
     // Some kinds appear in several places and remain one thing.
@@ -507,6 +515,7 @@ pub fn find_unused_report_with_graph(
     }
 
     let named_in_a_string = names_in_string_literals(index);
+    let looked_up_by_name = files_that_look_names_up(index);
 
     // A class whose methods are entry points stays reachable, whatever calls them.
     let mut holds_an_entrypoint: HashSet<SymbolId> = HashSet::new();
@@ -537,7 +546,7 @@ pub fn find_unused_report_with_graph(
     let (reachable_directly, dead_cycles_directly) = if call_graph.hierarchy_edge_count() == 0 {
         (reachable.clone(), dead_cycles.clone())
     } else {
-        let direct = call_graph.reachable_from_resolved(entrypoints);
+        let direct = call_graph.reachable_from_resolved(&loaded);
         let cycles = dead_reference_cycles(index, &direct);
         (direct, cycles)
     };
@@ -581,6 +590,12 @@ pub fn find_unused_report_with_graph(
                 report
                     .spared
                     .push((symbol.id, SparedReason::DeclaredUnused));
+                continue;
+            }
+            if looked_up_by_name.contains(&symbol.file) {
+                report
+                    .spared
+                    .push((symbol.id, SparedReason::LookedUpAtRunTime));
                 continue;
             }
             if called_ambiguously.contains(&symbol.name) {
@@ -733,6 +748,30 @@ fn names_in_string_literals(index: &Index) -> HashSet<String> {
         }
     }
     names
+}
+
+fn files_that_look_names_up(index: &Index) -> HashSet<PathBuf> {
+    let lookups: &[&str] = &[
+        "globals()",
+        "locals()",
+        "vars()",
+        "getMethod",
+        "getDeclaredMethod",
+    ];
+    index
+        .files()
+        .filter(|(_, info)| {
+            matches!(
+                info.language,
+                crate::lang::Language::Python | crate::lang::Language::Java
+            )
+        })
+        .filter(|(path, _)| {
+            crate::vfs::read_to_string(path)
+                .is_ok_and(|source| lookups.iter().any(|lookup| source.contains(lookup)))
+        })
+        .map(|(path, _)| path.clone())
+        .collect()
 }
 
 /// Members of reference cycles that nothing outside the cycle can reach.

@@ -59,11 +59,13 @@ impl CallGraph {
                 "line":position.as_ref().map(|p| p.line), "column":position.as_ref().map(|p| p.col),
                 "spans":spans, "source_available":source.is_some()})
         };
+        let indirect = super::called_indirectly(index);
         let nodes: Vec<_> = self.nodes().into_iter().filter_map(|id| index.symbol(id))
             .map(|symbol| {
                 let location = site(&symbol.file, symbol.name_span.start);
                 json!({"id":symbol.id, "name":symbol.qualified_name(), "file":relative(&symbol.file),
                     "line":location["line"], "kind":symbol.kind,
+                    "called_indirectly":indirect.contains(&symbol.id),
                     "name_span":symbol.name_span, "definition_span":symbol.full_span})
             }).collect();
         let edges: Vec<_> = self

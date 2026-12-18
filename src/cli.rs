@@ -6796,7 +6796,8 @@ fn cmd_entrypoints(
 
     if unreachable {
         let graph = build_call_graph(cli, &index);
-        let seeds: Vec<_> = entries.iter().map(|e| e.symbol).collect();
+        let mut seeds: Vec<_> = entries.iter().map(|e| e.symbol).collect();
+        seeds.extend(crate::analysis::call_graph::called_indirectly(&index));
         let reachable = graph.reachable_from(&seeds);
         let orphans: Vec<_> = crate::analysis::call_graph::callables(&index)
             .into_iter()
@@ -6826,9 +6827,10 @@ fn cmd_entrypoints(
             println!(
                 "\nNote: reachability follows resolved call edges plus class-hierarchy \
                  dispatch, so it counts a method that a trait object or an interface \
-                 value reaches. It misses a function held in a map or a struct field, \
-                 and a name assembled at runtime. This list can still name a function \
-                 that something calls."
+                 value reaches. It also counts what a file runs as it loads, a function \
+                 named without a call, and a method the language calls by itself. It \
+                 misses a name assembled at runtime, so this list can still name a \
+                 function that something calls."
             );
         }
         return Ok(());

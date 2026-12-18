@@ -2,7 +2,7 @@
 
 use crate::index::Index;
 use crate::lang::Language;
-use crate::model::{Confidence, ReferenceKind, Symbol, SymbolId, SymbolKind};
+use crate::model::{Confidence, Reference, ReferenceKind, Symbol, SymbolId, SymbolKind};
 use crate::parse::Parsers;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
@@ -37,6 +37,8 @@ pub enum EdgeOrigin {
     /// A function assigned to the name the call goes through: `Held { run: candidate }` and,
     /// elsewhere, `(h.run)()`.
     FunctionValue,
+    /// The caller names the function without calling it, as in `map(double, items)`.
+    FunctionReference,
 }
 
 impl EdgeOrigin {
@@ -45,6 +47,7 @@ impl EdgeOrigin {
             EdgeOrigin::Resolved => "resolved",
             EdgeOrigin::Hierarchy(basis) => basis.as_str(),
             EdgeOrigin::FunctionValue => "function-value",
+            EdgeOrigin::FunctionReference => "function-reference",
         }
     }
 
@@ -161,7 +164,7 @@ impl CallGraph {
     #[cfg(feature = "cli")]
     pub fn build_cached(index: &Index, cache: &crate::cache::Cache) -> Self {
         crate::capabilities::record_workspace(crate::capabilities::Capability::CallGraph, index);
-        if let Some(key) = index.workspace_cache_key("call-graph-v1") {
+        if let Some(key) = index.workspace_cache_key("call-graph-v2") {
             if let Some(snapshot) = cache.get_analysis::<CallGraphSnapshot>(&key) {
                 if let Some(graph) = Self::from_snapshot(index, snapshot) {
                     return graph;
@@ -342,8 +345,36 @@ impl CallGraph {
         }
 
         cg.add_function_value_edges(index, hierarchy, &mut edges);
+        cg.add_function_reference_edges(index, &mut edges);
         cg.add_dispatch_edges(index, hierarchy, &mut seen_sites, &mut edges);
         cg
+    }
+
+    fn add_function_reference_edges(
+        &mut self,
+        index: &Index,
+        edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
+    ) {
+        for (reference, callee) in function_references(index) {
+            let at = reference.span.start;
+            let Some(caller) = enclosing_callable(index, &reference.file, at) else {
+                continue;
+            };
+            if !edges.insert((caller, callee, at)) {
+                continue;
+            }
+            let (from, to) = (self.node_for(caller), self.node_for(callee));
+            self.graph.add_edge(
+                from,
+                to,
+                CallEdge {
+                    offset: at,
+                    file: reference.file.clone(),
+                    confidence: reference.confidence,
+                    origin: EdgeOrigin::FunctionReference,
+                },
+            );
+        }
     }
 
     /// Follow a call that goes through a name to the functions put behind that name.
@@ -2440,6 +2471,144 @@ fn arity(node: Node) -> usize {
         }
     }
     count
+}
+
+fn function_references(index: &Index) -> Vec<(&Reference, SymbolId)> {
+    let mut sources: HashMap<&Path, String> = HashMap::new();
+    let mut found = Vec::new();
+    for reference in &index.references {
+        let names_a_value = matches!(
+            reference.kind,
+            ReferenceKind::Identifier | ReferenceKind::Field
+        );
+        let target = reference.target.filter(|_| names_a_value);
+        let Some(callee) = target.and_then(|id| index.symbol(id)) else {
+            continue;
+        };
+        let declares_it = reference.file == callee.file && reference.span == callee.name_span;
+        if !callee.kind.is_callable() || declares_it {
+            continue;
+        }
+        let source = sources
+            .entry(reference.file.as_path())
+            .or_insert_with(|| crate::vfs::read_to_string(&reference.file).unwrap_or_default());
+        let before = source.get(..reference.span.start).unwrap_or_default();
+        let line = source[before.rfind('\n').map_or(0, |n| n + 1)..]
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim_start();
+        let imports = ["import ", "from ", "use ", "pub use ", "pub(crate) use "]
+            .iter()
+            .any(|word| line.starts_with(word))
+            || (line.starts_with("export ") && line.contains(" from "));
+        if !imports {
+            found.push((reference, callee.id));
+        }
+    }
+    found
+}
+
+pub fn run_on_load(index: &Index) -> HashSet<SymbolId> {
+    let outside = |reference: &Reference| {
+        enclosing_callable(index, &reference.file, reference.span.start).is_none()
+    };
+    let mut found: HashSet<SymbolId> = function_references(index)
+        .into_iter()
+        .filter(|(reference, _)| outside(reference))
+        .map(|(_, callee)| callee)
+        .collect();
+    for reference in &index.references {
+        let target = reference.target.and_then(|id| index.symbol(id));
+        let called = reference.kind == ReferenceKind::Call && outside(reference);
+        if let Some(callee) = target.filter(|s| called && s.kind.is_callable()) {
+            found.insert(callee.id);
+        }
+    }
+    found
+}
+
+pub fn called_indirectly(index: &Index) -> HashSet<SymbolId> {
+    let mut found = run_on_load(index);
+    found.extend(
+        function_references(index)
+            .into_iter()
+            .map(|(_, callee)| callee),
+    );
+    let mut sources: HashMap<&Path, String> = HashMap::new();
+    for symbol in callables(index) {
+        let source = sources
+            .entry(symbol.file.as_path())
+            .or_insert_with(|| crate::vfs::read_to_string(&symbol.file).unwrap_or_default());
+        if runs_without_a_call(index, symbol, source) {
+            found.insert(symbol.id);
+        }
+    }
+    found
+}
+
+/// The language calls this where the source writes no call: `__len__`, a Rust `Drop`.
+fn runs_without_a_call(index: &Index, symbol: &Symbol, source: &str) -> bool {
+    let start = symbol.full_span.start.min(source.len());
+    let Some(before) = source.get(..start) else {
+        return false;
+    };
+    let line = before.rfind('\n').map_or(0, |n| n + 1);
+    let indent = before.len() - line;
+    let above = || {
+        before[..line]
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|text| !text.is_empty())
+    };
+    let name = symbol.name.as_str();
+    match symbol.language {
+        Language::Python => {
+            let special = name.starts_with("__") && name.ends_with("__");
+            special
+                || before[line..].trim_start().starts_with('@')
+                || above().is_some_and(|text| text.starts_with('@'))
+        }
+        Language::TypeScript | Language::Tsx => {
+            let written = source
+                .get(start..symbol.name_span.start)
+                .unwrap_or_default();
+            name == "constructor" || written.split_whitespace().any(|w| w == "get" || w == "set")
+        }
+        Language::Go => name == "init",
+        Language::Java => {
+            let marked = source
+                .get(start..symbol.name_span.start)
+                .unwrap_or_default();
+            let overrides = marked.contains("@Override")
+                || above().is_some_and(|text| text.starts_with("@Override"));
+            let declared_here = index
+                .find_symbols(name, None)
+                .iter()
+                .any(|other| other.id != symbol.id && other.kind == SymbolKind::Method);
+            overrides && !declared_here
+        }
+        Language::Rust => {
+            let header = before.lines().rev().find(|text| {
+                let depth = text.len() - text.trim_start().len();
+                depth < indent && text.trim_start().starts_with("impl")
+            });
+            let named = header
+                .and_then(|text| text.split_once(" for "))
+                .map(|(named, _)| {
+                    let named = named.rsplit([' ', ':']).next().unwrap_or(named);
+                    named.split('<').next().unwrap_or(named).to_owned()
+                });
+            named.is_some_and(|named| {
+                !index
+                    .find_symbols(&named, None)
+                    .iter()
+                    .any(|s| s.kind == SymbolKind::Trait)
+            })
+        }
+        _ => false,
+    }
 }
 
 /// Symbols that are callable, for reporting.

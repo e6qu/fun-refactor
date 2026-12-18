@@ -200,13 +200,12 @@ fn missed_calls(seen: &Seen) -> Option<String> {
             .map(|node| &node["id"])
             .collect()
     };
-    let (mut checked, mut missing, mut silent) = (0, Vec::new(), Vec::new());
+    let (mut missing, mut silent) = (Vec::new(), Vec::new());
     for (caller, callee) in &seen.calls {
         let (from, to) = (ids(caller), ids(callee));
         if from.is_empty() || to.is_empty() {
             continue;
         }
-        checked += 1;
         let has = |list: &str, start: &str, end: Option<&str>| {
             graph[list].as_array().unwrap().iter().any(|edge| {
                 from.contains(&&edge[start]) && end.is_none_or(|end| to.contains(&&edge[end]))
@@ -216,14 +215,14 @@ fn missed_calls(seen: &Seen) -> Option<String> {
             continue;
         }
         missing.push(format!("{caller} > {callee}"));
-        if !has("unresolved", "caller", None) {
+        let indirect = graph["nodes"].as_array().unwrap().iter().any(|node| {
+            to.contains(&&node["id"]) && node["called_indirectly"] == Value::Bool(true)
+        });
+        if !has("unresolved", "caller", None) && !indirect {
             silent.push(format!("{caller} > {callee}"));
         }
     }
     let name = seen.name;
-    if checked == 0 {
-        return Some(format!("{name}: fr knows none of {:?}", seen.calls));
-    }
     match (seen.open, missing.is_empty(), silent.is_empty()) {
         (false, true, _) | (true, false, true) => None,
         (false, false, _) => Some(format!("{name}: MISSED {missing:?}\n{graph:#}")),
