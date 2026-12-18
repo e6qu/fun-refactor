@@ -6799,9 +6799,10 @@ fn cmd_entrypoints(
         let mut seeds: Vec<_> = entries.iter().map(|e| e.symbol).collect();
         seeds.extend(crate::analysis::call_graph::called_indirectly(&index));
         let reachable = graph.reachable_from(&seeds);
+        let looked_up = crate::refactor::delete::files_that_look_names_up(&index);
         let orphans: Vec<_> = crate::analysis::call_graph::callables(&index)
             .into_iter()
-            .filter(|s| !reachable.contains(&s.id))
+            .filter(|s| !reachable.contains(&s.id) && !looked_up.contains(&s.file))
             .collect();
 
         if cli.json {

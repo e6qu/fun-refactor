@@ -750,13 +750,14 @@ fn names_in_string_literals(index: &Index) -> HashSet<String> {
     names
 }
 
-fn files_that_look_names_up(index: &Index) -> HashSet<PathBuf> {
+pub(crate) fn files_that_look_names_up(index: &Index) -> HashSet<PathBuf> {
     let lookups: &[&str] = &[
         "globals()",
         "locals()",
         "vars()",
-        "getMethod",
-        "getDeclaredMethod",
+        "getattr(",
+        "getMethod(",
+        "getDeclaredMethod(",
     ];
     index
         .files()
