@@ -930,6 +930,11 @@ impl<'a> Evaluation<'a> {
 
     /// Where code other than the declaration gives `name` a value.
     pub(crate) fn changed_at(&self, name: &str, declaration: Option<Span>) -> Option<usize> {
+        self.changes(name, declaration).into_iter().next()
+    }
+
+    pub(crate) fn changes(&self, name: &str, declaration: Option<Span>) -> Vec<usize> {
+        let mut found = Vec::new();
         let mut stack = vec![self.parsed.root()];
         while let Some(node) = stack.pop() {
             stack.extend(children(node).into_iter().map(|(_, child)| child));
@@ -950,10 +955,31 @@ impl<'a> Evaluation<'a> {
                 around = self.function_around(function);
             }
             if !declares_it && !local {
-                return Some(node.start_byte());
+                found.push(node.start_byte());
             }
         }
-        None
+        found
+    }
+
+    pub(crate) fn acts(&self, node: Node<'_>) -> bool {
+        let found = self.effects(node);
+        found.runs || found.writes
+    }
+
+    /// The first place loading this file does more than declare names and their values.
+    pub(crate) fn acts_on_load(&self) -> Option<usize> {
+        children(self.parsed.root())
+            .into_iter()
+            .map(|(_, node)| node)
+            .find(|node| {
+                let inner = node.named_child(0).unwrap_or(*node);
+                let sets_a_name = inner.kind().contains("assignment")
+                    && bound_side(inner).is_some_and(|bound| !self.binds_a_place(bound));
+                let declares = node.kind().contains("declaration")
+                    || node.kind() == "export_statement" && inner.kind().contains("declaration");
+                !sets_a_name && !declares && self.statement_runs(*node)
+            })
+            .map(|node| node.start_byte())
     }
 
     /// Whether loading this file as a module runs code beyond declaring names.

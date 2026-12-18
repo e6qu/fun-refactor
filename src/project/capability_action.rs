@@ -213,7 +213,8 @@ impl Project<'_> {
                     parameter("template")?,
                 )?;
                 result.report["planner"] = json!({"scope":"workspace-language","matches":plan.matches.len(),
-                    "skipped_with_comments":plan.skipped_with_comments});
+                    "skipped_with_comments":plan.skipped_with_comments,
+                    "skipped_with_calls":plan.skipped_with_calls});
                 result.edits = plan.edits;
             }
             C::RemoveFlag => {

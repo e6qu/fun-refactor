@@ -127,7 +127,9 @@ impl Capability {
                 | C::InlineCall
                 | C::MicroRewrites
                 | C::OrganizeImports
-                | C::RemoveFlag => Some(IndependentCheck {
+                | C::RemoveFlag
+                | C::MoveToFile
+                | C::Restructure => Some(IndependentCheck {
                     target: "tests/refactoring_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Rust, Java and shell programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
                 }),

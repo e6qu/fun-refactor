@@ -47,7 +47,10 @@ fn cases(command: &'static [&'static str], text: &'static str) -> Vec<Case> {
         .skip(1)
         .map(|entry| {
             let (title, source) = entry.split_once('\n').unwrap();
-            let (expect, name) = title.split_once(" | ").unwrap();
+            let mut title = title.split(" | ");
+            let (expect, name) = (title.next().unwrap(), title.next().unwrap());
+            let rest = title.next().into_iter().flat_map(|rest| rest.split(" => "));
+            let command: Vec<&'static str> = command.iter().copied().chain(rest).collect();
             let file = match name.split(':').next().unwrap() {
                 "py" => "a.py",
                 "ts" => "a.ts",
@@ -55,6 +58,8 @@ fn cases(command: &'static [&'static str], text: &'static str) -> Vec<Case> {
                 "rs" => "a.rs",
                 "sh" => "a.sh",
                 "java" => "Main.java",
+                "crate" => "src/main.rs",
+                "module" => "main.go",
                 other => panic!("no language named {other}"),
             };
             let expect = match expect {
@@ -62,7 +67,7 @@ fn cases(command: &'static [&'static str], text: &'static str) -> Vec<Case> {
                 "refuse" => Refuse,
                 other => panic!("no expectation named {other}"),
             };
-            case(name, file, command, expect, source)
+            case(name, file, command.leak(), expect, source)
         })
         .collect()
 }
@@ -88,7 +93,7 @@ fn finish(command: &mut Command) -> Option<Output> {
 fn run(dir: &Path, file: &str) -> String {
     let built = tempfile::tempdir().unwrap();
     let program = built.path().join("program");
-    let compile = |compiler: &str, args: &[&str]| {
+    let compile = |compiler: &str, args: &[&str], file: &str| {
         let compiled = Command::new(compiler)
             .args(args)
             .arg("-o")
@@ -109,10 +114,13 @@ fn run(dir: &Path, file: &str) -> String {
         "ts" => (Command::new("node"), None),
         "java" => (Command::new("java"), None),
         "sh" => (Command::new("bash"), None),
-        "go" => (Command::new(&program), compile("go", &["build"])),
+        "go" if dir.join("go.mod").exists() => {
+            (Command::new(&program), compile("go", &["build"], "."))
+        }
+        "go" => (Command::new(&program), compile("go", &["build"], file)),
         "rs" => (
             Command::new(&program),
-            compile("rustc", &["--edition", "2021", "-A", "warnings"]),
+            compile("rustc", &["--edition", "2021", "-A", "warnings"], file),
         ),
         other => panic!("no runtime for {other}"),
     };
@@ -146,35 +154,46 @@ fn position(source: &str, at: usize) -> String {
 }
 
 fn written(root: &Path) -> String {
-    let mut files: Vec<_> = std::fs::read_dir(root)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.is_file())
-        .collect();
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
     files.sort();
     files
         .iter()
         .map(|path| {
-            let name = path.file_name().unwrap().to_string_lossy();
+            let name = path.strip_prefix(root).unwrap().display();
             format!("\n=== {name}\n{}", std::fs::read_to_string(path).unwrap())
         })
         .collect()
 }
 
 fn failure(case: &Case) -> Option<String> {
-    let start = case.source.find("<|").unwrap_or(0);
-    let source = case.source.replacen("<|", "", 1);
-    let end = source.find("|>").unwrap_or(0);
-    let source = source.replacen("|>", "", 1);
-
     let dir = tempfile::tempdir().unwrap();
-    let mut parts = source.split("\n=== ");
-    std::fs::write(dir.path().join(case.file), parts.next().unwrap()).unwrap();
-    for part in parts {
-        let (name, text) = part.split_once('\n').unwrap();
-        std::fs::write(dir.path().join(name), text).unwrap();
+    let mut marked = (case.file, "1:1".to_owned(), "1:1".to_owned());
+    for (n, part) in case.source.split("\n=== ").enumerate() {
+        let (name, text) = match n {
+            0 => (case.file, part),
+            _ => part.split_once('\n').unwrap(),
+        };
+        let plain = text.replacen("<|", "", 1);
+        if let Some(start) = text.find("<|") {
+            let end = plain.find("|>").unwrap_or(0);
+            let plain = plain.replacen("|>", "", 1);
+            marked = (name, position(&plain, start), position(&plain, end));
+        }
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, plain.replacen("|>", "", 1)).unwrap();
     }
-    let selected = source;
     let source = written(dir.path());
     let before = run(dir.path(), case.file);
     assert!(
@@ -183,8 +202,9 @@ fn failure(case: &Case) -> Option<String> {
         case.name
     );
 
-    let at = format!("{}:{}", case.file, position(&selected, start));
-    let range = format!("{at}-{}", position(&selected, end));
+    let (file, start, end) = marked;
+    let at = format!("{file}:{start}");
+    let range = format!("{at}-{end}");
     let answer = Command::new(env!("CARGO_BIN_EXE_fr"))
         .args(["--no-cache", "-C"])
         .arg(dir.path())
@@ -192,6 +212,13 @@ fn failure(case: &Case) -> Option<String> {
             "@" => at.as_str(),
             "@@" => range.as_str(),
             "@file" => case.file,
+            "@lang" => match case.file.rsplit('.').next().unwrap() {
+                "py" => "python",
+                "ts" => "typescript",
+                "rs" => "rust",
+                "sh" => "bash",
+                other => other,
+            },
             other => other,
         }))
         .arg("--write")
@@ -211,7 +238,8 @@ fn failure(case: &Case) -> Option<String> {
             .then(|| format!("{}: refused a safe edit: {said}", case.name));
     }
     if after_source == source {
-        let nothing_to_do = case.command[0] == "imports" && case.expect == Refuse;
+        let may_do_nothing = matches!(case.command[0], "imports" | "restructure");
+        let nothing_to_do = may_do_nothing && case.expect == Refuse;
         return (!nothing_to_do)
             .then(|| format!("{}: reported success and changed nothing", case.name));
     }
@@ -524,5 +552,21 @@ fn removing_a_false_flag_preserves_behavior() {
     check(&cases(
         &["remove-flag", "FLAG", "--value", "false"],
         include_str!("fixtures/refactoring/flag-false.txt"),
+    ));
+}
+
+#[test]
+fn moving_a_declaration_preserves_behavior() {
+    check(&cases(
+        &["move", "@"],
+        include_str!("fixtures/refactoring/move.txt"),
+    ));
+}
+
+#[test]
+fn restructuring_preserves_behavior() {
+    check(&cases(
+        &["restructure", "--lang", "@lang"],
+        include_str!("fixtures/refactoring/restructure.txt"),
     ));
 }

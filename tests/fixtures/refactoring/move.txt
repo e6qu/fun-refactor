@@ -1,0 +1,1191 @@
+##### keep | py: plain function | b.py
+def <|double|>(n):
+    return n * 2
+
+print(double(4))
+=== b.py
+LIMIT = 3
+##### keep | py: new file | b.py
+import os
+
+def <|name|>(path):
+    return os.path.basename(path)
+
+print(name('/x/y'), os.sep)
+##### keep | py: another reader | b.py
+import c
+
+def <|double|>(n):
+    return n * 2
+
+if __name__ == '__main__':
+    print(double(4), c.four())
+=== b.py
+LIMIT = 3
+=== c.py
+def four():
+    from a import double
+    return double(2)
+##### keep | py: cached function | b.py
+import functools
+
+@functools.lru_cache
+def <|double|>(n):
+    return n * 2
+
+print(double(4), double(4))
+##### keep | py: text with margins | b.py
+def <|text|>():
+    return """one
+  two
+      three"""
+
+print(text())
+##### keep | py: import inside a function | b.py
+def <|double|>(n):
+    return n * 2
+
+def show():
+    import os
+    if os.sep:
+        return double(1)
+
+print(show())
+##### keep | py: destination imports inside a function | b.py
+import json
+
+def <|text|>(n):
+    return json.dumps(n)
+
+print(text([1]))
+=== b.py
+def other():
+    import os
+    if os.sep:
+        return 1
+##### keep | py: import kept for a type checker | b.py
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from decimal import Decimal
+
+def <|double|>(n):
+    return n * 2
+
+print(double(4))
+##### keep | py: renamed on import | b.py
+import c
+
+def <|double|>(n):
+    return n * 2
+
+if __name__ == '__main__':
+    print(c.four())
+=== c.py
+def four():
+    from a import double as twice
+    return twice(2)
+##### keep | py: plain constant | b.py
+<|LIMIT|> = 3
+
+print(LIMIT + 1)
+##### keep | py: class | b.py
+class <|Box|>:
+    size = 2
+
+    def area(self):
+        return self.size * self.size
+
+print(Box().area())
+##### keep | py: moved to the file that reads it | b.py
+import b
+
+print(b.show())
+=== b.py
+from c import double
+
+def show():
+    return double(3)
+=== c.py
+def <|double|>(n):
+    return n * 2
+##### refuse | py: name used while the destination loads | b.py
+import b
+
+print(b.start)
+=== b.py
+from c import double
+
+start = double(2)
+=== c.py
+def <|double|>(n):
+    return n * 2
+##### refuse | py: name used by a script before its last line | a.py
+from c import double
+
+def main():
+    print(double(2))
+
+if __name__ == '__main__':
+    main()
+=== c.py
+def <|double|>(n):
+    return n * 2
+##### keep | py: one of two names imported inside a function | b.py
+import c
+
+LIMIT = 3
+
+def <|double|>(n):
+    return n * 2
+
+if __name__ == '__main__':
+    print(c.four())
+=== c.py
+def four():
+    from a import LIMIT, double
+    return double(LIMIT)
+##### keep | py: needs one of two renamed imports | b.py
+from c import LIMIT as most, sep as slash
+
+def <|show|>(n):
+    return str(n) + slash
+
+print(show(4), most)
+=== c.py
+LIMIT = 3
+sep = '/'
+##### keep | py: future import with others in the destination | b.py
+from __future__ import annotations
+import json
+
+def <|text|>(n: Missing):
+    return json.dumps(n)
+
+print(text([1]), text.__annotations__)
+=== b.py
+"""Words."""
+import os
+
+def other():
+    return os.sep
+##### keep | py: future import already there | b.py
+from __future__ import annotations
+
+def <|text|>(n: Missing):
+    return str(n)
+
+print(text([1]), text.__annotations__)
+=== b.py
+from __future__ import annotations
+import os
+
+def other():
+    return os.sep
+##### refuse | py: changes a global | b.py
+count = 0
+
+def <|bump|>():
+    global count
+    count += 1
+
+bump()
+bump()
+print(count)
+##### refuse | py: reads a changing global | b.py
+count = 0
+
+def <|show|>():
+    return count
+
+count = 5
+print(show())
+##### refuse | py: variable changed later | b.py
+import b
+import c
+
+c.bump()
+print(b.show())
+=== b.py
+def show():
+    from c import count
+    return count
+=== c.py
+<|count|> = 0
+
+def bump():
+    global count
+    count += 1
+##### refuse | py: value that runs code | b.py
+def say(n):
+    print(n)
+    return n
+
+say(1)
+<|second|> = say(2)
+say(3)
+print(second)
+##### refuse | py: default that runs code | b.py
+def say(n):
+    print(n)
+    return n
+
+say(1)
+def <|show|>(n=say(2)):
+    return n
+say(3)
+print(show())
+##### refuse | py: decorator that registers | b.py
+known = []
+
+def register(f):
+    known.append(f.__name__)
+    print('registered', f.__name__)
+    return f
+
+print('first')
+@register
+def <|run|>():
+    return 1
+
+print(known)
+##### refuse | py: reads its own file name | b.py
+import os
+
+def <|where|>():
+    return os.path.basename(__file__)
+
+print(where())
+##### refuse | py: reads its own module name | b.py
+def <|where|>():
+    return __name__
+
+print(where())
+##### refuse | py: name already in the destination | b.py
+import b
+
+def <|double|>(n):
+    return n * 2
+
+print(double(1), b.double(1))
+=== b.py
+def double(n):
+    return n * 3
+##### refuse | py: helper hidden by the destination | b.py
+import b
+
+def helper():
+    return 'a'
+
+def <|show|>():
+    return helper()
+
+print(show(), b.helper())
+=== b.py
+def helper():
+    return 'b'
+##### refuse | py: import hidden by the destination | b.py
+import b
+from math import floor
+
+def <|show|>(n):
+    return floor(n)
+
+print(show(1.5), b.floor)
+=== b.py
+floor = 'ground'
+##### refuse | py: either of two definitions | b.py
+import sys
+
+if sys.maxsize > 1:
+    def <|show|>():
+        return 'big'
+else:
+    def show():
+        return 'small'
+
+print(show())
+##### refuse | py: defined twice | b.py
+def <|show|>():
+    return 'first'
+
+print(show())
+
+def show():
+    return 'second'
+
+print(show())
+##### refuse | py: name replaced later | b.py
+def <|show|>():
+    return 'first'
+
+print(show())
+show = lambda: 'second'
+print(show())
+##### refuse | py: name replaced from another file | b.py
+import c
+
+def <|show|>():
+    return 'first'
+
+def both():
+    return show()
+
+if __name__ == '__main__':
+    print(c.swapped())
+=== c.py
+def swapped():
+    import a
+    a.show = lambda: 'second'
+    return a.both()
+##### refuse | py: destination prints when it loads | b.py
+def <|double|>(n):
+    return n * 2
+
+print(double(2))
+=== b.py
+print('b loaded')
+##### refuse | py: circle through a third file | b.py
+import sys
+sys.modules['a'] = sys.modules['__main__']
+
+def <|double|>(n):
+    return n * 2
+
+LIMIT = 3
+print(double(2))
+=== b.py
+import c
+=== c.py
+from a import LIMIT
+##### refuse | py: listed for star readers | b.py
+import c
+
+__all__ = ['double']
+
+def <|double|>(n):
+    return n * 2
+
+if __name__ == '__main__':
+    print(c.four())
+=== c.py
+from d import four
+=== d.py
+def four():
+    import a
+    return [getattr(a, name)(2) for name in a.__all__][0]
+##### keep | ts: plain function | b.ts
+import { sep } from './c.ts';
+
+function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(double(4), sep);
+=== b.ts
+export const LIMIT = 3;
+=== c.ts
+export const sep = '/';
+##### keep | ts: reader in another file | b.ts
+import { four } from './c.ts';
+
+export function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(four());
+=== c.ts
+import { double } from './a.ts';
+
+export function four() {
+  return double(2);
+}
+##### keep | ts: needs a helper | b.ts
+import { sep } from './c.ts';
+
+const LIMIT = 3;
+
+function <|show|>(n: number) {
+  return n + LIMIT + sep;
+}
+
+console.log(show(4));
+=== c.ts
+export const sep = '/';
+##### keep | ts: type | b.ts
+import { sep } from './c.ts';
+
+interface <|Shape|> {
+  size: number;
+}
+
+function area(shape: Shape) {
+  return shape.size;
+}
+
+console.log(area({ size: 2 }), sep);
+=== c.ts
+export const sep = '/';
+##### keep | ts: needs a type | b.ts
+import { sep } from './c.ts';
+
+interface Shape {
+  size: number;
+}
+
+function <|area|>(shape: Shape) {
+  return shape.size;
+}
+
+console.log(area({ size: 2 }), sep);
+=== c.ts
+export const sep = '/';
+##### keep | ts: arrow function | b.ts
+import { sep } from './c.ts';
+
+const <|double|> = (n: number) => n * 2;
+
+console.log(double(4), sep);
+=== c.ts
+export const sep = '/';
+##### keep | ts: needs one of two renamed imports | b.ts
+import { LIMIT as most, sep as slash } from './c.ts';
+
+function <|show|>(n: number) {
+  return n + slash;
+}
+
+console.log(show(4), most);
+=== c.ts
+export const LIMIT = 3;
+export const sep = '/';
+##### refuse | ts: value from a file that needs it back | b.ts
+import { sep } from './c.ts';
+
+const LIMIT = 3;
+const <|most|> = LIMIT * 2;
+
+console.log(most, sep);
+=== c.ts
+export const sep = '/';
+##### keep | ts: one name of two imported | b.ts
+import { show } from './c.ts';
+
+export const LIMIT = 3;
+export function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(show());
+=== c.ts
+import { LIMIT, double } from './a.ts';
+
+export function show() {
+  return double(LIMIT);
+}
+##### keep | ts: beside a default import | b.ts
+import { show } from './c.ts';
+
+export default function start() {
+  return 1;
+}
+export function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(show());
+=== c.ts
+import start, { double } from './a.ts';
+
+export function show() {
+  return double(start());
+}
+##### keep | ts: carries a default import | b.ts
+import start, { LIMIT } from './c.ts';
+
+function <|show|>() {
+  return start() + 1;
+}
+
+console.log(show(), LIMIT);
+=== c.ts
+export const LIMIT = 3;
+export default function start() {
+  return 1;
+}
+##### refuse | ts: default export | b.ts
+import { show } from './c.ts';
+
+export default function <|start|>() {
+  return 1;
+}
+
+console.log(show());
+=== c.ts
+import begin from './a.ts';
+
+export function show() {
+  return begin();
+}
+##### refuse | ts: variable changed later | b.ts
+let <|count|> = 0;
+
+function bump() {
+  count += 1;
+}
+
+bump();
+console.log(count);
+##### refuse | ts: changes a variable left behind | b.ts
+let count = 0;
+
+function <|bump|>() {
+  count += 1;
+}
+
+bump();
+console.log(count);
+##### refuse | ts: value that runs code | b.ts
+function say(n: number) {
+  console.log(n);
+  return n;
+}
+
+say(1);
+const <|second|> = say(2);
+console.log(second);
+##### refuse | ts: one of two declared together | b.ts
+const <|one|> = 1, two = 2;
+
+console.log(one, two);
+##### refuse | ts: reads its own address | b.ts
+function <|where|>() {
+  return import.meta.url.split('/').pop();
+}
+
+console.log(where());
+##### refuse | ts: name already in the destination | b.ts
+import { twice } from './b.ts';
+
+function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(double(1), twice(1));
+=== b.ts
+function double(n: number) {
+  return n * 3;
+}
+
+export const twice = (n: number) => double(n);
+##### refuse | ts: helper hidden by the destination | b.ts
+import { other } from './b.ts';
+
+function helper() {
+  return 'a';
+}
+
+function <|show|>() {
+  return helper();
+}
+
+console.log(show(), other());
+=== b.ts
+function helper() {
+  return 'b';
+}
+
+export const other = () => helper();
+##### refuse | ts: destination prints when it loads | b.ts
+function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(double(2));
+=== b.ts
+console.log('b loaded');
+##### refuse | ts: reached through the whole module | b.ts
+import { show } from './c.ts';
+
+export function <|double|>(n: number) {
+  return n * 2;
+}
+
+console.log(show());
+=== c.ts
+import * as a from './a.ts';
+
+export function show() {
+  return ['double'].map((name) => (a as any)[name](2))[0];
+}
+##### keep | crate: plain function | src/b.rs
+mod b;
+
+pub fn <|double|>(n: i32) -> i32 {
+    n * 2
+}
+
+fn main() {
+    println!("{} {}", double(4), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: needs a helper | src/b.rs
+mod b;
+
+const LIMIT: i32 = 3;
+
+fn helper(n: i32) -> i32 {
+    n + LIMIT
+}
+
+pub fn <|show|>(n: i32) -> i32 {
+    helper(n) + LIMIT
+}
+
+fn main() {
+    println!("{} {}", show(4), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: needs an import | src/b.rs
+mod b;
+
+use std::collections::BTreeMap;
+
+pub fn <|count|>(text: &str) -> BTreeMap<char, usize> {
+    let mut found = BTreeMap::new();
+    for c in text.chars() {
+        *found.entry(c).or_insert(0) += 1;
+    }
+    found
+}
+
+fn main() {
+    println!("{:?} {}", count("abca"), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: name inside a message | src/b.rs
+mod b;
+
+const LIMIT: i32 = 3;
+
+pub fn <|show|>() -> String {
+    format!("{LIMIT}")
+}
+
+fn main() {
+    println!("{} {}", show(), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: needs a trait | src/b.rs
+mod b;
+
+use std::fmt::Write;
+
+pub fn <|show|>(n: i32) -> String {
+    let mut out = String::new();
+    write!(out, "{n}").unwrap();
+    out.write_char('!').unwrap();
+    out
+}
+
+fn main() {
+    println!("{} {}", show(4), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: destination with a long import | src/b.rs
+mod b;
+
+const LIMIT: i32 = 3;
+
+pub fn <|show|>(n: i32) -> i32 {
+    n + LIMIT
+}
+
+fn main() {
+    println!("{} {:?}", show(4), b::both());
+}
+=== src/b.rs
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
+
+pub fn both() -> (BTreeMap<i32, i32>, BTreeSet<i32>) {
+    (BTreeMap::new(), BTreeSet::new())
+}
+##### refuse | crate: type with methods left behind | src/b.rs
+mod b;
+
+pub struct <|Counter|> {
+    n: i32,
+}
+
+impl Counter {
+    fn next(&mut self) -> i32 {
+        self.n += 1;
+        self.n
+    }
+}
+
+fn main() {
+    let mut counter = Counter { n: b::one() };
+    println!("{}", counter.next());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### refuse | crate: type with a private field | src/b.rs
+mod b;
+
+pub struct <|Point|> {
+    x: i32,
+}
+
+fn main() {
+    println!("{}", Point { x: b::one() }.x);
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | crate: path that starts here | src/b.rs
+mod b;
+
+pub fn helper() -> i32 {
+    2
+}
+
+pub fn <|show|>() -> i32 {
+    self::helper()
+}
+
+fn main() {
+    println!("{} {}", show(), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### refuse | crate: name already in the destination | src/b.rs
+mod b;
+
+pub fn <|one|>() -> i32 {
+    2
+}
+
+fn main() {
+    println!("{} {}", one(), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### refuse | crate: helper hidden by the destination | src/b.rs
+mod b;
+
+pub fn helper() -> i32 {
+    2
+}
+
+pub fn <|show|>() -> i32 {
+    helper()
+}
+
+fn main() {
+    println!("{} {}", show(), b::one());
+}
+=== src/b.rs
+fn helper() -> i32 {
+    1
+}
+
+pub fn one() -> i32 {
+    helper()
+}
+##### refuse | crate: reads its own module name | src/b.rs
+mod b;
+
+pub fn <|show|>() -> &'static str {
+    module_path!()
+}
+
+fn main() {
+    println!("{} {}", show(), b::one());
+}
+=== src/b.rs
+pub fn one() -> i32 {
+    1
+}
+##### keep | module: same package | b.go
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+func <|loud|>(s string) string {
+	return strings.ToUpper(s)
+}
+
+func main() {
+	fmt.Println(loud("a"), one())
+}
+=== b.go
+package main
+
+func one() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### keep | module: new file in the package | b.go
+package main
+
+import "fmt"
+
+func <|show|>(n int) string {
+	return fmt.Sprint(n)
+}
+
+func main() {
+	fmt.Println(show(1))
+}
+=== go.mod
+module example
+
+go 1.21
+##### keep | module: another package | b/b.go
+package main
+
+import "fmt"
+
+func <|Double|>(n int) int {
+	return n * 2
+}
+
+func main() {
+	fmt.Println(Double(4))
+}
+=== b/b.go
+package b
+
+func One() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: package name hidden by a local | b/b.go
+package main
+
+import "fmt"
+
+func <|Double|>(n int) int {
+	return n * 2
+}
+
+func main() {
+	b := 4
+	fmt.Println(Double(b))
+}
+=== b/b.go
+package b
+
+func One() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: needs the main package | b/b.go
+package main
+
+import "fmt"
+
+func Helper(n int) int {
+	return n + 1
+}
+
+func <|Double|>(n int) int {
+	return Helper(n) * 2
+}
+
+func main() {
+	fmt.Println(Double(4))
+}
+=== b/b.go
+package b
+
+func One() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: type with methods left behind | b/b.go
+package main
+
+import "fmt"
+
+type <|Point|> struct {
+	X int
+}
+
+func (p Point) Twice() int {
+	return p.X * 2
+}
+
+func main() {
+	fmt.Println(Point{X: 2}.Twice())
+}
+=== b/b.go
+package b
+
+func One() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: value that runs code | z.go
+package main
+
+import "fmt"
+
+func say(n int) int {
+	fmt.Println(n)
+	return n
+}
+
+var <|first|> = say(1)
+
+func main() {
+	fmt.Println(first + second)
+}
+=== n.go
+package main
+
+var second = say(2)
+=== z.go
+package main
+
+func one() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: one of a numbered group | b.go
+package main
+
+import "fmt"
+
+const (
+	zero = iota
+	<|one|>
+	two
+)
+
+func main() {
+	fmt.Println(zero, one, two)
+}
+=== b.go
+package main
+
+func three() int {
+	return 3
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: file left out of the build | b_test.go
+package main
+
+import "fmt"
+
+func <|double|>(n int) int {
+	return n * 2
+}
+
+func main() {
+	fmt.Println(double(4))
+}
+=== b_test.go
+package main
+
+func one() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: file with a build condition | b.go
+package main
+
+import "fmt"
+
+func <|double|>(n int) int {
+	return n * 2
+}
+
+func main() {
+	fmt.Println(double(4))
+}
+=== b.go
+//go:build never
+
+package main
+
+func one() int {
+	return 1
+}
+=== go.mod
+module example
+
+go 1.21
+##### refuse | module: import name taken in the destination | b.go
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+func <|loud|>(s string) string {
+	return strings.ToUpper(s)
+}
+
+func main() {
+	fmt.Println(loud("a"), one())
+}
+=== b.go
+package main
+
+import strings "strconv"
+
+func one() string {
+	return strings.Itoa(1)
+}
+=== go.mod
+module example
+
+go 1.21
+##### keep | sh: plain function | b.sh
+#!/bin/bash
+<|double|>() {
+  echo $(($1 * 2))
+}
+
+double 4
+=== b.sh
+one() {
+  echo 1
+}
+##### keep | sh: new file | b.sh
+#!/bin/bash
+set -e
+<|double|>() {
+  echo $(($1 * 2))
+}
+
+double 4
+##### keep | sh: text with margins | b.sh
+#!/bin/bash
+<|text|>() {
+  cat <<END
+one
+   two
+END
+}
+
+text
+##### refuse | sh: destination prints when it runs | b.sh
+#!/bin/bash
+<|double|>() {
+  echo $(($1 * 2))
+}
+
+double 4
+=== b.sh
+echo 'b loaded'
+##### refuse | sh: destination sets a variable | b.sh
+#!/bin/bash
+<|double|>() {
+  echo $(($1 * 2))
+}
+
+limit=${limit:-3}
+double "$limit"
+=== b.sh
+limit=9
+##### refuse | sh: defined twice | b.sh
+#!/bin/bash
+show() {
+  echo first
+}
+show
+<|show|>() {
+  echo second
+}
+show
+##### refuse | sh: reads its own file name | b.sh
+#!/bin/bash
+<|where|>() {
+  echo "${BASH_SOURCE[0]}"
+}
+
+where
+##### refuse | sh: destination hides another function | b.sh
+#!/bin/bash
+source ./c.sh
+<|double|>() {
+  echo $(($1 * 2))
+}
+
+double 4
+other
+=== b.sh
+other() {
+  echo b
+}
+=== c.sh
+other() {
+  echo c
+}
+##### refuse | sh: destination changes directory | b.sh
+#!/bin/bash
+<|here|>() {
+  pwd
+}
+
+here
+=== b.sh
+one() {
+  echo 1
+}
+cd /

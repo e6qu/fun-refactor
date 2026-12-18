@@ -132,11 +132,11 @@ fn f(items: &[Item]) {
         "a.rs",
         src,
         "println!(\"item {} of {}\", $A, $B)",
-        "tracing::info!(\"item {} of {}\", $B, $A)",
+        "tracing::info!(\"item {} of {}\", $A, $B)",
     );
     assert_eq!(n, 1);
     assert!(
-        out.contains("tracing::info!(\"item {} of {}\", items.len(), item.name())"),
+        out.contains("tracing::info!(\"item {} of {}\", item.name(), items.len())"),
         "{out}"
     );
 }

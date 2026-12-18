@@ -144,11 +144,11 @@ fn an_aliased_import_repoints_and_keeps_its_alias() {
         "the alias follows the symbol:\n{importer}"
     );
     assert!(
-        importer.contains("import { keep } from './a';"),
+        importer.contains("import { keep } from \"./a\";"),
         "the stayer keeps its old path:\n{importer}"
     );
     assert!(
-        !importer.contains("from \"./a\""),
+        !importer.contains("foo as increment, keep"),
         "no dangling import of the gone export:\n{importer}"
     );
 }

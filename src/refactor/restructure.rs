@@ -1,6 +1,7 @@
 //! Pattern-based restructuring: rewrite code matching a shape.
 
-use super::Refusal;
+use super::evaluation::Evaluation;
+use super::{is_function_definition, Refusal};
 use crate::edit::{Edit, EditSet};
 use crate::index::Index;
 use crate::lang::Language;
@@ -22,6 +23,9 @@ pub struct RestructurePlan {
     pub matches: Vec<(PathBuf, String)>,
     /// Sites the pattern matched and the rewrite left alone: file and byte offset.
     pub skipped_with_comments: Vec<(PathBuf, usize)>,
+    /// Sites where the template would run a captured call at another time, or another number
+    /// of times: file and byte offset.
+    pub skipped_with_calls: Vec<(PathBuf, usize)>,
 }
 
 /// Where this pattern matches, rewriting nothing.
@@ -121,16 +125,19 @@ pub fn apply(
     }
 
     let groups = crate::refactor::inline::groups_with_parentheses(language);
-    // Bracket a metavariable only where the template binds it more tightly than the pattern
-    // already did.
-    let tight = match groups {
-        true => {
-            let by_template = tightly_bound_metavariables(&parsers, language, template);
-            let by_pattern = tightly_bound_metavariables(&parsers, language, pattern);
-            by_template.difference(&by_pattern).cloned().collect()
-        }
-        false => HashSet::new(),
-    };
+    let before = placements(&parsers, language, pattern);
+    let after = placements(&parsers, language, template);
+    // Bracket a metavariable only where the template binds it in a way the pattern did not.
+    let tight: HashSet<String> = after
+        .iter()
+        .filter(|place| groups && place.held_by.is_some())
+        .filter(|place| {
+            !before
+                .iter()
+                .any(|other| other.name == place.name && other.held_by == place.held_by)
+        })
+        .map(|place| place.name.clone())
+        .collect();
     let template_binds = groups && template_is_an_operator_expression(&parsers, language, template);
 
     // One fragment can be more than one shape in one language, and only the target says which.
@@ -161,14 +168,26 @@ pub fn apply(
                     continue;
                 }
                 let mut replacement = substitute(template, &site.bindings, &tight);
-                // The match sat where a call sat, and the replacement is an operator
-                // expression.
-                if template_binds && matched_in_a_tight_place(&parsed, span) {
-                    replacement = format!("({replacement})");
-                }
                 // Skip a rewrite that changes nothing, and one that moves only whitespace.
                 if same_but_for_layout(&replacement, span.text(&source)) {
                     continue;
+                }
+                let evaluation = Evaluation::new(&parsed, &source, language);
+                if runs_differently(&evaluation, &parsed, &source, &site, &before, &after) {
+                    into.skipped_with_calls.push((path.clone(), span.start));
+                    if !site.tokens {
+                        into.structural += 1;
+                        hit = hit.min(shape);
+                    }
+                    continue;
+                }
+                let held = match site.tokens {
+                    true => beside_an_operator(&source, span),
+                    false => matched_in_a_tight_place(&parsed, span),
+                };
+                let a_body = replacement.starts_with('{') && is_an_arrow_body(&parsed, span);
+                if template_binds && held || a_body {
+                    replacement = format!("({replacement})");
                 }
                 into.matches
                     .push((path.clone(), span.text(&source).to_string()));
@@ -190,7 +209,9 @@ pub fn apply(
         .position(|shape| shape.structural > 0)
         .or_else(|| {
             found.iter().position(|shape| {
-                !shape.matches.is_empty() || !shape.skipped_with_comments.is_empty()
+                !shape.matches.is_empty()
+                    || !shape.skipped_with_comments.is_empty()
+                    || !shape.skipped_with_calls.is_empty()
             })
         });
     let chosen = match chosen {
@@ -206,6 +227,7 @@ pub fn apply(
         edits: chosen.edits,
         matches: chosen.matches,
         skipped_with_comments: chosen.skipped_with_comments,
+        skipped_with_calls: chosen.skipped_with_calls,
     })
 }
 
@@ -215,17 +237,140 @@ struct Found {
     edits: EditSet,
     matches: Vec<(PathBuf, String)>,
     skipped_with_comments: Vec<(PathBuf, usize)>,
+    skipped_with_calls: Vec<(PathBuf, usize)>,
     /// How many of those sites were nodes rather than runs of macro tokens.
     structural: usize,
 }
 
-/// Reports whether the matched span sits as an operand of something that binds.
-fn matched_in_a_tight_place(parsed: &Parsed, span: Span) -> bool {
-    parsed
+fn node_over<'t>(parsed: &'t Parsed, span: Span) -> Option<Node<'t>> {
+    let mut node = parsed
         .root()
-        .descendant_for_byte_range(span.start, span.end)
-        .and_then(|node| node.parent())
-        .is_some_and(|parent| binds_its_operands(parent.kind()))
+        .descendant_for_byte_range(span.start, span.end)?;
+    while let Some(parent) = node.parent().filter(|p| Span::from(*p) == span) {
+        node = parent;
+    }
+    Some(node)
+}
+
+fn matched_in_a_tight_place(parsed: &Parsed, span: Span) -> bool {
+    node_over(parsed, span).is_some_and(|node| holder(node, "").is_some())
+}
+
+fn is_an_arrow_body(parsed: &Parsed, span: Span) -> bool {
+    node_over(parsed, span)
+        .and_then(|node| Some((node, node.parent()?)))
+        .is_some_and(|(node, parent)| {
+            parent.kind() == "arrow_function" && parent.child_by_field_name("body") == Some(node)
+        })
+}
+
+fn beside_an_operator(source: &str, span: Span) -> bool {
+    let before = source[..span.start].trim_end().chars().next_back();
+    let after = source[span.end..].trim_start().chars().next();
+    !matches!(before, Some('(' | '[' | '{' | ',' | ';'))
+        || !matches!(after, Some(')' | ']' | '}' | ',' | ';'))
+}
+
+struct Placement {
+    name: String,
+    /// The operator that holds it, and which operand it is.
+    held_by: Option<String>,
+    argument: bool,
+    /// Whether the code around it can skip it or run it later.
+    lazy: bool,
+}
+
+fn placements(parsers: &Parsers, language: Language, text: &str) -> Vec<Placement> {
+    let encoded = encode_metavariables(text);
+    let Ok(shapes) = fragment_shapes(parsers, language, &encoded, text) else {
+        return Vec::new();
+    };
+    let Some(compiled) = shapes.first().and_then(Shape::compile) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    let mut waiting = vec![(compiled.root, false)];
+    while let Some((node, lazy)) = waiting.pop() {
+        if let Some(meta) = metavariable(node, compiled.source) {
+            let parent = node.parent().map_or("", |parent| parent.kind());
+            found.push((
+                node.start_byte(),
+                Placement {
+                    name: meta.name,
+                    held_by: holder(node, compiled.source),
+                    argument: parent.contains("argument"),
+                    lazy,
+                },
+            ));
+            continue;
+        }
+        let mut cursor = node.walk();
+        for (nth, child) in node.named_children(&mut cursor).enumerate() {
+            waiting.push((child, lazy || is_lazy(node, nth)));
+        }
+    }
+    found.sort_by_key(|(at, _)| *at);
+    found.into_iter().map(|(_, place)| place).collect()
+}
+
+/// Whether evaluating `node` can leave out its `nth` part, or put it off.
+fn is_lazy(node: Node<'_>, nth: usize) -> bool {
+    let kind = node.kind();
+    if is_function_definition(kind) || kind == "lambda" || kind.contains("closure") {
+        return true;
+    }
+    if kind == "conditional_expression" {
+        let python = node.child_by_field_name("condition").is_none();
+        return nth != usize::from(python);
+    }
+    let mut cursor = node.walk();
+    let short = node
+        .children(&mut cursor)
+        .any(|child| matches!(child.kind(), "and" | "or" | "&&" | "||" | "??"));
+    nth > 0 && (short || kind == "ternary_expression")
+}
+
+fn runs_differently(
+    evaluation: &Evaluation<'_>,
+    parsed: &Parsed,
+    source: &str,
+    site: &Match,
+    before: &[Placement],
+    after: &[Placement],
+) -> bool {
+    let acting: HashSet<&str> = site
+        .bound
+        .iter()
+        .filter(|(_, span)| match site.tokens {
+            true => span.text(source).contains(['(', '=', '!']),
+            false => node_over(parsed, *span).is_some_and(|node| evaluation.acts(node)),
+        })
+        .map(|(name, _)| name.as_str())
+        .collect();
+    let spread = site.bound.iter().any(|(name, span)| {
+        let only_an_argument = node_over(parsed, *span).is_some_and(|node| {
+            node.kind().contains("splat")
+                || node.kind().contains("spread")
+                || node.kind() == "keyword_argument"
+        });
+        only_an_argument
+            && after
+                .iter()
+                .any(|place| place.name == *name && !place.argument)
+    });
+    let order = |places: &[Placement]| -> Vec<(String, bool)> {
+        places
+            .iter()
+            .filter(|place| acting.contains(place.name.as_str()))
+            .map(|place| (place.name.clone(), place.lazy))
+            .collect()
+    };
+    // Leaving a capture out of the template asks for it to go.
+    let kept: Vec<(String, bool)> = order(before)
+        .into_iter()
+        .filter(|(name, _)| after.iter().any(|place| place.name == *name))
+        .collect();
+    spread || kept != order(after)
 }
 
 /// A compiled pattern: the fragment's node, its source text, and whether the wrapper
@@ -484,7 +629,12 @@ fn fragment_root<'a>(parsed: &'a Parsed, offset: usize, len: usize) -> Option<No
         if node.start_byte() < span.start {
             return named.iter().find(|c| c.start_byte() == span.start).copied();
         }
+        let mut cursor = node.walk();
+        let spells_more = node
+            .children(&mut cursor)
+            .any(|child| !child.is_named() && !matches!(child.kind(), ";" | "\n" | ""));
         let only_child = named.len() == 1
+            && !spells_more
             && named[0].start_byte() == node.start_byte()
             && (Span::from(named[0]) == Span::from(node) || node.kind().contains("statement"));
         if !only_child {
@@ -577,6 +727,7 @@ struct Match {
     /// Whether this site is a run of macro tokens rather than a node.
     tokens: bool,
     bindings: HashMap<String, String>,
+    bound: Vec<(String, Span)>,
     /// Comments inside the match that no metavariable binding carries over.
     stranded_comments: Vec<Span>,
 }
@@ -606,6 +757,7 @@ fn find_matches(parsed: &Parsed, source: &str, pattern: &Pattern<'_>) -> Vec<Mat
                     tokens: false,
                     bindings,
                     stranded_comments: stranded_comments(node, span, &bound),
+                    bound,
                 });
                 // Never rewrite inside a span this pass already rewrote.
                 continue;
@@ -689,6 +841,7 @@ fn token_matches(node: Node<'_>, source: &str, pattern: &Pattern<'_>) -> Vec<Mat
                     tokens: true,
                     stranded_comments: stranded_comments(node, span, &bound),
                     bindings,
+                    bound,
                 });
                 at += end;
             }
@@ -705,7 +858,7 @@ fn match_tokens(
     source: &str,
     pattern_source: &str,
     bindings: &mut HashMap<String, String>,
-    bound: &mut Vec<Span>,
+    bound: &mut Vec<(String, Span)>,
 ) -> Option<usize> {
     let text = |node: &Node<'_>, of: &str| -> String { Span::from(*node).text(of).to_string() };
     let mut at = 0;
@@ -738,10 +891,10 @@ fn match_tokens(
                 Some(existing) if existing != text => return None,
                 Some(_) => {}
                 None => {
-                    bindings.insert(meta.name, text.to_string());
+                    bindings.insert(meta.name.clone(), text.to_string());
                 }
             }
-            bound.push(span);
+            bound.push((meta.name, span));
             continue;
         }
         if text(tokens.get(at)?, source) != text(want, pattern_source) {
@@ -762,7 +915,7 @@ fn nesting(token: &str) -> i32 {
 }
 
 /// Comments inside a match that no metavariable binding would carry over.
-fn stranded_comments(node: Node<'_>, span: Span, bound: &[Span]) -> Vec<Span> {
+fn stranded_comments(node: Node<'_>, span: Span, bound: &[(String, Span)]) -> Vec<Span> {
     let mut stranded = Vec::new();
     let mut stack = vec![node];
     let mut cursor = node.walk();
@@ -774,7 +927,7 @@ fn stranded_comments(node: Node<'_>, span: Span, bound: &[Span]) -> Vec<Span> {
         if is_a_comment(current) {
             if !bound
                 .iter()
-                .any(|b| b.start <= here.start && here.end <= b.end)
+                .any(|(_, b)| b.start <= here.start && here.end <= b.end)
             {
                 stranded.push(here);
             }
@@ -849,7 +1002,7 @@ fn matches_node(
     pattern: Node<'_>,
     pattern_source: &str,
     bindings: &mut HashMap<String, String>,
-    bound: &mut Vec<Span>,
+    bound: &mut Vec<(String, Span)>,
 ) -> bool {
     // A metavariable matches any node, but must bind consistently: `$A + $A`
     // requires both sides to be the same text.
@@ -858,17 +1011,17 @@ fn matches_node(
         let same = match bindings.get(&meta.name) {
             Some(existing) => *existing == text,
             None => {
-                bindings.insert(meta.name, text);
+                bindings.insert(meta.name.clone(), text);
                 true
             }
         };
         if same {
-            bound.push(Span::from(node));
+            bound.push((meta.name, Span::from(node)));
         }
         return same;
     }
 
-    if node.kind() != pattern.kind() {
+    if node.kind() != pattern.kind() || signs(node, source) != signs(pattern, pattern_source) {
         return false;
     }
 
@@ -922,8 +1075,6 @@ fn metavariable_names(text: &str) -> Vec<String> {
     names
 }
 
-/// Node kinds that bind their operands, so a captured expression dropped into one keeps its own
-/// shape only if it is bracketed.
 fn binds_its_operands(kind: &str) -> bool {
     const TIGHT: &[&str] = &[
         "binary",
@@ -940,39 +1091,46 @@ fn binds_its_operands(kind: &str) -> bool {
         "range",
         "await",
         "negated",
+        "conditional_expression",
+        "ternary",
+        "cast",
+        "as_expression",
     ];
     TIGHT.iter().any(|tight| kind.contains(tight))
 }
 
-/// Metavariables the template places where an operator will bind them.
-fn tightly_bound_metavariables(
-    parsers: &Parsers,
-    language: Language,
-    template: &str,
-) -> HashSet<String> {
-    let mut tight = HashSet::new();
-    let encoded = encode_metavariables(template);
-    let Ok(shape) = parse_fragment(parsers, language, &encoded, template) else {
-        // The reparse check downstream reports an unparseable template, so add no
-        // brackets here.
-        return tight;
-    };
-    let Some(compiled) = shape.compile() else {
-        return tight;
-    };
-    let (root, source) = (compiled.root, compiled.source);
-
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        if let Some(meta) = metavariable(node, source) {
-            if node.parent().is_some_and(|p| binds_its_operands(p.kind())) {
-                tight.insert(meta.name);
-            }
-        }
-        let mut cursor = node.walk();
-        stack.extend(node.named_children(&mut cursor));
+/// What binds this node as an operand: the construct, its operator and the operand's place.
+fn holder(node: Node<'_>, source: &str) -> Option<String> {
+    let parent = node.parent()?;
+    let called = ["function", "object"]
+        .iter()
+        .any(|field| parent.child_by_field_name(field) == Some(node));
+    if !called && !binds_its_operands(parent.kind()) {
+        return None;
     }
-    tight
+    let mut cursor = parent.walk();
+    let nth = parent
+        .named_children(&mut cursor)
+        .position(|child| child == node)?;
+    let signs = match source.is_empty() {
+        true => String::new(),
+        false => signs(parent, source).join(" "),
+    };
+    Some(format!("{} {signs} {nth}", parent.kind()))
+}
+
+fn signs<'s>(node: Node<'_>, source: &'s str) -> Vec<&'s str> {
+    let mut cursor = node.walk();
+    node.children(&mut cursor)
+        .filter(|child| !child.is_named())
+        .map(|child| Span::from(child).text(source).trim())
+        .filter(|text| {
+            !text
+                .chars()
+                .all(|c| matches!(c, ',' | ';' | ':' | '(' | ')' | '[' | ']' | '{' | '}'))
+                && !matches!(*text, "\"" | "'" | "`")
+        })
+        .collect()
 }
 
 /// Reports whether the template binds its operands, letting the *match site's* context
@@ -998,7 +1156,6 @@ fn is_atomic(text: &str) -> bool {
         return true;
     }
     let mut depth = 0i32;
-    let mut previous = ' ';
     let mut in_string = false;
     let mut escaped = false;
     for character in trimmed.chars() {
@@ -1009,12 +1166,10 @@ fn is_atomic(text: &str) -> bool {
                 (false, '"') => in_string = false,
                 _ => escaped = false,
             }
-            previous = character;
             continue;
         }
         if character == '"' {
             in_string = true;
-            previous = character;
             continue;
         }
         match character {
@@ -1026,13 +1181,12 @@ fn is_atomic(text: &str) -> bool {
                 return false;
             }
             '+' | '-' | '*' | '/' | '%' | '<' | '>' | '=' | '!' | '&' | '|' | '^' | '?'
-                if depth == 0 && previous != ' ' =>
+                if depth == 0 =>
             {
                 return false;
             }
             _ => {}
         }
-        previous = character;
     }
     true
 }

@@ -6274,13 +6274,33 @@ fn cmd_restructure(
     if !cli.json {
         print!(
             "{}",
-            describe_skipped_occurrences(&root, &plan.skipped_with_comments)
+            describe_skipped_occurrences(
+                &root,
+                &plan.skipped_with_comments,
+                "containing comments, which a template has nowhere to put and a rewrite \
+                 would delete",
+            )
+        );
+    }
+
+    if !cli.json {
+        print!(
+            "{}",
+            describe_skipped_occurrences(
+                &root,
+                &plan.skipped_with_calls,
+                "where the template would run a captured call a different number of times \
+                 or in another order",
+            )
         );
     }
 
     // A pattern that matched nowhere found nothing, which is the failure `fr rename` reports
     // with the same code.
-    if plan.matches.is_empty() && plan.skipped_with_comments.is_empty() {
+    if plan.matches.is_empty()
+        && plan.skipped_with_comments.is_empty()
+        && plan.skipped_with_calls.is_empty()
+    {
         return Err(Fault::not_found(format!(
             "no {lang} code matches `{pattern}`; this changed nothing."
         )));
@@ -6293,13 +6313,24 @@ fn cmd_restructure(
         plan.edits.file_count()
     );
     present_with(cli, Some(&index), &plan.edits, &summary, write, |report| {
-        report["skipped_occurrences"] = skipped_occurrences_json(&plan.skipped_with_comments);
+        let mut skipped = skipped_occurrences_json(
+            &plan.skipped_with_comments,
+            "the match holds a comment, which the template has nowhere to put",
+        );
+        skipped.extend(skipped_occurrences_json(
+            &plan.skipped_with_calls,
+            "the template would run a captured call at another time",
+        ));
+        report["skipped_occurrences"] = skipped.into();
     })
 }
 
 /// The matches a template could not cover, as data.
-fn skipped_occurrences_json(skipped: &[(std::path::PathBuf, usize)]) -> serde_json::Value {
-    let rows: Vec<serde_json::Value> = skipped
+fn skipped_occurrences_json(
+    skipped: &[(std::path::PathBuf, usize)],
+    reason: &str,
+) -> Vec<serde_json::Value> {
+    skipped
         .iter()
         .map(|(path, offset)| {
             let at = crate::vfs::read_to_string(path)
@@ -6309,26 +6340,22 @@ fn skipped_occurrences_json(skipped: &[(std::path::PathBuf, usize)]) -> serde_js
                 "file": path,
                 "line": at.as_ref().map(|a| a.line),
                 "col": at.as_ref().map(|a| a.col),
-                "reason": "the match holds a comment, which the template has nowhere to put",
+                "reason": reason,
             })
         })
-        .collect();
-    serde_json::Value::Array(rows)
+        .collect()
 }
 
 /// The report for matches the rewrite could not cover.
 fn describe_skipped_occurrences(
     root: &std::path::Path,
     skipped: &[(std::path::PathBuf, usize)],
+    why: &str,
 ) -> String {
     if skipped.is_empty() {
         return String::new();
     }
-    let mut out = format!(
-        "skipped {} occurrence(s) containing comments, which a template has nowhere to \
-         put and a rewrite would delete",
-        skipped.len()
-    );
+    let mut out = format!("skipped {} occurrence(s) {why}", skipped.len());
     out.push('\n');
     for (path, offset) in skipped {
         let shown = shown_path(root, path);
