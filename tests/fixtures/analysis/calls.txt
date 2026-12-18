@@ -1,0 +1,1172 @@
+##### edges | py: direct call | dead: spare
+#seen
+def leaf():
+    seen()
+    return 1
+
+def spare():
+    return 2
+
+def top():
+    seen()
+    return leaf()
+
+print(top())
+##### edges | py: method on an object
+#seen
+class Box:
+    def size(self):
+        seen()
+        return 3
+
+def top():
+    seen()
+    return Box().size()
+
+print(top())
+##### edges | py: method through self
+#seen
+class Box:
+    def size(self):
+        seen()
+        return self.width() * 2
+
+    def width(self):
+        seen()
+        return 3
+
+def top():
+    seen()
+    return Box().size()
+
+print(top())
+##### edges | py: inherited method
+#seen
+class Base:
+    def size(self):
+        seen()
+        return 3
+
+class Box(Base):
+    pass
+
+def top():
+    seen()
+    return Box().size()
+
+print(top())
+##### edges | py: overridden method through a base variable
+#seen
+class Base:
+    def size(self):
+        seen()
+        return 3
+
+class Box(Base):
+    def size(self):
+        seen()
+        return 4
+
+def measure(thing: Base):
+    seen()
+    return thing.size()
+
+print(measure(Box()), measure(Base()))
+##### edges | py: constructor
+#seen
+class Box:
+    def __init__(self):
+        seen()
+        self.width = 3
+
+def top():
+    seen()
+    return Box().width
+
+print(top())
+##### edges | py: another name for a function
+#seen
+def leaf():
+    seen()
+    return 1
+
+def top():
+    seen()
+    other = leaf
+    return other()
+
+print(top())
+##### open | py: function passed in
+#seen
+def leaf():
+    seen()
+    return 1
+
+def apply(work):
+    seen()
+    return work()
+
+def top():
+    seen()
+    return apply(leaf)
+
+print(top())
+##### edges | py: function handed to map
+#seen
+def double(n):
+    seen()
+    return n * 2
+
+def top():
+    seen()
+    return list(map(double, [1, 2]))
+
+print(top())
+##### edges | py: sort key
+#seen
+def weight(n):
+    seen()
+    return -n
+
+def top():
+    seen()
+    return sorted([1, 2], key=weight)
+
+print(top())
+##### edges | py: function kept in a table
+#seen
+def start():
+    seen()
+    return 1
+
+def stop():
+    seen()
+    return 2
+
+STEPS = {"start": start, "stop": stop}
+
+def top(name):
+    seen()
+    return STEPS[name]()
+
+print(top("start"), top("stop"))
+##### open | py: name built at run time
+#seen
+def step_start():
+    seen()
+    return 1
+
+def top(name):
+    seen()
+    return globals()["step_" + name]()
+
+print(top("start"))
+##### open | py: attribute looked up by name
+#seen
+class Box:
+    def size(self):
+        seen()
+        return 3
+
+def top(name):
+    seen()
+    return getattr(Box(), name)()
+
+print(top("size"))
+##### edges | py: decorated function
+#seen
+def logged(work):
+    def wrapper():
+        seen()
+        return work()
+    return wrapper
+
+@logged
+def leaf():
+    seen()
+    return 1
+
+def top():
+    seen()
+    return leaf()
+
+print(top())
+##### edges | py: property read
+#seen
+class Box:
+    @property
+    def size(self):
+        seen()
+        return 3
+
+def top():
+    seen()
+    return Box().size
+
+print(top())
+##### edges | py: length through a special method
+#seen
+class Box:
+    def __len__(self):
+        seen()
+        return 3
+
+def top():
+    seen()
+    return len(Box())
+
+print(top())
+##### edges | py: operator through a special method
+#seen
+class Box:
+    def __add__(self, other):
+        seen()
+        return 3
+
+def top():
+    seen()
+    return Box() + Box()
+
+print(top())
+##### edges | py: with statement
+#seen
+class Guard:
+    def __enter__(self):
+        seen()
+        return 1
+
+    def __exit__(self, *problem):
+        seen()
+        return False
+
+def top():
+    seen()
+    with Guard() as held:
+        return held
+
+print(top())
+##### edges | py: nested function
+#seen
+def top():
+    seen()
+    def inner():
+        seen()
+        return 1
+    return inner()
+
+print(top())
+##### edges | py: class method and static method
+#seen
+class Box:
+    @classmethod
+    def make(cls):
+        seen()
+        return cls.unit()
+
+    @staticmethod
+    def unit():
+        seen()
+        return 1
+
+def top():
+    seen()
+    return Box.make()
+
+print(top())
+##### edges | py: imported from another file
+import b
+#seen
+def top():
+    seen()
+    return b.leaf() + b.other()
+
+print(top())
+=== b.py
+import sys
+
+def leaf():
+    print("CALL top leaf")
+    return 1
+
+def other():
+    print("CALL top other")
+    return 2
+
+def spare():
+    return 3
+##### edges | py: called only at the top of the file | dead: spare
+#seen
+def leaf():
+    seen()
+    return 1
+
+def spare():
+    return 2
+
+print(leaf())
+##### edges | py: called only from a lambda
+#seen
+def leaf():
+    seen()
+    return 1
+
+later = lambda: leaf()
+print(later())
+##### edges | py: called from a class body
+#seen
+def default():
+    seen()
+    return 1
+
+class Box:
+    size = default()
+
+print(Box.size)
+##### edges | py: default argument
+#seen
+def default():
+    seen()
+    return 1
+
+def top(n=default()):
+    seen()
+    return n
+
+print(top())
+##### edges | ts: direct call | dead: spare
+//seen
+function leaf() {
+    seen();
+    return 1;
+}
+function spare() {
+    return 2;
+}
+function top() {
+    seen();
+    return leaf();
+}
+console.log(top());
+##### edges | ts: method on an object
+//seen
+class Box {
+    size() {
+        seen();
+        return this.width() * 2;
+    }
+    width() {
+        seen();
+        return 3;
+    }
+}
+function top() {
+    seen();
+    return new Box().size();
+}
+console.log(top());
+##### edges | ts: overridden method through a base variable
+//seen
+class Base {
+    size() {
+        seen();
+        return 3;
+    }
+}
+class Box extends Base {
+    size() {
+        seen();
+        return 4;
+    }
+}
+function measure(thing: Base) {
+    seen();
+    return thing.size();
+}
+console.log(measure(new Box()), measure(new Base()));
+##### edges | ts: method of an interface
+//seen
+interface Sized {
+    size(): number;
+}
+class Box implements Sized {
+    size() {
+        seen();
+        return 4;
+    }
+}
+function measure(thing: Sized) {
+    seen();
+    return thing.size();
+}
+console.log(measure(new Box()));
+##### edges | ts: arrow function in a constant
+//seen
+const leaf = () => {
+    seen();
+    return 1;
+};
+function top() {
+    seen();
+    return leaf();
+}
+console.log(top());
+##### edges | ts: another name for a function
+//seen
+function leaf() {
+    seen();
+    return 1;
+}
+function top() {
+    seen();
+    const other = leaf;
+    return other();
+}
+console.log(top());
+##### open | ts: function passed in
+//seen
+function leaf() {
+    seen();
+    return 1;
+}
+function apply(work: () => number) {
+    seen();
+    return work();
+}
+function top() {
+    seen();
+    return apply(leaf);
+}
+console.log(top());
+##### edges | ts: function handed to map
+//seen
+function double(n: number) {
+    seen();
+    return n * 2;
+}
+function top() {
+    seen();
+    return [1, 2].map(double);
+}
+console.log(top());
+##### edges | ts: function kept in a table
+//seen
+function start() {
+    seen();
+    return 1;
+}
+function stop() {
+    seen();
+    return 2;
+}
+const steps: Record<string, () => number> = { start, stop };
+function top(name: string) {
+    seen();
+    return steps[name]();
+}
+console.log(top("start"), top("stop"));
+##### edges | ts: getter
+//seen
+class Box {
+    get size() {
+        seen();
+        return 3;
+    }
+}
+function top() {
+    seen();
+    return new Box().size;
+}
+console.log(top());
+##### edges | ts: static method
+//seen
+class Box {
+    static unit() {
+        seen();
+        return 1;
+    }
+}
+function top() {
+    seen();
+    return Box.unit();
+}
+console.log(top());
+##### edges | ts: called later by a timer
+//seen
+function leaf() {
+    seen();
+    console.log("late");
+}
+function top() {
+    seen();
+    setTimeout(leaf, 0);
+}
+top();
+##### edges | ts: imported from another file | dead: spare
+import { leaf } from "./b.ts";
+//seen
+function top() {
+    seen();
+    return leaf();
+}
+console.log(top());
+=== b.ts
+export function leaf() {
+    console.log("CALL top leaf");
+    return 1;
+}
+function spare() {
+    return 3;
+}
+##### edges | ts: optional call
+//seen
+function leaf() {
+    seen();
+    return 1;
+}
+function top(work?: () => number) {
+    seen();
+    return leaf?.();
+}
+console.log(top());
+##### edges | ts: tagged template
+//seen
+function tag(parts: TemplateStringsArray) {
+    seen();
+    return parts[0];
+}
+function top() {
+    seen();
+    return tag`text`;
+}
+console.log(top());
+##### edges | go: direct call | dead: spare
+package main
+
+import "fmt"
+
+func leaf() int {
+	seen()
+	return 1
+}
+
+func spare() int {
+	return 2
+}
+
+func top() int {
+	seen()
+	return leaf()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: method on a value
+package main
+
+import "fmt"
+
+type Box struct{}
+
+func (b Box) Size() int {
+	seen()
+	return b.width() * 2
+}
+
+func (b Box) width() int {
+	seen()
+	return 3
+}
+
+func top() int {
+	seen()
+	return Box{}.Size()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: method of an interface
+package main
+
+import "fmt"
+
+type Sized interface {
+	Size() int
+}
+
+type Box struct{}
+
+func (b Box) Size() int {
+	seen()
+	return 3
+}
+
+func measure(thing Sized) int {
+	seen()
+	return thing.Size()
+}
+
+func main() {
+	fmt.Println(measure(Box{}))
+}
+##### edges | go: another name for a function
+package main
+
+import "fmt"
+
+func leaf() int {
+	seen()
+	return 1
+}
+
+func top() int {
+	seen()
+	other := leaf
+	return other()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### open | go: function passed in
+package main
+
+import "fmt"
+
+func leaf() int {
+	seen()
+	return 1
+}
+
+func apply(work func() int) int {
+	seen()
+	return work()
+}
+
+func top() int {
+	seen()
+	return apply(leaf)
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: function kept in a table
+package main
+
+import "fmt"
+
+func start() int {
+	seen()
+	return 1
+}
+
+func stop() int {
+	seen()
+	return 2
+}
+
+var steps = map[string]func() int{"start": start, "stop": stop}
+
+func top(name string) int {
+	seen()
+	return steps[name]()
+}
+
+func main() {
+	fmt.Println(top("start"), top("stop"))
+}
+##### edges | go: function kept in a field
+package main
+
+import "fmt"
+
+type Task struct {
+	work func() int
+}
+
+func leaf() int {
+	seen()
+	return 1
+}
+
+func top() int {
+	seen()
+	task := Task{work: leaf}
+	return task.work()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: method value
+package main
+
+import "fmt"
+
+type Box struct{}
+
+func (b Box) Size() int {
+	seen()
+	return 3
+}
+
+func top() int {
+	seen()
+	size := Box{}.Size
+	return size()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: deferred call
+package main
+
+import "fmt"
+
+func leaf() {
+	seen()
+	fmt.Println("done")
+}
+
+func top() {
+	seen()
+	defer leaf()
+}
+
+func main() {
+	top()
+}
+##### edges | go: sort callback
+package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+func less(a, b int) bool {
+	seen()
+	return a < b
+}
+
+func top() []int {
+	seen()
+	items := []int{2, 1}
+	sort.Slice(items, func(i, j int) bool { return less(items[i], items[j]) })
+	return items
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | go: package initializer
+package main
+
+import "fmt"
+
+func initial() int {
+	seen()
+	return 1
+}
+
+var size = initial()
+
+func init() {
+	seen()
+	size += extra()
+}
+
+func extra() int {
+	seen()
+	return 1
+}
+
+func main() {
+	fmt.Println(size)
+}
+##### edges | go: embedded method
+package main
+
+import "fmt"
+
+type Base struct{}
+
+func (b Base) Size() int {
+	seen()
+	return 3
+}
+
+type Box struct {
+	Base
+}
+
+func top() int {
+	seen()
+	return Box{}.Size()
+}
+
+func main() {
+	fmt.Println(top())
+}
+##### edges | java: direct call | dead: spare
+public class Main {
+//seen
+    static int leaf() {
+        seen();
+        return 1;
+    }
+
+    static int spare() {
+        return 2;
+    }
+
+    static int top() {
+        seen();
+        return leaf();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### edges | java: method on an object
+public class Main {
+//seen
+    int size() {
+        seen();
+        return width() * 2;
+    }
+
+    int width() {
+        seen();
+        return 3;
+    }
+
+    static int top() {
+        seen();
+        return new Main().size();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### edges | java: method of an interface
+public class Main {
+//seen
+    interface Sized {
+        int size();
+    }
+
+    static class Box implements Sized {
+        public int size() {
+            seen();
+            return 3;
+        }
+    }
+
+    static int measure(Sized thing) {
+        seen();
+        return thing.size();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(measure(new Box()));
+    }
+}
+##### edges | java: overridden method through a base variable
+public class Main {
+//seen
+    static class Base {
+        int size() {
+            seen();
+            return 3;
+        }
+    }
+
+    static class Box extends Base {
+        @Override
+        int size() {
+            seen();
+            return 4;
+        }
+    }
+
+    static int measure(Base thing) {
+        seen();
+        return thing.size();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(measure(new Box()) + measure(new Base()));
+    }
+}
+##### edges | java: method reference in a stream
+import java.util.List;
+
+public class Main {
+//seen
+    static int twice(int n) {
+        seen();
+        return n * 2;
+    }
+
+    static List<Integer> top() {
+        seen();
+        return List.of(1, 2).stream().map(Main::twice).toList();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### edges | java: called from a lambda
+import java.util.function.Supplier;
+
+public class Main {
+//seen
+    static int leaf() {
+        seen();
+        return 1;
+    }
+
+    static int top() {
+        seen();
+        Supplier<Integer> later = () -> leaf();
+        return later.get();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### open | java: found by name at run time
+public class Main {
+//seen
+    public static int leaf() {
+        seen();
+        return 1;
+    }
+
+    static int top(String name) throws Exception {
+        seen();
+        return (Integer) Main.class.getMethod(name).invoke(null);
+    }
+
+    public static void main(String[] args) throws Exception {
+        System.out.println(top("le" + "af"));
+    }
+}
+##### edges | java: default method of an interface
+public class Main {
+//seen
+    interface Sized {
+        default int size() {
+            seen();
+            return 3;
+        }
+    }
+
+    static class Box implements Sized {
+    }
+
+    static int top() {
+        seen();
+        return new Box().size();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### edges | java: text made from an object
+public class Main {
+//seen
+    @Override
+    public String toString() {
+        seen();
+        return "box";
+    }
+
+    static String top() {
+        seen();
+        return "a " + new Main();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top());
+    }
+}
+##### edges | rs: direct call | dead: spare
+fn leaf() -> i32 {
+    println!("CALL top leaf");
+    1
+}
+
+fn spare() -> i32 {
+    2
+}
+
+fn top() -> i32 {
+    println!("CALL main top");
+    leaf()
+}
+
+fn main() {
+    println!("{}", top());
+}
+##### edges | rs: method of a trait object
+trait Sized2 {
+    fn size(&self) -> i32;
+}
+
+struct Box2;
+
+impl Sized2 for Box2 {
+    fn size(&self) -> i32 {
+        println!("CALL measure size");
+        3
+    }
+}
+
+fn measure(thing: &dyn Sized2) -> i32 {
+    println!("CALL main measure");
+    thing.size()
+}
+
+fn main() {
+    println!("{}", measure(&Box2));
+}
+##### edges | rs: method through a generic
+trait Sized2 {
+    fn size(&self) -> i32;
+}
+
+struct Box2;
+
+impl Sized2 for Box2 {
+    fn size(&self) -> i32 {
+        println!("CALL measure size");
+        3
+    }
+}
+
+fn measure<T: Sized2>(thing: &T) -> i32 {
+    println!("CALL main measure");
+    thing.size()
+}
+
+fn main() {
+    println!("{}", measure(&Box2));
+}
+##### edges | rs: another name for a function
+fn leaf() -> i32 {
+    println!("CALL top leaf");
+    1
+}
+
+fn top() -> i32 {
+    println!("CALL main top");
+    let other = leaf;
+    other()
+}
+
+fn main() {
+    println!("{}", top());
+}
+##### open | rs: function passed in
+fn leaf() -> i32 {
+    println!("CALL apply leaf");
+    1
+}
+
+fn apply(work: fn() -> i32) -> i32 {
+    println!("CALL top apply");
+    work()
+}
+
+fn top() -> i32 {
+    println!("CALL main top");
+    apply(leaf)
+}
+
+fn main() {
+    println!("{}", top());
+}
+##### edges | rs: function handed to map
+fn twice(n: i32) -> i32 {
+    println!("CALL top twice");
+    n * 2
+}
+
+fn top() -> Vec<i32> {
+    println!("CALL main top");
+    vec![1, 2].into_iter().map(twice).collect()
+}
+
+fn main() {
+    println!("{:?}", top());
+}
+##### edges | rs: operator through a trait
+use std::ops::Add;
+
+#[derive(Clone, Copy)]
+struct Box2(i32);
+
+impl Add for Box2 {
+    type Output = Box2;
+    fn add(self, other: Box2) -> Box2 {
+        println!("CALL top add");
+        Box2(self.0 + other.0)
+    }
+}
+
+fn top() -> i32 {
+    println!("CALL main top");
+    (Box2(1) + Box2(2)).0
+}
+
+fn main() {
+    println!("{}", top());
+}
+##### edges | rs: text made from a value
+use std::fmt;
+
+struct Box2;
+
+impl fmt::Display for Box2 {
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        println!("CALL top fmt");
+        write!(out, "box")
+    }
+}
+
+fn top() -> String {
+    println!("CALL main top");
+    Box2.to_string()
+}
+
+fn main() {
+    println!("{}", top());
+}
+##### edges | rs: cleanup when a value goes away
+struct Guard;
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        println!("CALL top drop");
+    }
+}
+
+fn top() -> i32 {
+    println!("CALL main top");
+    let _held = Guard;
+    1
+}
+
+fn main() {
+    println!("{}", top());
+}

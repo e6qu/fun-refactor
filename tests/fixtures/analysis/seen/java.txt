@@ -1,0 +1,11 @@
+    static void seen() {
+        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int i = 2; i < stack.length; i++) {
+            String owner = stack[i].getClassName();
+            if (!owner.startsWith("java.") && !owner.startsWith("jdk.")) {
+                names.add(stack[i].getMethodName());
+            }
+        }
+        System.out.println("CALL " + (names.size() > 1 ? names.get(1) : "<module>") + " " + names.get(0));
+    }
