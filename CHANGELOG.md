@@ -4,6 +4,15 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.114.1](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.114.0...fun-refactor-v0.114.1) (2026-12-18)
+
+
+### Fixes
+
+* keep behavior in rewrites, import changes and flag removal ([#693](https://github.com/e6qu/fun-refactor/issues/693)) ([d18af56](https://github.com/e6qu/fun-refactor/commit/d18af5618e1424ec5a4a61b27f4a3d48c964462f))
+* keep behavior when moving code and restructuring ([#694](https://github.com/e6qu/fun-refactor/issues/694)) ([89d1762](https://github.com/e6qu/fun-refactor/commit/89d17624c78424578a3bbee27e1384f4c7191cd8))
+* refuse refactorings that change when code runs ([#690](https://github.com/e6qu/fun-refactor/issues/690)) ([bfd2d4d](https://github.com/e6qu/fun-refactor/commit/bfd2d4d3fcb1e6df9e99d671fc262831e8e79702))
+
 ## [0.114.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.113.2...fun-refactor-v0.114.0) (2026-12-09)
 
 
