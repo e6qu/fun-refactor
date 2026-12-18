@@ -890,7 +890,9 @@ impl CallGraph {
             .edges_directed(*node, Direction::Incoming)
             .filter_map(|e| match e.weight().origin {
                 EdgeOrigin::Hierarchy(basis) => Some((self.graph[e.source()], basis)),
-                EdgeOrigin::Resolved | EdgeOrigin::FunctionValue => None,
+                EdgeOrigin::Resolved
+                | EdgeOrigin::FunctionValue
+                | EdgeOrigin::FunctionReference => None,
             })
             .collect();
         out.sort();
@@ -983,6 +985,9 @@ impl CallGraph {
                 EdgeOrigin::Resolved => String::new(),
                 EdgeOrigin::Hierarchy(basis) => format!(", label=\"{}\"", basis.as_str()),
                 EdgeOrigin::FunctionValue => ", label=\"function-value\"".to_string(),
+                EdgeOrigin::FunctionReference => {
+                    ", label=\"function-reference\"".to_string()
+                }
             };
             out.push_str(&format!(
                 "  n{} -> n{} [style={}{}];\n",
