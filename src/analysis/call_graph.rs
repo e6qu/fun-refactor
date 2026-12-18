@@ -985,9 +985,7 @@ impl CallGraph {
                 EdgeOrigin::Resolved => String::new(),
                 EdgeOrigin::Hierarchy(basis) => format!(", label=\"{}\"", basis.as_str()),
                 EdgeOrigin::FunctionValue => ", label=\"function-value\"".to_string(),
-                EdgeOrigin::FunctionReference => {
-                    ", label=\"function-reference\"".to_string()
-                }
+                EdgeOrigin::FunctionReference => ", label=\"function-reference\"".to_string(),
             };
             out.push_str(&format!(
                 "  n{} -> n{} [style={}{}];\n",
