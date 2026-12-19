@@ -129,7 +129,7 @@ def main():
               "profile": "unoptimized test, debug information and incremental compilation disabled",
               "bindings": bindings, "samples": samples,
               "baseline_sha256": digest(TASK.parent / "baseline.json"),
-              "claim": "Membership and occurrence order agree with a linear oracle. Repository queries use 512 saved source definitions; the original timing baseline did not retain its selected sites. Exact reviewed Lean facts account for changed repository counts, including six ignored wildcard reads removed before the review. Synthetic answers remain equal. Language changes affect repository answers and timing; this is not an identical-answer speed comparison. Process RSS includes indexing and oracle storage."}
+              "claim": "Membership and occurrence order agree with a linear oracle. Repository queries use 512 saved source definitions; the original timing baseline did not retain its selected sites. Exact reviewed Lean facts account for changed repository counts, including six ignored wildcard reads removed before the review. The standard Python parser counts the names that unpacking binds, which moved from references to declarations. Synthetic answers remain equal. Language changes affect repository answers and timing; this is not an identical-answer speed comparison. Process RSS includes indexing and oracle storage."}
     assert bindings == native_bindings(ROOT, BINDINGS), "sources changed during measurement"
     assert binary_digest == digest(args.binary), "binary changed during measurement"
     args.output.parent.mkdir(parents=True, exist_ok=True)

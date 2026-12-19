@@ -1,7 +1,51 @@
 """Check unchanged source bytes and the exact independently reviewed Lean facts."""
+import ast
 import hashlib
 import json
 import re
+import subprocess
+import tempfile
+import warnings
+
+OWNERS = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.If, ast.For, ast.AsyncFor, ast.While, ast.With,
+          ast.AsyncWith, ast.Try, ast.TryStar, ast.ExceptHandler, ast.Match, ast.match_case)
+
+
+def indexed_python(snapshot):
+    assert list(snapshot.rglob('.ignore')) == [snapshot / '.ignore']
+    paths = sorted(str(path.relative_to(snapshot)) for path in snapshot.rglob('*')
+                   if path.suffix in ('.py', '.pyi') and path.is_file() and not path.is_symlink()
+                   and not any(part.startswith('.') for part in path.relative_to(snapshot).parts))
+    with tempfile.TemporaryDirectory(prefix='fr-ignore-') as store:
+        subprocess.run(['git', 'init', '-q', store], check=True)
+        command = ['git', '--git-dir', store + '/.git', '--work-tree', str(snapshot),
+                   '-c', 'core.excludesFile=' + str(snapshot / '.ignore'), 'check-ignore', '--no-index', '--stdin']
+        skipped = subprocess.run(command, cwd=snapshot, input='\n'.join(paths), text=True,
+                                 stdout=subprocess.PIPE).stdout.split('\n')
+    return [snapshot / path for path in paths if path not in skipped]
+
+
+def unpacked_python_names(snapshot):
+    """Count names bound by `a, b = value`, read by Python's own parser."""
+    total = 0
+    for path in indexed_python(snapshot):
+        source = path.read_bytes()
+        lines = source.split(b'\n')
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            tree = ast.parse(source)
+        for owner in ast.walk(tree):
+            if not isinstance(owner, OWNERS):
+                continue
+            for field in ('body', 'orelse', 'finalbody'):
+                for statement in getattr(owner, field, None) or []:
+                    if not isinstance(statement, ast.Assign) or len(statement.targets) != 1:
+                        continue
+                    target = statement.targets[0]
+                    start = lines[target.lineno - 1][target.col_offset:target.col_offset + 1]
+                    if isinstance(target, ast.Tuple) and start != b'(':
+                        total += sum(isinstance(name, ast.Name) for name in target.elts)
+    return total
 
 
 def wildcard_sites(task_path):
@@ -19,6 +63,8 @@ def check_snapshot(task_path, snapshot):
     inventory = json.loads(review_path(task_path).read_text())
     for name, digest in inventory['lean_sources'].items():
         assert hashlib.sha256((snapshot / name).read_bytes()).hexdigest() == digest, name
+    counted, recorded = unpacked_python_names(snapshot), json.loads(task_path.read_text())['python_unpacked_names']
+    assert counted == recorded, ('python_unpacked_names', counted, recorded)
 
 
 def review_path(task_path):
@@ -38,8 +84,10 @@ def check_review(task_path, before, after):
     changes = inventory['changes']
     assert corpus['after']['symbols'] == corpus['before']['symbols'] + len(changes['added_symbols']) - len(changes['removed_symbols'])
     assert corpus['after']['references'] == corpus['before']['references'] + len(changes['added_references']) - len(changes['removed_references'])
+    unpacked = json.loads(task_path.read_text())['python_unpacked_names']
+    expected = {'symbols': corpus['after']['symbols'] + unpacked, 'references': corpus['after']['references'] - unpacked}
     for key in ('symbols', 'references'):
-        assert after[key] == corpus['after'][key], (key, after[key], corpus['after'][key])
+        assert after[key] == expected[key], (key, after[key], expected[key])
     assert re.fullmatch(r'[0-9a-f]{64}', inventory['lean_facts_sha256'])
     assert after['lean_reader_review'] == {
         'facts_sha256': inventory['lean_facts_sha256'],

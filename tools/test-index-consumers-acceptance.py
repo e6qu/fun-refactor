@@ -20,7 +20,7 @@ class ConsumerEvidence(unittest.TestCase):
         baseline = {'samples': [{'workload': workload, 'symbols': 4, 'references': 10, 'queries': 2,
                                  'answer_bytes': 12} for workload in ('128', '512', 'repository')]}
         (root / 'baseline.json').write_text(json.dumps(baseline))
-        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json'}))
+        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2}))
         previous = b'{"purpose":"unchanged first review"}\n'
         (root / 'lean-reader-review.json').write_bytes(previous)
         inventory = {'lean_facts_sha256': 'e' * 64,
@@ -37,7 +37,7 @@ class ConsumerEvidence(unittest.TestCase):
         for row in samples:
             row.update(removed_wildcard_references=sites if row['workload'] == 'repository' else [],
                        lean_reader_review=None, query_selection_sha256=None, oracle_agrees=True, query_seconds=[0.1] * 3, peak_rss_bytes=1, process_seconds=1)
-        samples[-1].update(symbols=5, references=7, lean_reader_review={
+        samples[-1].update(symbols=7, references=5, lean_reader_review={
             'facts_sha256': 'e' * 64, 'inventory_sha256': hashlib.sha256((root / 'review.json').read_bytes()).hexdigest()},
             query_selection_sha256=hashlib.sha256((root / 'repository-queries.json').read_bytes()).hexdigest())
         value = {'schema': 'fr-index-consumers-result-1', 'repository_revision': 'a' * 40,
