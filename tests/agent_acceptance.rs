@@ -39,7 +39,7 @@ fn checked_outcomes_retain_failures_and_replay_independent_behavior() {
     python(&[
         "tools/outcome-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/qualification-50301381280-checked-outcomes",
+        "tests/agent-eval/results/qualification-50498955311-checked-outcomes",
     ]);
 }
 
