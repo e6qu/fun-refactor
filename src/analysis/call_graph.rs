@@ -1069,12 +1069,20 @@ impl TraceResult {
 /// The innermost callable whose body contains `offset`.
 fn enclosing_callable(index: &Index, file: &Path, offset: usize) -> Option<SymbolId> {
     let info = index.file(file)?;
-    info.symbols
-        .iter()
-        .filter_map(|id| index.symbol(*id))
-        .filter(|s| s.kind.is_callable() && s.full_span.contains_offset(offset))
+    let symbols = || info.symbols.iter().filter_map(|id| index.symbol(*id));
+    let callable_at = |at: usize, except: Option<SymbolId>| {
+        symbols()
+            .filter(|s| s.kind.is_callable() && s.full_span.contains_offset(at))
+            .filter(|s| Some(s.id) != except)
+            .min_by_key(|s| s.full_span.len())
+            .map(|s| s.id)
+    };
+    let defined_with_python_default = symbols()
+        .filter(|s| s.language == Language::Python && s.kind == SymbolKind::Parameter)
+        .filter(|s| s.full_span.contains_offset(offset) && !s.name_span.contains_offset(offset))
         .min_by_key(|s| s.full_span.len())
-        .map(|s| s.id)
+        .and_then(|parameter| callable_at(parameter.name_span.start, None));
+    callable_at(offset, defined_with_python_default)
 }
 
 fn escape_dot(s: &str) -> String {

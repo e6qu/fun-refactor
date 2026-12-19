@@ -234,7 +234,7 @@ fn missed_calls(seen: &Seen) -> Option<String> {
             silent.push(format!("{caller} > {callee} (no node)"));
             continue;
         }
-        if to.is_empty() {
+        if to.is_empty() || caller == "<runtime>" {
             continue;
         }
         if from.is_empty() {
