@@ -332,14 +332,19 @@ fn a_non_identifier_as_target_does_not_define_a_symbol() {
 }
 
 #[test]
-fn tuple_unpacking_in_an_assignment_is_a_known_gap() {
-    // `a, b = pair` binds two names, but the assignment patterns only match a single-identifier
-    // left-hand side, so no symbol is defined.
+fn tuple_unpacking_in_an_assignment_defines_each_name() {
+    // `a, b = pair` binds two names. Each is a variable whose definition is the identifier
+    // alone, and only the value on the right stays a reference.
     let src = "a, b = pair\n";
     let f = facts(src);
-    assert!(f.symbols.is_empty(), "got {:?}", f.symbols);
+    for name in ["a", "b"] {
+        let sym = one(&f, name);
+        assert_eq!(sym.kind, SymbolKind::Variable, "{name}");
+        assert_eq!(sym.full_span, sym.name_span, "{name}");
+    }
+    assert_eq!(f.symbols.len(), 2, "got {:?}", f.symbols);
     let names: Vec<_> = f.references.iter().map(|r| r.name.as_str()).collect();
-    assert_eq!(names, vec!["a", "b", "pair"]);
+    assert_eq!(names, vec!["pair"]);
 }
 
 #[test]
