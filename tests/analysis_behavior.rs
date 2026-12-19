@@ -10,6 +10,8 @@ use serde_json::Value;
 
 struct Seen {
     name: &'static str,
+    language: &'static str,
+    file: String,
     open: bool,
     dead: Vec<&'static str>,
     dir: tempfile::TempDir,
@@ -26,6 +28,10 @@ fn helper(language: &str) -> &'static str {
 }
 
 fn output(command: &mut Command) -> String {
+    attempt(command).unwrap_or_else(|problem| panic!("{problem}"))
+}
+
+fn attempt(command: &mut Command) -> Result<String, String> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -37,38 +43,36 @@ fn output(command: &mut Command) -> String {
         std::thread::sleep(Duration::from_millis(10));
     }
     let done = child.wait_with_output().unwrap();
-    assert!(
-        done.status.success(),
-        "{}",
-        String::from_utf8_lossy(&done.stderr)
-    );
-    String::from_utf8_lossy(&done.stdout).into_owned()
+    if !done.status.success() {
+        return Err(String::from_utf8_lossy(&done.stderr).into_owned());
+    }
+    Ok(String::from_utf8_lossy(&done.stdout).into_owned())
 }
 
-fn run(dir: &Path, language: &str, file: &str) -> String {
+fn run(dir: &Path, language: &str, file: &str) -> Result<String, String> {
     let program = dir.join("built-program");
     let build = |compiler: &str, args: &[&str], target: &str| {
-        output(
+        attempt(
             Command::new(compiler)
                 .args(args)
                 .arg("-o")
                 .arg(&program)
                 .arg(target)
                 .current_dir(dir),
-        );
-        let printed = output(Command::new(&program).current_dir(dir));
+        )?;
+        let printed = attempt(Command::new(&program).current_dir(dir));
         std::fs::remove_file(&program).unwrap();
         printed
     };
     match language {
-        "py" => output(
+        "py" => attempt(
             Command::new("python3")
                 .arg(file)
                 .env("PYTHONDONTWRITEBYTECODE", "1")
                 .current_dir(dir),
         ),
-        "ts" => output(Command::new("node").arg(file).current_dir(dir)),
-        "java" => output(Command::new("java").arg(file).current_dir(dir)),
+        "ts" => attempt(Command::new("node").arg(file).current_dir(dir)),
+        "java" => attempt(Command::new("java").arg(file).current_dir(dir)),
         "go" => build("go", &["build"], "."),
         "rs" => build("rustc", &["--edition", "2021", "-A", "warnings"], file),
         other => panic!("no runtime for {other}"),
@@ -110,15 +114,13 @@ fn observe(entry: &'static str) -> Seen {
         )
         .unwrap();
     }
-    let calls: BTreeSet<_> = run(dir.path(), language, &file)
-        .lines()
-        .filter_map(|line| line.strip_prefix("CALL "))
-        .filter_map(|pair| pair.split_once(' '))
-        .map(|(caller, callee)| (caller.to_owned(), callee.to_owned()))
-        .collect();
+    let printed = run(dir.path(), language, &file).unwrap_or_else(|problem| panic!("{problem}"));
+    let calls = calls_in(&printed);
     assert!(!calls.is_empty(), "{name}: the program reported no calls");
     Seen {
         name,
+        language,
+        file,
         open: match expect {
             "edges" => false,
             "open" => true,
@@ -128,6 +130,15 @@ fn observe(entry: &'static str) -> Seen {
         dir,
         calls,
     }
+}
+
+fn calls_in(printed: &str) -> BTreeSet<(String, String)> {
+    printed
+        .lines()
+        .filter_map(|line| line.strip_prefix("CALL "))
+        .filter_map(|pair| pair.split_once(' '))
+        .map(|(caller, callee)| (caller.to_owned(), callee.to_owned()))
+        .collect()
 }
 
 fn all() -> Option<&'static [Seen]> {
@@ -161,18 +172,20 @@ fn all() -> Option<&'static [Seen]> {
 }
 
 fn answer(dir: &Path, command: &[&str]) -> Value {
+    ask(dir, command).unwrap_or_else(|problem| panic!("fr {command:?}: {problem}"))
+}
+
+fn ask(dir: &Path, command: &[&str]) -> Result<Value, String> {
     let done = Command::new(env!("CARGO_BIN_EXE_fr"))
         .args(["--no-cache", "--json", "-C"])
         .arg(dir)
         .args(command)
         .output()
         .unwrap();
-    assert!(
-        done.status.success(),
-        "fr {command:?}: {}",
-        String::from_utf8_lossy(&done.stderr)
-    );
-    serde_json::from_slice(&done.stdout).unwrap()
+    if !done.status.success() {
+        return Err(String::from_utf8_lossy(&done.stderr).into_owned());
+    }
+    Ok(serde_json::from_slice(&done.stdout).unwrap())
 }
 
 fn bare(name: &Value) -> &str {
@@ -257,6 +270,176 @@ fn wrongly_listed(seen: &Seen, listed: &Value, what: &str) -> Option<String> {
     }
     (!overlooked.is_empty())
         .then(|| format!("{name}: {overlooked:?} never runs, and fr does not call it {what}"))
+}
+
+fn plain_functions(graph: &Value) -> Vec<(&str, &Value)> {
+    let nodes = graph["nodes"].as_array().unwrap();
+    let special = ["main", "init", "new", "seen"];
+    nodes
+        .iter()
+        .filter(|node| node["kind"].as_str().unwrap_or_default().to_lowercase() == "function")
+        .map(|node| (bare(&node["name"]), node))
+        .filter(|(name, _)| !special.contains(name) && !name.starts_with('_'))
+        .filter(|(name, _)| nodes.iter().filter(|n| bare(&n["name"]) == *name).count() == 1)
+        .collect()
+}
+
+fn word_at(line: &str, at: usize, word: &str) -> bool {
+    let inside = |c: char| c.is_alphanumeric() || c == '_';
+    line.get(at..).is_some_and(|rest| rest.starts_with(word))
+        && !line[..at].chars().next_back().is_some_and(inside)
+        && !line[at + word.len()..].chars().next().is_some_and(inside)
+}
+
+fn copy_renamed(
+    root: &Path,
+    from: &Path,
+    to: &Path,
+    places: &BTreeSet<(String, usize, usize)>,
+    name: &str,
+    renamed: &str,
+) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let inner = path.strip_prefix(root).unwrap();
+        if path.is_dir() {
+            std::fs::create_dir_all(to.join(inner)).unwrap();
+            copy_renamed(root, &path, to, places, name, renamed);
+            continue;
+        }
+        let file = inner.to_string_lossy();
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        for (_, on, at) in places.iter().rev().filter(|place| place.0 == file) {
+            lines[on - 1].replace_range(*at..at + name.len(), renamed);
+        }
+        std::fs::write(to.join(inner), lines.join("\n") + "\n").unwrap();
+    }
+}
+
+fn missed_references(seen: &Seen) -> Vec<String> {
+    let root = seen.dir.path().canonicalize().unwrap();
+    let graph = answer(&root, &["graph"]);
+    let mut failures = Vec::new();
+    for (name, node) in plain_functions(&graph) {
+        let refs = match ask(&root, &["refs", name]) {
+            Ok(refs) => refs,
+            Err(problem) => {
+                failures.push(format!("{}: refs {name}: {problem}", seen.name));
+                continue;
+            }
+        };
+        let mut places: BTreeSet<(String, usize, usize)> = BTreeSet::new();
+        let text_of = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+        let declared_in = node["file"].as_str().unwrap().to_owned();
+        let declared_on = node["line"].as_u64().unwrap() as usize;
+        let text = text_of(&declared_in);
+        let line = text.lines().nth(declared_on - 1).unwrap_or_default();
+        match (0..line.len()).find(|at| word_at(line, *at, name)) {
+            Some(at) => places.insert((declared_in, declared_on, at)),
+            None => {
+                failures.push(format!(
+                    "{}: {name} is not on line {declared_on}",
+                    seen.name
+                ));
+                continue;
+            }
+        };
+        let mut elsewhere = Vec::new();
+        for found in refs["references"].as_array().unwrap() {
+            let file = Path::new(found["file"].as_str().unwrap());
+            let file = file.strip_prefix(&root).unwrap_or(file);
+            let file = file.to_string_lossy().into_owned();
+            let on = found["line"].as_u64().unwrap() as usize;
+            let col = found["col"].as_u64().unwrap() as usize;
+            let text = text_of(&file);
+            let line = text.lines().nth(on - 1).unwrap_or_default();
+            if col >= 1 && word_at(line, col - 1, name) {
+                places.insert((file, on, col - 1));
+            } else {
+                elsewhere.push(format!("{file}:{on}:{col} `{line}`"));
+            }
+        }
+        let copy = tempfile::tempdir().unwrap();
+        let renamed = format!("{name}Zz");
+        copy_renamed(&root, &root, copy.path(), &places, name, &renamed);
+        let after = run(copy.path(), seen.language, &seen.file)
+            .map(|printed| calls_in(&printed.replace(&renamed, name)));
+        if after.as_ref() != Ok(&seen.calls) {
+            failures.push(format!(
+                "{}: renaming {name} at its {} references changes the program\n\
+                 places {places:?}\nnot the name {elsewhere:?}\n{after:?}",
+                seen.name,
+                places.len() - 1
+            ));
+        }
+    }
+    failures
+}
+
+fn missed_callers(seen: &Seen) -> Vec<String> {
+    let graph = answer(seen.dir.path(), &["graph"]);
+    let known: BTreeSet<&str> = plain_functions(&graph).into_iter().map(|f| f.0).collect();
+    let mut failures = Vec::new();
+    for target in &known {
+        let mut above: BTreeSet<&str> = BTreeSet::new();
+        let mut next = vec![*target];
+        while let Some(name) = next.pop() {
+            for (caller, callee) in &seen.calls {
+                if callee == name && caller != target && above.insert(caller.as_str()) {
+                    next.push(caller);
+                }
+            }
+        }
+        above.retain(|name| known.contains(name));
+        if above.is_empty() {
+            continue;
+        }
+        let impact = match ask(
+            seen.dir.path(),
+            &["impact", *target, "--caller-depth", "20"],
+        ) {
+            Ok(impact) => impact,
+            Err(problem) => {
+                failures.push(format!("{}: impact {target}: {problem}", seen.name));
+                continue;
+            }
+        };
+        let listed: BTreeSet<&str> = impact["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["kind"] == "caller")
+            .filter_map(|item| item["detail"].as_str()?.split(" calls it").next())
+            .map(|name| name.rsplit(['.', ':']).next().unwrap_or(name))
+            .collect();
+        let missing: Vec<_> = above.difference(&listed).collect();
+        if !missing.is_empty() {
+            failures.push(format!(
+                "{}: changing {target} reaches {missing:?}, and fr impact leaves them out\n{impact:#}",
+                seen.name
+            ));
+        }
+    }
+    failures
+}
+
+#[test]
+fn every_reference_is_found() {
+    let Some(seen) = all() else { return };
+    report(
+        seen.iter().flat_map(missed_references).collect(),
+        seen.len(),
+    );
+}
+
+#[test]
+fn every_caller_that_ran_is_in_the_impact() {
+    let Some(seen) = all() else { return };
+    let closed = seen.iter().filter(|seen| !seen.open);
+    report(closed.flat_map(missed_callers).collect(), seen.len());
 }
 
 #[test]
