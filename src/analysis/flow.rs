@@ -444,8 +444,8 @@ fn unpacked_value(name: Node<'_>) -> Option<Node<'_>> {
     let right = assignment
         .child_by_field_name("right")
         .filter(|_| unpacks)?;
-    let position =
-        (0..pattern.named_child_count()).find(|at| pattern.named_child(*at) == Some(name))?;
+    let count = pattern.named_child_count() as u32;
+    let position = (0..count).find(|at| pattern.named_child(*at) == Some(name))?;
     let paired = matches!(right.kind(), "expression_list" | "tuple")
         && right.named_child_count() == pattern.named_child_count();
     match paired {
