@@ -16,6 +16,8 @@ struct Seen {
     dead: Vec<&'static str>,
     by_text: Vec<&'static str>,
     guessed: Vec<&'static str>,
+    implicit: Vec<&'static str>,
+    source: &'static str,
     dir: tempfile::TempDir,
     calls: BTreeSet<(String, String)>,
 }
@@ -90,7 +92,7 @@ fn observe(entry: &'static str) -> Seen {
             .unwrap_or_default()
     };
     let (dead, by_text) = (listed("dead: "), listed("by text: "));
-    let guessed = listed("guessed: ");
+    let (guessed, implicit) = (listed("guessed: "), listed("implicit: "));
     let language = name.split(':').next().unwrap();
     let file = match language {
         "java" => "Main.java".to_owned(),
@@ -132,6 +134,8 @@ fn observe(entry: &'static str) -> Seen {
         dead,
         by_text,
         guessed,
+        implicit,
+        source,
         dir,
         calls,
     }
@@ -221,6 +225,14 @@ fn missed_calls(seen: &Seen) -> Option<String> {
     let (mut missing, mut silent) = (Vec::new(), Vec::new());
     for (caller, callee) in &seen.calls {
         let (from, to) = (ids(caller), ids(callee));
+        let unlisted = |name: &str, ids: &[&Value]| {
+            ids.is_empty() && name != "seen" && names_in(seen.source, name)
+        };
+        if unlisted(caller, &from) || unlisted(callee, &to) {
+            missing.push(format!("{caller} > {callee} (no node)"));
+            silent.push(format!("{caller} > {callee} (no node)"));
+            continue;
+        }
         if from.is_empty() || to.is_empty() {
             continue;
         }
@@ -277,19 +289,39 @@ fn wrongly_listed(seen: &Seen, listed: &Value, what: &str) -> Option<String> {
         .then(|| format!("{name}: {overlooked:?} never runs, and fr does not call it {what}"))
 }
 
-fn plain_functions(graph: &Value) -> Vec<(&str, &Value)> {
+fn names_in(source: &str, name: &str) -> bool {
+    let mut lines = source.lines();
+    lines.any(|line| (0..line.len()).any(|at| word_at(line, at, name)))
+}
+
+fn plain_functions<'a>(
+    seen: &'a Seen,
+    graph: &'a Value,
+) -> Result<Vec<(&'a str, &'a Value)>, String> {
     let nodes = graph["nodes"].as_array().unwrap();
     let special = ["main", "init", "new", "seen"];
-    nodes
+    let ran: BTreeSet<&str> = seen
+        .calls
         .iter()
-        .filter(|node| {
-            let kind = node["kind"].as_str().unwrap_or_default().to_lowercase();
-            kind == "function" || (kind == "method" && node["called_indirectly"] == false)
-        })
-        .map(|node| (bare(&node["name"]), node))
-        .filter(|(name, _)| !special.contains(name) && !name.starts_with('_'))
-        .filter(|(name, _)| nodes.iter().filter(|n| bare(&n["name"]) == *name).count() == 1)
-        .collect()
+        .flat_map(|(caller, callee)| [caller.as_str(), callee.as_str()])
+        .filter(|name| !special.contains(name) && !name.starts_with('_'))
+        .filter(|name| !seen.implicit.contains(name) && names_in(seen.source, name))
+        .collect();
+    let mut found = Vec::new();
+    for name in ran {
+        let mut named = nodes.iter().filter(|node| bare(&node["name"]) == name);
+        match (named.next(), named.next()) {
+            (Some(node), None) => found.push((name, node)),
+            (Some(_), Some(_)) => {}
+            (None, _) => {
+                return Err(format!(
+                    "{}: {name} ran, and the graph has no node for it",
+                    seen.name
+                ))
+            }
+        }
+    }
+    Ok(found)
 }
 
 fn word_at(line: &str, at: usize, word: &str) -> bool {
@@ -331,7 +363,11 @@ fn missed_references(seen: &Seen) -> Vec<String> {
     let root = seen.dir.path().canonicalize().unwrap();
     let graph = answer(&root, &["graph"]);
     let mut failures = Vec::new();
-    for (name, node) in plain_functions(&graph) {
+    let subjects = match plain_functions(seen, &graph) {
+        Ok(subjects) => subjects,
+        Err(problem) => return vec![problem],
+    };
+    for (name, node) in subjects {
         if seen.by_text.contains(&name) {
             continue;
         }
@@ -424,7 +460,10 @@ fn missed_references(seen: &Seen) -> Vec<String> {
 
 fn missed_callers(seen: &Seen) -> Vec<String> {
     let graph = answer(seen.dir.path(), &["graph"]);
-    let known: BTreeSet<&str> = plain_functions(&graph).into_iter().map(|f| f.0).collect();
+    let known: BTreeSet<&str> = match plain_functions(seen, &graph) {
+        Ok(subjects) => subjects.into_iter().map(|f| f.0).collect(),
+        Err(problem) => return vec![problem],
+    };
     let mut failures = Vec::new();
     for target in &known {
         let mut above: BTreeSet<&str> = BTreeSet::new();
@@ -560,6 +599,10 @@ fn says_open(answer: &Value) -> bool {
 
 fn missed_flow(entry: &str) -> Vec<String> {
     let (title, source) = entry.split_once('\n').unwrap();
+    let (title, may_stop) = match title.strip_suffix(" | open") {
+        Some(title) => (title, true),
+        None => (title, false),
+    };
     let language = title.split(':').next().unwrap();
     let file = match language {
         "java" => "Main.java".to_owned(),
@@ -608,7 +651,8 @@ fn missed_flow(entry: &str) -> Vec<String> {
     let mut ask_flow = |direction: &str, from: &Marked, to: &Marked| {
         let from = place(from);
         match ask(&root, &["flow", direction, from.as_str(), "--depth", "20"]) {
-            Ok(answer) if lines(&answer).contains(&(to.line as u64)) || says_open(&answer) => {}
+            Ok(answer) if lines(&answer).contains(&(to.line as u64)) => {}
+            Ok(answer) if may_stop && says_open(&answer) => {}
             Ok(answer) => failures.push(format!(
                 "{title}: flow {direction} from line {} does not reach line {}\n{answer:#}",
                 from.rsplit(':').nth(1).unwrap(),
