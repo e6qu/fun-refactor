@@ -517,10 +517,19 @@ theorem removal_undo_preserves_other
     after path = before path := by
   exact worktree_creation_preserves_other before after destination commit path restored other
 
-theorem removal_redo_erases_restored_destination
+theorem removal_redo_returns_to_the_removed_state
     (before after : String → Option String) (destination commit : String)
-    (_restored : reverseRemoval before destination commit = some after) :
-    removeSelected after [destination] destination = none := by
-  exact removal_erases_selected after [destination] destination (by simp)
+    (restored : reverseRemoval before destination commit = some after) :
+    removeSelected after [destination] = before := by
+  funext path
+  unfold reverseRemoval createFresh at restored
+  split at restored
+  · rename_i vacant
+    cases restored
+    by_cases same : path = destination
+    · subst same
+      simp [removeSelected, vacant]
+    · simp [removeSelected, same]
+  · contradiction
 
 end FrKernels.Git

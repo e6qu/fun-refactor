@@ -88,11 +88,6 @@ def resolveLocator (candidates : List LocatorCandidate) (locator : List Nat) : O
   | [candidate] => some candidate.node
   | _ => none
 
-theorem locator_resolution_deterministic (candidates : List LocatorCandidate) (locator : List Nat)
-    (left right : Nat) (leftResolved : resolveLocator candidates locator = some left)
-    (rightResolved : resolveLocator candidates locator = some right) : left = right := by
-  exact Option.some.inj (leftResolved.symm.trans rightResolved)
-
 theorem locator_resolves_exact_singleton (candidate : LocatorCandidate) :
     resolveLocator [candidate] candidate.locator = some candidate.node := by
   simp [resolveLocator]

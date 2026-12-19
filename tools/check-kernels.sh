@@ -7,6 +7,13 @@ cd "$(dirname "$0")/.."
 source tools/lean-resources.sh
 fr_configure_lean_resources
 
+assumed='^[[:space:]]*((private|protected|noncomputable|unsafe)[[:space:]]+)*(axiom|opaque)[[:space:]]'
+assumed+='|(^|[^[:alnum:]_])(sorry|sorryAx|native_decide|implemented_by|unsafe)([^[:alnum:]_]|$)|@\[extern'
+if git ls-files 'kernels/*.lean' | xargs grep -nE "$assumed"; then
+    echo "kernels: these lines assume a claim instead of proving it" >&2
+    exit 1
+fi
+
 (
     cd kernels
     lake build --wfail

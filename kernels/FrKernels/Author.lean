@@ -379,11 +379,6 @@ structure SemanticKindRef where
   kind : Nat
 deriving DecidableEq
 
-theorem semantic_categories_remain_distinct (left right kind : Nat) (different : left ≠ right) :
-    SemanticKindRef.mk left kind ≠ SemanticKindRef.mk right kind := by
-  intro equal
-  exact different (congrArg SemanticKindRef.category equal)
-
 -- fr:spec src/project/semantic_ir.rs::semantic_node_source_free @ 81bce7f1c878aad8ea27bb456d47d8d6d44f4cde2779230be5e63b927b90a91f
 -- fr:signature has_source_field: bool => hasSourceField: Bool; unsupported_kind: bool => unsupportedKind: Bool; children_source_free: bool => childrenSourceFree: Bool; return: bool => return: Bool
 def semanticNodeSourceFree

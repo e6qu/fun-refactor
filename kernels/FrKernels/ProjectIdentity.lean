@@ -12,32 +12,6 @@ structure RevisionMaterial where
   manifests : List String
   deriving BEq, Repr
 
-/-- Hashing is abstract here. The theorem states the exact collision-resistance assumption. -/
-def projectRevision (digest : RevisionMaterial → String) (material : RevisionMaterial) : String :=
-  digest material
-
-theorem same_material_same_revision (digest : RevisionMaterial → String)
-    (left right : RevisionMaterial) (same : left = right) :
-    projectRevision digest left = projectRevision digest right := by
-  subst right
-  rfl
-
-theorem revision_equality_reflects_material_equality (digest : RevisionMaterial → String)
-    (collisionFree : Function.Injective digest) (left right : RevisionMaterial) :
-    projectRevision digest left = projectRevision digest right ↔ left = right := by
-  constructor
-  · intro sameRevision
-    exact collisionFree sameRevision
-  · intro same
-    subst right
-    rfl
-
-theorem changed_material_changes_revision (digest : RevisionMaterial → String)
-    (collisionFree : Function.Injective digest) (left right : RevisionMaterial)
-    (changed : left ≠ right) : projectRevision digest left ≠ projectRevision digest right := by
-  intro sameRevision
-  exact changed (collisionFree sameRevision)
-
 structure ResolutionEntry where
   target : Option Nat
   confidence : Nat

@@ -72,12 +72,4 @@ theorem read_only_review_never_executes
   cases h : purposeAllowed purpose operation <;>
     cases completeReview <;> cases write <;> cases supplied <;> cases matching <;> simp_all [mode]
 
-theorem accepted_delivery_finishes_applied
-    (purpose operation : Nat) (completeReview writable write supplied matching original reversal patch : Bool)
-    (accepted : mode purpose operation completeReview writable write supplied matching = 1) :
-    FrKernels.Workflow.run .planned (FrKernels.Workflow.lifecycle original reversal patch) = some .applied := by
-  obtain ⟨_, rfl, rfl, rfl, rfl, rfl⟩ :=
-    execution_requires_unchanged_complete_writable_review purpose operation completeReview writable write supplied matching accepted
-  exact FrKernels.Workflow.generated_lifecycle_finishes_applied original reversal patch
-
 end FrKernels.IntentActions
