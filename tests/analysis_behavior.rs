@@ -27,10 +27,6 @@ fn helper(language: &str) -> &'static str {
     }
 }
 
-fn output(command: &mut Command) -> String {
-    attempt(command).unwrap_or_else(|problem| panic!("{problem}"))
-}
-
 fn attempt(command: &mut Command) -> Result<String, String> {
     let mut child = command
         .stdout(Stdio::piped())
