@@ -4,6 +4,13 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.114.2](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.114.1...fun-refactor-v0.114.2) (2026-12-19)
+
+
+### Fixes
+
+* count code that runs as reachable and mark calls the graph cannot see ([#695](https://github.com/e6qu/fun-refactor/issues/695)) ([cf34d3f](https://github.com/e6qu/fun-refactor/commit/cf34d3f469d8f5b3ca76b414fdbb837aeba4e70d))
+
 ## [0.114.1](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.114.0...fun-refactor-v0.114.1) (2026-12-18)
 
 
