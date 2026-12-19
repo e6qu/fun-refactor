@@ -174,7 +174,7 @@ fn retained_proof_acceptance_matches_its_inputs_and_replays_delivery() {
         .args([
             "tools/proof-evidence-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/qualification-50043489447-retained-proofs/result.json",
+            "tests/agent-eval/results/qualification-50301381280-retained-proofs/result.json",
         ])
         .output()
         .unwrap();

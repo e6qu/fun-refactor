@@ -137,6 +137,10 @@ impl Capability {
                     target: "tests/translate_integer_division.rs",
                     scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",
                 }),
+                C::CallGraph | C::EntryPoints | C::DeadCode => Some(IndependentCheck {
+                    target: "tests/analysis_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run; the test compares their calls with the graph, the unused list and the unreachable list. Other languages and forms need their own checks.",
+                }),
                 _ => None,
             },
             driver: "tests/capability_claims.rs",
