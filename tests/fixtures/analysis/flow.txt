@@ -1,0 +1,334 @@
+##### py: copied
+src = 7  #src src
+a = src  #1 a
+b = 5  #2 b
+print("OUT 1", a)
+print("OUT 2", b)
+##### py: arithmetic
+src = 7  #src src
+a = src + 1  #1 a
+b = a * 2  #2 b
+print("OUT 1", a)
+print("OUT 2", b)
+##### py: returned by a helper
+def double(x):
+    return x * 2
+src = 7  #src src
+a = double(src)  #1 a
+print("OUT 1", a)
+##### py: through two helpers
+def inner(x):
+    y = x + 1
+    return y
+def outer(x):
+    return inner(x) * 2
+src = 7  #src src
+a = outer(src)  #1 a
+print("OUT 1", a)
+##### py: kept in a list
+src = 7  #src src
+items = [src, 1]
+a = items[0]  #1 a
+print("OUT 1", a)
+##### py: kept in a dictionary
+src = 7  #src src
+table = {"k": src}
+a = table["k"]  #1 a
+print("OUT 1", a)
+##### py: kept in a field
+class Box:
+    def __init__(self, v):
+        self.v = v
+src = 7  #src src
+box = Box(src)
+a = box.v  #1 a
+print("OUT 1", a)
+##### py: returned by a method
+class Box:
+    def __init__(self, v):
+        self.v = v
+    def get(self):
+        return self.v
+src = 7  #src src
+a = Box(src).get()  #1 a
+print("OUT 1", a)
+##### py: a chain of names
+src = 7  #src src
+a = src
+b = a
+c = b  #1 c
+print("OUT 1", c)
+##### py: added up in a loop
+src = 7  #src src
+total = 0
+for _ in range(3):
+    total += src
+a = total  #1 a
+print("OUT 1", a)
+##### py: captured by a function
+src = 7  #src src
+def read():
+    return src
+a = read()  #1 a
+print("OUT 1", a)
+##### py: put in a string
+src = 7  #src src
+a = f"n={src}"  #1 a
+print("OUT 1", a)
+##### py: unpacked
+src = 7  #src src
+a, b = src, 5
+c = a  #1 c
+d = b  #2 d
+print("OUT 1", c)
+print("OUT 2", d)
+##### py: keyword argument
+def scale(x, by=1):
+    return x * by
+src = 7  #src src
+a = scale(2, by=src)  #1 a
+print("OUT 1", a)
+##### py: imported helper
+from helper import double
+src = 7  #src src
+a = double(src)  #1 a
+print("OUT 1", a)
+=== helper.py
+def double(x):
+    return x * 2
+##### ts: copied
+const src = 7;  //src src
+const a = src;  //1 a
+const b = 5;  //2 b
+console.log("OUT 1", a);
+console.log("OUT 2", b);
+##### ts: arithmetic
+const src = 7;  //src src
+const a = src + 1;  //1 a
+const b = a * 2;  //2 b
+console.log("OUT 1", a);
+console.log("OUT 2", b);
+##### ts: returned by a helper
+function double(x: number): number {
+    return x * 2;
+}
+const src = 7;  //src src
+const a = double(src);  //1 a
+console.log("OUT 1", a);
+##### ts: through two helpers
+function inner(x: number): number {
+    const y = x + 1;
+    return y;
+}
+function outer(x: number): number {
+    return inner(x) * 2;
+}
+const src = 7;  //src src
+const a = outer(src);  //1 a
+console.log("OUT 1", a);
+##### ts: kept in an array
+const src = 7;  //src src
+const items = [src, 1];
+const a = items[0];  //1 a
+console.log("OUT 1", a);
+##### ts: kept in an object
+const src = 7;  //src src
+const box = { v: src };
+const a = box.v;  //1 a
+console.log("OUT 1", a);
+##### ts: arrow function
+const double = (x: number) => x * 2;
+const src = 7;  //src src
+const a = double(src);  //1 a
+console.log("OUT 1", a);
+##### ts: template string
+const src = 7;  //src src
+const a = `n=${src}`;  //1 a
+console.log("OUT 1", a);
+##### ts: destructured
+const src = 7;  //src src
+const [a, b] = [src, 5];
+const c = a;  //1 c
+const d = b;  //2 d
+console.log("OUT 1", c);
+console.log("OUT 2", d);
+##### go: copied
+package main
+
+import "fmt"
+
+func main() {
+	src := 7 //src src
+	a := src //1 a
+	b := 5 //2 b
+	fmt.Println("OUT 1", a)
+	fmt.Println("OUT 2", b)
+}
+##### go: arithmetic
+package main
+
+import "fmt"
+
+func main() {
+	src := 7 //src src
+	a := src + 1 //1 a
+	b := a * 2 //2 b
+	fmt.Println("OUT 1", a)
+	fmt.Println("OUT 2", b)
+}
+##### go: returned by a helper
+package main
+
+import "fmt"
+
+func double(x int) int {
+	return x * 2
+}
+
+func main() {
+	src := 7 //src src
+	a := double(src) //1 a
+	fmt.Println("OUT 1", a)
+}
+##### go: kept in a struct
+package main
+
+import "fmt"
+
+type box struct{ v int }
+
+func main() {
+	src := 7 //src src
+	b := box{v: src}
+	a := b.v //1 a
+	fmt.Println("OUT 1", a)
+}
+##### go: kept in a slice
+package main
+
+import "fmt"
+
+func main() {
+	src := 7 //src src
+	items := []int{src, 1}
+	a := items[0] //1 a
+	fmt.Println("OUT 1", a)
+}
+##### go: through two helpers
+package main
+
+import "fmt"
+
+func inner(x int) int {
+	y := x + 1
+	return y
+}
+
+func outer(x int) int {
+	return inner(x) * 2
+}
+
+func main() {
+	src := 7 //src src
+	a := outer(src) //1 a
+	fmt.Println("OUT 1", a)
+}
+##### java: copied
+public class Main {
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        int a = src;  //1 a
+        int b = 5;  //2 b
+        System.out.println("OUT 1 " + a);
+        System.out.println("OUT 2 " + b);
+    }
+}
+##### java: arithmetic
+public class Main {
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        int a = src + 1;  //1 a
+        int b = a * 2;  //2 b
+        System.out.println("OUT 1 " + a);
+        System.out.println("OUT 2 " + b);
+    }
+}
+##### java: returned by a helper
+public class Main {
+    static int twice(int x) {
+        return x * 2;
+    }
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        int a = twice(src);  //1 a
+        System.out.println("OUT 1 " + a);
+    }
+}
+##### java: kept in a field
+public class Main {
+    static class Box {
+        int v;
+        Box(int v) { this.v = v; }
+    }
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        Box box = new Box(src);
+        int a = box.v;  //1 a
+        System.out.println("OUT 1 " + a);
+    }
+}
+##### rs: copied
+fn main() {
+    let src = 7;  //src src
+    let a = src;  //1 a
+    let b = 5;  //2 b
+    println!("OUT 1 {a}");
+    println!("OUT 2 {b}");
+}
+##### rs: arithmetic
+fn main() {
+    let src = 7;  //src src
+    let a = src + 1;  //1 a
+    let b = a * 2;  //2 b
+    println!("OUT 1 {a}");
+    println!("OUT 2 {b}");
+}
+##### rs: returned by a helper
+fn double(x: i32) -> i32 {
+    x * 2
+}
+fn main() {
+    let src = 7;  //src src
+    let a = double(src);  //1 a
+    println!("OUT 1 {a}");
+}
+##### rs: kept in a struct
+struct Boxed {
+    v: i32,
+}
+fn main() {
+    let src = 7;  //src src
+    let boxed = Boxed { v: src };
+    let a = boxed.v;  //1 a
+    println!("OUT 1 {a}");
+}
+##### rs: kept in a vector
+fn main() {
+    let src = 7;  //src src
+    let items = vec![src, 1];
+    let a = items[0];  //1 a
+    println!("OUT 1 {a}");
+}
+##### rs: through two helpers
+fn inner(x: i32) -> i32 {
+    let y = x + 1;
+    y
+}
+fn outer(x: i32) -> i32 {
+    inner(x) * 2
+}
+fn main() {
+    let src = 7;  //src src
+    let a = outer(src);  //1 a
+    println!("OUT 1 {a}");
+}

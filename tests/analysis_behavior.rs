@@ -364,7 +364,12 @@ fn missed_references(seen: &Seen) -> Vec<String> {
             let col = found["col"].as_u64().unwrap() as usize;
             let text = text_of(&file);
             let line = text.lines().nth(on - 1).unwrap_or_default();
-            if col >= 1 && word_at(line, col - 1, name) {
+            if found["rewritable"] != true {
+                elsewhere.push(format!(
+                    "a guess: {file}:{on}:{col} {}",
+                    found["confidence"]
+                ));
+            } else if col >= 1 && word_at(line, col - 1, name) {
                 places.insert((file, on, col - 1));
             } else {
                 elsewhere.push(format!("{file}:{on}:{col} `{line}`"));
@@ -474,4 +479,129 @@ fn nothing_that_ran_is_called_unreachable() {
         wrongly_listed(seen, &listed, "unreachable")
     };
     report(seen.iter().filter_map(failure).collect(), seen.len());
+}
+
+struct Marked {
+    label: String,
+    line: usize,
+    col: usize,
+}
+
+fn marks(text: &str) -> Vec<Marked> {
+    let mut found = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let Some(at) = line.rfind("//").or_else(|| line.rfind('#')) else {
+            continue;
+        };
+        let note = line[at..].trim_start_matches(['/', '#']);
+        let Some((label, name)) = note.split_once(' ') else {
+            continue;
+        };
+        if let Some(col) = (0..at).find(|col| word_at(line, *col, name)) {
+            found.push(Marked {
+                label: label.to_owned(),
+                line: n + 1,
+                col: col + 1,
+            });
+        }
+    }
+    found
+}
+
+fn printed_values(dir: &Path, language: &str, file: &str) -> Vec<(String, String)> {
+    if language == "go" {
+        let module = "module example.com/m\n\ngo 1.21\n";
+        std::fs::write(dir.join("go.mod"), module).unwrap();
+    }
+    run(dir, language, file)
+        .unwrap_or_else(|problem| panic!("{problem}"))
+        .lines()
+        .filter_map(|line| line.strip_prefix("OUT "))
+        .filter_map(|rest| rest.split_once(' '))
+        .map(|(label, value)| (label.to_owned(), value.to_owned()))
+        .collect()
+}
+
+fn missed_flow(entry: &str) -> Vec<String> {
+    let (title, source) = entry.split_once('\n').unwrap();
+    let language = title.split(':').next().unwrap();
+    let file = match language {
+        "java" => "Main.java".to_owned(),
+        "go" => "main.go".to_owned(),
+        other => format!("a.{other}"),
+    };
+    let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut main = String::new();
+    for (n, part) in source.split("\n=== ").enumerate() {
+        let (path, text) = match n {
+            0 => (file.as_str(), part),
+            _ => part.split_once('\n').unwrap(),
+        };
+        let other: Vec<String> = text
+            .lines()
+            .map(|line| match line.contains("src src") {
+                true => line.replacen('7', "8", 1),
+                false => line.to_owned(),
+            })
+            .collect();
+        std::fs::write(first.path().join(path), text).unwrap();
+        std::fs::write(second.path().join(path), other.join("\n") + "\n").unwrap();
+        if n == 0 {
+            main = text.to_owned();
+        }
+    }
+    let before = printed_values(first.path(), language, &file);
+    let after = printed_values(second.path(), language, &file);
+    let changed: Vec<&str> = before
+        .iter()
+        .filter(|pair| !after.contains(*pair))
+        .map(|pair| pair.0.as_str())
+        .collect();
+    assert!(!changed.is_empty(), "{title}: the source changes no output");
+
+    let root = first.path().canonicalize().unwrap();
+    let marks = marks(&main);
+    let place =
+        |mark: &Marked| format!("{}:{}:{}", root.join(&file).display(), mark.line, mark.col);
+    let source = marks.iter().find(|mark| mark.label == "src").unwrap();
+    let lines = |answer: &Value| -> BTreeSet<u64> {
+        let steps = answer["steps"].as_array().unwrap().iter();
+        steps.filter_map(|step| step["line"].as_u64()).collect()
+    };
+    let mut failures = Vec::new();
+    let mut ask_flow = |direction: &str, from: &Marked, to: &Marked| {
+        let from = place(from);
+        match ask(&root, &["flow", direction, from.as_str(), "--depth", "20"]) {
+            Ok(answer) if lines(&answer).contains(&(to.line as u64)) => {}
+            Ok(answer) => failures.push(format!(
+                "{title}: flow {direction} from line {} does not reach line {}\n{answer:#}",
+                from.rsplit(':').nth(1).unwrap(),
+                to.line
+            )),
+            Err(problem) => failures.push(format!("{title}: flow {direction} {from}: {problem}")),
+        }
+    };
+    for mark in marks
+        .iter()
+        .filter(|mark| changed.contains(&mark.label.as_str()))
+    {
+        ask_flow("fwd", source, mark);
+        ask_flow("back", mark, source);
+    }
+    failures
+}
+
+#[test]
+fn flow_reaches_every_value_the_source_changes() {
+    if all().is_none() {
+        return;
+    }
+    let cases: Vec<&str> = include_str!("fixtures/analysis/flow.txt")
+        .split("##### ")
+        .skip(1)
+        .collect();
+    report(
+        cases.iter().copied().flat_map(missed_flow).collect(),
+        cases.len(),
+    );
 }
