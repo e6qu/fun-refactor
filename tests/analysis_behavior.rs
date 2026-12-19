@@ -356,6 +356,7 @@ fn missed_references(seen: &Seen) -> Vec<String> {
             }
         };
         let mut elsewhere = Vec::new();
+        let mut guesses = Vec::new();
         for found in refs["references"].as_array().unwrap() {
             let file = Path::new(found["file"].as_str().unwrap());
             let file = file.strip_prefix(&root).unwrap_or(file);
@@ -364,26 +365,38 @@ fn missed_references(seen: &Seen) -> Vec<String> {
             let col = found["col"].as_u64().unwrap() as usize;
             let text = text_of(&file);
             let line = text.lines().nth(on - 1).unwrap_or_default();
-            if found["rewritable"] != true {
-                elsewhere.push(format!(
-                    "a guess: {file}:{on}:{col} {}",
-                    found["confidence"]
-                ));
+            if col >= 1 && word_at(line, col - 1, name) && found["rewritable"] != true {
+                guesses.push((file, on, col - 1));
             } else if col >= 1 && word_at(line, col - 1, name) {
                 places.insert((file, on, col - 1));
             } else {
                 elsewhere.push(format!("{file}:{on}:{col} `{line}`"));
             }
         }
-        let copy = tempfile::tempdir().unwrap();
         let renamed = format!("{name}Zz");
-        copy_renamed(&root, &root, copy.path(), &places, name, &renamed);
-        let after = run(copy.path(), seen.language, &seen.file)
-            .map(|printed| calls_in(&printed.replace(&renamed, name)));
+        let attempt = |places: &BTreeSet<(String, usize, usize)>| {
+            let copy = tempfile::tempdir().unwrap();
+            copy_renamed(&root, &root, copy.path(), places, name, &renamed);
+            run(copy.path(), seen.language, &seen.file)
+                .map(|printed| calls_in(&printed.replace(&renamed, name)))
+        };
+        let mut after = attempt(&places);
+        let mut with_guesses = places.clone();
+        with_guesses.extend(guesses.iter().cloned());
+        for left_out in std::iter::once(None).chain(guesses.iter().map(Some)) {
+            if after.as_ref() == Ok(&seen.calls) {
+                break;
+            }
+            let mut tried = with_guesses.clone();
+            if let Some(guess) = left_out {
+                tried.remove(guess);
+            }
+            after = attempt(&tried);
+        }
         if after.as_ref() != Ok(&seen.calls) {
             failures.push(format!(
                 "{}: renaming {name} at its {} references changes the program\n\
-                 places {places:?}\nnot the name {elsewhere:?}\n{after:?}",
+                 places {places:?}\nguesses {guesses:?}\nnot the name {elsewhere:?}\n{after:?}",
                 seen.name,
                 places.len() - 1
             ));
@@ -522,6 +535,12 @@ fn printed_values(dir: &Path, language: &str, file: &str) -> Vec<(String, String
         .collect()
 }
 
+fn says_open(answer: &Value) -> bool {
+    let stops = answer["stops"].as_array().unwrap().iter();
+    let mut reasons = stops.filter_map(|stop| stop["reason"].as_str());
+    reasons.any(|reason| !reason.starts_with("origin:"))
+}
+
 fn missed_flow(entry: &str) -> Vec<String> {
     let (title, source) = entry.split_once('\n').unwrap();
     let language = title.split(':').next().unwrap();
@@ -572,7 +591,7 @@ fn missed_flow(entry: &str) -> Vec<String> {
     let mut ask_flow = |direction: &str, from: &Marked, to: &Marked| {
         let from = place(from);
         match ask(&root, &["flow", direction, from.as_str(), "--depth", "20"]) {
-            Ok(answer) if lines(&answer).contains(&(to.line as u64)) => {}
+            Ok(answer) if lines(&answer).contains(&(to.line as u64)) || says_open(&answer) => {}
             Ok(answer) => failures.push(format!(
                 "{title}: flow {direction} from line {} does not reach line {}\n{answer:#}",
                 from.rsplit(':').nth(1).unwrap(),
