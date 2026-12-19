@@ -226,14 +226,26 @@ fn missed_calls(seen: &Seen) -> Option<String> {
     for (caller, callee) in &seen.calls {
         let (from, to) = (ids(caller), ids(callee));
         let unlisted = |name: &str, ids: &[&Value]| {
-            ids.is_empty() && name != "seen" && names_in(seen.source, name)
+            let function = names_in(seen.source, name) && !names_a_type(seen.source, name);
+            ids.is_empty() && name != "seen" && function
         };
         if unlisted(caller, &from) || unlisted(callee, &to) {
             missing.push(format!("{caller} > {callee} (no node)"));
             silent.push(format!("{caller} > {callee} (no node)"));
             continue;
         }
-        if from.is_empty() || to.is_empty() {
+        if to.is_empty() {
+            continue;
+        }
+        if from.is_empty() {
+            let outside = graph["file_scope"].as_array().unwrap().iter();
+            let listed = outside
+                .filter(|call| to.contains(&&call["callee"]) || bare(&call["name"]) == callee)
+                .count();
+            if listed == 0 {
+                missing.push(format!("{caller} > {callee} (outside any function)"));
+                silent.push(format!("{caller} > {callee} (outside any function)"));
+            }
             continue;
         }
         let has = |list: &str, start: &str, end: Option<&str>| {
@@ -289,6 +301,22 @@ fn wrongly_listed(seen: &Seen, listed: &Value, what: &str) -> Option<String> {
         .then(|| format!("{name}: {overlooked:?} never runs, and fr does not call it {what}"))
 }
 
+fn names_a_type(source: &str, name: &str) -> bool {
+    let keywords = [
+        "class ",
+        "struct ",
+        "interface ",
+        "enum ",
+        "trait ",
+        "type ",
+    ];
+    let mut declared = keywords.iter().map(|keyword| format!("{keyword}{name}"));
+    declared.any(|declared| {
+        let mut lines = source.lines();
+        lines.any(|line| (0..line.len()).any(|at| word_at(line, at, &declared)))
+    })
+}
+
 fn names_in(source: &str, name: &str) -> bool {
     let mut lines = source.lines();
     lines.any(|line| (0..line.len()).any(|at| word_at(line, at, name)))
@@ -306,6 +334,7 @@ fn plain_functions<'a>(
         .flat_map(|(caller, callee)| [caller.as_str(), callee.as_str()])
         .filter(|name| !special.contains(name) && !name.starts_with('_'))
         .filter(|name| !seen.implicit.contains(name) && names_in(seen.source, name))
+        .filter(|name| !names_a_type(seen.source, name))
         .collect();
     let mut found = Vec::new();
     for name in ran {

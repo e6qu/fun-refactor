@@ -297,7 +297,8 @@ fn receiver_known_type_uncached(
     reference: &crate::model::Reference,
 ) -> Option<String> {
     let receiver = reference.receiver.as_deref()?;
-    if matches!(receiver, "this" | "self") {
+    let class_itself = receiver == "cls" && reference.language == crate::lang::Language::Python;
+    if matches!(receiver, "this" | "self") || class_itself {
         let info = index.file(&reference.file)?;
         return info
             .symbols

@@ -234,10 +234,24 @@ fn walk_backward(
                             depth: depth + 1,
                             confidence: reference.confidence,
                         });
-                        result.stops.push((
-                            depth + 1,
-                            StopReason::CrossesFunctionBoundary(callee.name.clone()),
-                        ));
+                        let returned = returned_sources(index, callee);
+                        if returned.is_empty() {
+                            result.stops.push((
+                                depth + 1,
+                                StopReason::CrossesFunctionBoundary(callee.name.clone()),
+                            ));
+                        }
+                        for (next_file, next_offset) in returned {
+                            walk_backward(
+                                index,
+                                &next_file,
+                                next_offset,
+                                depth + 2,
+                                max_depth,
+                                result,
+                                seen,
+                            )?;
+                        }
                     }
                 }
                 _ => result.stops.push((
@@ -478,6 +492,59 @@ fn later_writes(
         values.extend(assignment.child_by_field_name("right").map(Span::from));
     }
     values
+}
+
+fn returned_sources(index: &Index, callee: &crate::model::Symbol) -> Vec<(PathBuf, usize)> {
+    let Some(info) = index.file(&callee.file) else {
+        return Vec::new();
+    };
+    let Ok(source) = crate::vfs::read_to_string(&callee.file) else {
+        return Vec::new();
+    };
+    let Ok(parsed) = Parsers::new().parse(info.language, &source) else {
+        return Vec::new();
+    };
+    let span = callee.full_span;
+    let Some(function) = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end)
+    else {
+        return Vec::new();
+    };
+    let mut values = Vec::new();
+    let mut pending = vec![function];
+    while let Some(node) = pending.pop() {
+        let nested = node != function
+            && ["function", "closure", "lambda", "method"]
+                .iter()
+                .any(|kind| node.kind().contains(kind));
+        if nested {
+            continue;
+        }
+        if node.kind().contains("return") {
+            values.extend(node.named_child(0).map(Span::from));
+            continue;
+        }
+        let mut cursor = node.walk();
+        pending.extend(node.named_children(&mut cursor));
+    }
+    if info.language == Language::Rust {
+        let tail = function
+            .child_by_field_name("body")
+            .and_then(|body| body.named_child(body.named_child_count().saturating_sub(1) as u32))
+            .filter(|last| {
+                !last.kind().ends_with("_statement") && last.kind() != "let_declaration"
+            });
+        values.extend(tail.map(Span::from));
+    }
+    info.references
+        .iter()
+        .map(|i| &index.references[*i])
+        .filter(|r| values.iter().any(|value| value.contains(r.span)))
+        .filter(|r| r.kind != ReferenceKind::Call && r.confidence.is_safe_to_rewrite())
+        .filter_map(|r| index.symbol(r.target?))
+        .map(|symbol| (symbol.file.clone(), symbol.name_span.start))
+        .collect()
 }
 
 fn calls_of_returning_function<'a>(
