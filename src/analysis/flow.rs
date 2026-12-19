@@ -433,7 +433,25 @@ fn value_of_definition<'a>(
             }
         }
     }
-    None
+    unpacked_value(node)
+}
+
+fn unpacked_value(name: Node<'_>) -> Option<Node<'_>> {
+    let pattern = name.parent()?;
+    let assignment = pattern.parent()?;
+    let unpacks = matches!(pattern.kind(), "pattern_list" | "tuple_pattern")
+        && assignment.child_by_field_name("left") == Some(pattern);
+    let right = assignment
+        .child_by_field_name("right")
+        .filter(|_| unpacks)?;
+    let position =
+        (0..pattern.named_child_count()).find(|at| pattern.named_child(*at) == Some(name))?;
+    let paired = matches!(right.kind(), "expression_list" | "tuple")
+        && right.named_child_count() == pattern.named_child_count();
+    match paired {
+        true => right.named_child(position),
+        false => Some(right),
+    }
 }
 
 fn later_writes(
