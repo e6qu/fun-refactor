@@ -642,6 +642,85 @@ fn flow_reaches_every_value_the_source_changes() {
     );
 }
 
+fn wrong_copies(entry: &str) -> Vec<String> {
+    let (title, source) = entry.split_once('\n').unwrap();
+    let mut title = title.split(" | ");
+    let mut count = || title.next().unwrap().parse::<usize>().unwrap();
+    let (exact, structural) = (count(), count());
+    let name = title.next().unwrap();
+    let language = name.split(':').next().unwrap();
+    let file = match language {
+        "java" => "Main.java".to_owned(),
+        "go" => "main.go".to_owned(),
+        other => format!("a.{other}"),
+    };
+    let printed_by = |text: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(&file), text).unwrap();
+        if language == "go" {
+            let module = "module example.com/m\n\ngo 1.21\n";
+            std::fs::write(dir.path().join("go.mod"), module).unwrap();
+        }
+        (run(dir.path(), language, &file), dir)
+    };
+    let (printed, dir) = printed_by(source);
+    let printed = printed.unwrap_or_else(|problem| panic!("{name}: {problem}"));
+    let root = dir.path().canonicalize().unwrap();
+    let found = |extra: &[&str]| {
+        let command = [&["duplicates", "--min-tokens", "20"][..], extra].concat();
+        answer(&root, &command).as_array().unwrap().clone()
+    };
+    let (copies, shapes) = (found(&["--exact"]), found(&[]));
+    let mut failures = Vec::new();
+    for (what, classes, expected) in [
+        ("exact", &copies, exact),
+        ("structural", &shapes, structural),
+    ] {
+        if classes.len() != expected {
+            failures.push(format!(
+                "{name}: {} {what} duplicates, expected {expected}\n{classes:#?}",
+                classes.len()
+            ));
+        }
+    }
+    for class in &copies {
+        let bytes = |instance: &Value, end: &str| instance["span"][end].as_u64().unwrap() as usize;
+        let spans: Vec<(usize, usize)> = class["instances"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|instance| (bytes(instance, "start"), bytes(instance, "end")))
+            .collect();
+        let (first, others) = spans.split_first().unwrap();
+        for other in others {
+            let mut text = source.to_owned();
+            text.replace_range(other.0..other.1, &source[first.0..first.1]);
+            let (after, _dir) = printed_by(&text);
+            if after.as_ref() != Ok(&printed) {
+                failures.push(format!(
+                    "{name}: an exact copy cannot stand in for its twin\n{text}\n{after:?}"
+                ));
+            }
+        }
+    }
+    failures
+}
+
+#[test]
+fn an_exact_copy_can_stand_in_for_its_twin() {
+    if all().is_none() {
+        return;
+    }
+    let cases: Vec<&str> = include_str!("fixtures/analysis/copies.txt")
+        .split("##### ")
+        .skip(1)
+        .collect();
+    report(
+        cases.iter().copied().flat_map(wrong_copies).collect(),
+        cases.len(),
+    );
+}
+
 fn plain_type(written: &str) -> String {
     let lower = written.trim().to_lowercase().replace("main.", "");
     if lower.ends_with("[]") {

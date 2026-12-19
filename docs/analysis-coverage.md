@@ -45,6 +45,7 @@ Neither the unused list nor the unreachable list may name a function that ran.
 Renaming a function at every listed reference must leave the program's calls unchanged, and every caller that ran must appear in the impact.
 A value trace must reach each printed value that changes with the input, or state where it stopped.
 A stated type must equal the type the running program reports.
+A program must print the same output when an exact copy replaces its twin.
 
 These links identify checks, not a claim that they passed on every revision.
 The combined [graph-and-analysis PR #621](https://github.com/e6qu/fun-refactor/pull/621) passed its hosted checks and evidence audits before merge.
