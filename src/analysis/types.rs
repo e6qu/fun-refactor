@@ -551,13 +551,20 @@ fn infer_expression(
     }
 
     match kind {
-        "composite_literal" | "struct_initializer" => {
+        "composite_literal" | "struct_initializer" | "struct_expression" => {
             let ty = node
                 .child_by_field_name("type")
+                .or_else(|| node.child_by_field_name("name"))
                 .or_else(|| node.named_child(0))?;
             matches!(
                 ty.kind(),
-                "type_identifier" | "qualified_type" | "identifier" | "field_expression"
+                "type_identifier"
+                    | "qualified_type"
+                    | "identifier"
+                    | "field_expression"
+                    | "slice_type"
+                    | "map_type"
+                    | "array_type"
             )
             .then(|| Inferred {
                 ty: Span::from(ty).text(source).to_string(),
@@ -584,8 +591,13 @@ fn infer_expression(
             // The depth counts hops from binding to binding.
             let left = infer_expression(index, from, source, left, depth)?;
             let right = infer_expression(index, from, source, right, depth)?;
+            let divides = Span::from(operator).text(source).trim() == "/";
+            let ty = match (language, divides, left.ty.as_str()) {
+                (Language::Python, true, "int" | "bool") => "float".to_string(),
+                _ => left.ty.clone(),
+            };
             (left.ty == right.ty).then_some(Inferred {
-                ty: left.ty,
+                ty,
                 basis: Basis::BothOperands,
                 from: None,
             })
@@ -602,7 +614,11 @@ fn infer_expression(
                 .iter()
                 .find_map(|field| node.child_by_field_name(field))?;
             let name = last_segment(Span::from(callee).text(source).trim());
-            let target = resolve_in_workspace(index, from, name)
+            let constructs = matches!(kind, "new_expression" | "object_creation_expression");
+            let target = constructs
+                .then(|| type_named(index, name, from))
+                .flatten()
+                .or_else(|| resolve_in_workspace(index, from, name))
                 .or_else(|| method_of_receiver(index, from, source, node, callee, name, depth))?;
             let resolved = index.symbol(target)?;
             if is_type_like(resolved.kind) {
@@ -823,6 +839,10 @@ fn literal_type(language: Language, kind: &str, text: &str) -> Option<String> {
                 "boolean"
             }
         }
+        "list" | "list_comprehension" if python => "list",
+        "dictionary" | "dictionary_comprehension" if python => "dict",
+        "tuple" if python => "tuple",
+        "set" | "set_comprehension" if python => "set",
         "none" => "None",
         "null" => "null",
         "identifier" if python && matches!(text, "True" | "False") => "bool",

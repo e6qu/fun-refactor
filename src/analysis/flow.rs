@@ -355,6 +355,13 @@ fn walk_forward(
         let parsed = Parsers::new().parse(info.language, &ref_source)?;
         let mut targets =
             enclosing_assignment_targets(index, &parsed, &reference.file, reference.span);
+        if let Some(unnamed) =
+            unnamed_target(&parsed, reference.span).filter(|_| targets.is_empty())
+        {
+            let name = unnamed.text(&ref_source).trim().to_string();
+            result.stops.push((depth + 1, StopReason::Unresolved(name)));
+            continue;
+        }
         if targets.is_empty() {
             for call in calls_of_returning_function(index, &parsed, info, reference.span) {
                 let Ok(call_source) = crate::vfs::read_to_string(&call.file) else {
@@ -497,6 +504,26 @@ fn calls_of_returning_function<'a>(
 }
 
 /// If `span` sits inside the value of an assignment, the symbols the assignment writes.
+fn unnamed_target(parsed: &crate::parse::Parsed, span: Span) -> Option<Span> {
+    let mut node = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end)?;
+    for _ in 0..16 {
+        let value = ["value", "right"]
+            .iter()
+            .find_map(|field| node.child_by_field_name(field))
+            .filter(|value| Span::from(*value).contains(span));
+        let target = ["name", "left", "pattern"]
+            .iter()
+            .find_map(|field| node.child_by_field_name(field));
+        if let (Some(_), Some(target)) = (value, target) {
+            return Some(Span::from(target));
+        }
+        node = node.parent()?;
+    }
+    None
+}
+
 fn enclosing_assignment_targets(
     index: &Index,
     parsed: &crate::parse::Parsed,
