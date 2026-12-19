@@ -840,7 +840,6 @@ fn literal_type(language: Language, kind: &str, text: &str) -> Option<String> {
             }
         }
         "list" | "list_comprehension" if python => "list",
-        "dictionary" | "dictionary_comprehension" if python => "dict",
         "tuple" if python => "tuple",
         "set" | "set_comprehension" if python => "set",
         "none" => "None",
