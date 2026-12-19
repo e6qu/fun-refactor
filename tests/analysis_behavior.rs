@@ -15,6 +15,7 @@ struct Seen {
     open: bool,
     dead: Vec<&'static str>,
     by_text: Vec<&'static str>,
+    guessed: Vec<&'static str>,
     dir: tempfile::TempDir,
     calls: BTreeSet<(String, String)>,
 }
@@ -89,6 +90,7 @@ fn observe(entry: &'static str) -> Seen {
             .unwrap_or_default()
     };
     let (dead, by_text) = (listed("dead: "), listed("by text: "));
+    let guessed = listed("guessed: ");
     let language = name.split(':').next().unwrap();
     let file = match language {
         "java" => "Main.java".to_owned(),
@@ -129,6 +131,7 @@ fn observe(entry: &'static str) -> Seen {
         },
         dead,
         by_text,
+        guessed,
         dir,
         calls,
     }
@@ -381,6 +384,20 @@ fn missed_references(seen: &Seen) -> Vec<String> {
                 .map(|printed| calls_in(&printed.replace(&renamed, name)))
         };
         let mut after = attempt(&places);
+        if after.as_ref() != Ok(&seen.calls) && !seen.guessed.contains(&name) {
+            let shown: Vec<String> = guesses
+                .iter()
+                .map(|(file, on, _)| {
+                    let text = text_of(file);
+                    format!("{file}:{on} `{}`", text.lines().nth(on - 1).unwrap().trim())
+                })
+                .collect();
+            failures.push(format!(
+                "{}: {name} needs references that fr only guesses at\n{shown:?}\n{after:?}",
+                seen.name
+            ));
+            continue;
+        }
         let mut with_guesses = places.clone();
         with_guesses.extend(guesses.iter().cloned());
         for left_out in std::iter::once(None).chain(guesses.iter().map(Some)) {

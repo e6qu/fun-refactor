@@ -167,6 +167,50 @@
 ; are all bindings whose name is the whole definition: capturing the identifier
 ; as both @name and @definition keeps full_span off the loop body, which would
 ; otherwise appear to contain — and so own — every symbol nested in it.
+(function_definition
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(if_statement
+  consequence: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(elif_clause
+  consequence: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(else_clause
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(for_statement
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(while_statement
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(with_statement
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(try_statement
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(except_clause
+  (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(finally_clause
+  (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(match_statement
+  body: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+(case_clause
+  consequence: (block (expression_statement
+    (assignment left: (pattern_list (identifier) @name @definition.variable)))))
+((module (expression_statement
+   (assignment left: (pattern_list (identifier) @name @export @definition.variable))))
+ (#not-match? @name "^_"))
+
+((module (expression_statement
+   (assignment left: (pattern_list (identifier) @name @definition.variable))))
+ (#match? @name "^_"))
+
 (for_statement left: (identifier) @name @definition.variable)
 (for_statement left: (pattern_list (identifier) @name @definition.variable))
 (for_in_clause left: (identifier) @name @definition.variable)
