@@ -624,3 +624,85 @@ fn flow_reaches_every_value_the_source_changes() {
         cases.len(),
     );
 }
+
+fn plain_type(written: &str) -> String {
+    let lower = written.trim().to_lowercase().replace("main.", "");
+    if lower.ends_with("[]") {
+        return "array".to_owned();
+    }
+    let last = lower.rsplit("::").next().unwrap_or(&lower);
+    let cut = last
+        .find(['[', '<'])
+        .filter(|at| *at > 0)
+        .unwrap_or(last.len());
+    match &last[..cut] {
+        "integer" => "int".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn wrong_types(entry: &str) -> Vec<String> {
+    let (title, source) = entry.split_once('\n').unwrap();
+    let language = title.split(':').next().unwrap();
+    let file = match language {
+        "java" => "Main.java".to_owned(),
+        "go" => "main.go".to_owned(),
+        other => format!("a.{other}"),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(&file), source).unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    if language == "go" {
+        let module = "module example.com/m\n\ngo 1.21\n";
+        std::fs::write(root.join("go.mod"), module).unwrap();
+    }
+    let printed = run(&root, language, &file).unwrap_or_else(|problem| panic!("{problem}"));
+    let at_run_time = |label: &str| -> String {
+        let lines = printed
+            .lines()
+            .filter_map(|line| line.strip_prefix("TYPE "));
+        let mut found = lines.filter_map(|rest| rest.split_once(' '));
+        let value = found.find(|pair| pair.0 == label).unwrap().1;
+        plain_type(value)
+    };
+    let mut failures = Vec::new();
+    for mark in marks(source) {
+        let label = mark.label.trim_end_matches('?');
+        let place = format!("{}:{}:{}", root.join(&file).display(), mark.line, mark.col);
+        let answer = match ask(&root, &["type", place.as_str()]) {
+            Ok(answer) => answer,
+            Err(problem) => {
+                failures.push(format!("{title} {label}: {problem}"));
+                continue;
+            }
+        };
+        let stated = answer["declared"]
+            .as_str()
+            .or(answer["inferred"]["type"].as_str());
+        let real = at_run_time(label);
+        match stated {
+            Some(stated) if plain_type(stated) == real => {}
+            Some(stated) => {
+                failures.push(format!("{title} {label}: fr says {stated}, it is {real}"))
+            }
+            None if mark.label.ends_with('?') => {}
+            None => failures.push(format!("{title} {label}: fr gives no type, it is {real}")),
+        }
+    }
+    failures
+}
+
+#[test]
+fn every_stated_type_is_the_type_at_run_time() {
+    if all().is_none() {
+        return;
+    }
+    let cases: Vec<&str> = include_str!("fixtures/analysis/types.txt")
+        .split("##### ")
+        .skip(1)
+        .collect();
+    report(
+        cases.iter().copied().flat_map(wrong_types).collect(),
+        cases.len(),
+    );
+}
