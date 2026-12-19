@@ -151,7 +151,7 @@ impl Capability {
                 }),
                 C::Duplicates => Some(IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each exact copy put in place of its twin. Structural candidates are compared with expected counts only.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each exact copy put in place of its twin. The test compares structural candidates with expected counts only.",
                 }),
                 C::DeclaredType => Some(IndependentCheck {
                     target: "tests/analysis_behavior.rs",
