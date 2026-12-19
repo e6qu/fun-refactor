@@ -14,6 +14,7 @@ struct Seen {
     file: String,
     open: bool,
     dead: Vec<&'static str>,
+    by_text: Vec<&'static str>,
     dir: tempfile::TempDir,
     calls: BTreeSet<(String, String)>,
 }
@@ -79,11 +80,15 @@ fn observe(entry: &'static str) -> Seen {
     let (title, source) = entry.split_once('\n').unwrap();
     let mut title = title.split(" | ");
     let (expect, name) = (title.next().unwrap(), title.next().unwrap());
-    let dead = title
-        .next()
-        .and_then(|rest| rest.strip_prefix("dead: "))
-        .map(|names| names.split(',').collect())
-        .unwrap_or_default();
+    let notes: Vec<&str> = title.collect();
+    let listed = |label: &str| -> Vec<&'static str> {
+        notes
+            .iter()
+            .find_map(|note| note.strip_prefix(label))
+            .map(|names| names.split(',').collect())
+            .unwrap_or_default()
+    };
+    let (dead, by_text) = (listed("dead: "), listed("by text: "));
     let language = name.split(':').next().unwrap();
     let file = match language {
         "java" => "Main.java".to_owned(),
@@ -123,6 +128,7 @@ fn observe(entry: &'static str) -> Seen {
             other => panic!("no expectation named {other}"),
         },
         dead,
+        by_text,
         dir,
         calls,
     }
@@ -273,7 +279,10 @@ fn plain_functions(graph: &Value) -> Vec<(&str, &Value)> {
     let special = ["main", "init", "new", "seen"];
     nodes
         .iter()
-        .filter(|node| node["kind"].as_str().unwrap_or_default().to_lowercase() == "function")
+        .filter(|node| {
+            let kind = node["kind"].as_str().unwrap_or_default().to_lowercase();
+            kind == "function" || (kind == "method" && node["called_indirectly"] == false)
+        })
         .map(|node| (bare(&node["name"]), node))
         .filter(|(name, _)| !special.contains(name) && !name.starts_with('_'))
         .filter(|(name, _)| nodes.iter().filter(|n| bare(&n["name"]) == *name).count() == 1)
@@ -320,6 +329,9 @@ fn missed_references(seen: &Seen) -> Vec<String> {
     let graph = answer(&root, &["graph"]);
     let mut failures = Vec::new();
     for (name, node) in plain_functions(&graph) {
+        if seen.by_text.contains(&name) {
+            continue;
+        }
         let refs = match ask(&root, &["refs", name]) {
             Ok(refs) => refs,
             Err(problem) => {
