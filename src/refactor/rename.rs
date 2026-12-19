@@ -130,6 +130,13 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
                 .collect();
             owners.extend(subs);
         }
+        if symbol.language == Language::Go {
+            let promoting: Vec<String> = owners
+                .iter()
+                .flat_map(|owner| hierarchy.go_structs_promoting(owner, &symbol.name))
+                .collect();
+            owners.extend(promoting);
+        }
         owners
     };
     let declared_receiver_reaches = |reference: &crate::model::Reference| {

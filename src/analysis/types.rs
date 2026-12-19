@@ -67,6 +67,8 @@ pub enum Basis {
     EnclosingType,
     /// The value picks one of two branches, and both branches have the same type.
     AgreeingBranches,
+    /// The language itself fixes what this operator or built-in answers.
+    LanguageRule,
 }
 
 impl Basis {
@@ -82,6 +84,7 @@ impl Basis {
             Basis::BothOperands => "from the operands, which share a type",
             Basis::EnclosingType => "from the declaration enclosing self",
             Basis::AgreeingBranches => "from the branches, which share a type",
+            Basis::LanguageRule => "from the language's rule for this expression",
         }
     }
 }
@@ -526,6 +529,135 @@ fn infer_expression(
     node: Node<'_>,
     depth: usize,
 ) -> Option<Inferred> {
+    infer_written(index, from, source, node, depth).or_else(|| {
+        let ty = language_rule(index, from, source, node, depth)?;
+        Some(Inferred {
+            ty,
+            basis: Basis::LanguageRule,
+            from: None,
+        })
+    })
+}
+
+fn language_rule(
+    index: &Index,
+    from: &Symbol,
+    source: &str,
+    node: Node<'_>,
+    depth: usize,
+) -> Option<String> {
+    let language = from.language;
+    let ts = matches!(language, Language::TypeScript | Language::Tsx);
+    let text_of = |node: Node<'_>| Span::from(node).text(source).trim().to_string();
+    let type_of = |node: Node<'_>| infer_expression(index, from, source, node, depth).map(|i| i.ty);
+    let boolean = match language {
+        Language::Rust | Language::Go => Some("bool"),
+        Language::Java => Some("boolean"),
+        _ if ts => Some("boolean"),
+        _ => None,
+    };
+    match node.kind() {
+        "binary_expression" => {
+            let operator = text_of(node.child_by_field_name("operator")?);
+            let left = node.child_by_field_name("left")?;
+            let right = node.child_by_field_name("right")?;
+            match operator.as_str() {
+                "&&" | "||" if !ts => boolean.map(str::to_string),
+                "==" | "!=" | "<" | ">" | "<=" | ">=" | "===" | "!==" => {
+                    boolean.map(str::to_string)
+                }
+                operator if arithmetic_operator(operator) => {
+                    let (left_ty, right_ty) = (type_of(left), type_of(right));
+                    let number =
+                        |node: Node<'_>| matches!(node.kind(), "integer_literal" | "float_literal");
+                    match language {
+                        Language::Rust if number(right) => left_ty,
+                        Language::Rust if number(left) => right_ty,
+                        Language::Java | Language::TypeScript | Language::Tsx
+                            if operator == "+" =>
+                        {
+                            let string = if ts { "string" } else { "String" };
+                            let joins = [&left_ty, &right_ty]
+                                .iter()
+                                .any(|ty| ty.as_deref() == Some(string));
+                            match joins {
+                                true => Some(string.to_string()),
+                                false => java_promotion(language, left_ty?, right_ty?),
+                            }
+                        }
+                        Language::Java => java_promotion(language, left_ty?, right_ty?),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+        }
+        "call" | "call_expression" => {
+            let callee = node.child_by_field_name("function")?;
+            let name = text_of(callee);
+            let unshadowed = |name: &str| resolve_in_workspace(index, from, name).is_none();
+            match (language, name.as_str()) {
+                (Language::Python, "len") if unshadowed("len") => Some("int".to_string()),
+                (Language::Go, "len" | "cap") if unshadowed(&name) => Some("int".to_string()),
+                (Language::Rust, "String::from" | "String::new") if unshadowed("String") => {
+                    Some("String".to_string())
+                }
+                (Language::Rust, _) if callee.kind() == "field_expression" => {
+                    let field = text_of(callee.child_by_field_name("field")?);
+                    let receiver = type_of(callee.child_by_field_name("value")?)?;
+                    let receiver = receiver.trim_start_matches('&');
+                    let sized =
+                        matches!(receiver, "String" | "str") || receiver.starts_with("Vec<");
+                    (field == "len" && sized).then(|| "usize".to_string())
+                }
+                _ => None,
+            }
+        }
+        "method_invocation" if language == Language::Java => {
+            let name = text_of(node.child_by_field_name("name")?);
+            let receiver = type_of(node.child_by_field_name("object")?)?;
+            (name == "length" && receiver == "String").then(|| "int".to_string())
+        }
+        "member_expression" if ts => {
+            let property = text_of(node.child_by_field_name("property")?);
+            let receiver = type_of(node.child_by_field_name("object")?)?;
+            (property == "length" && (receiver == "string" || receiver.ends_with("[]")))
+                .then(|| "number".to_string())
+        }
+        "array" if ts => {
+            let mut cursor = node.walk();
+            let mut items = node.named_children(&mut cursor).map(type_of);
+            let first = items.next()??;
+            let simple = first.chars().all(|c| c.is_alphanumeric() || c == '_');
+            (simple && items.all(|item| item.as_deref() == Some(first.as_str())))
+                .then(|| format!("{first}[]"))
+        }
+        _ => None,
+    }
+}
+
+fn java_promotion(language: Language, left: String, right: String) -> Option<String> {
+    if language != Language::Java {
+        return None;
+    }
+    let rank = |ty: &str| match ty {
+        "byte" | "short" | "char" | "int" => Some(0),
+        "long" => Some(1),
+        "float" => Some(2),
+        "double" => Some(3),
+        _ => None,
+    };
+    let widest = rank(&left)?.max(rank(&right)?);
+    Some(["int", "long", "float", "double"][widest].to_string())
+}
+
+fn infer_written(
+    index: &Index,
+    from: &Symbol,
+    source: &str,
+    node: Node<'_>,
+    depth: usize,
+) -> Option<Inferred> {
     let language = from.language;
     let kind = node.kind();
     let text = Span::from(node).text(source).trim();
@@ -608,8 +740,7 @@ fn infer_expression(
         | "new_expression"
         | "method_invocation"
         | "object_creation_expression" => {
-            // Each grammar names the callee differently: `function` in most, `constructor` for
-            // a TypeScript `new`.
+            // Grammars name the callee `function`, or `constructor` for a TypeScript `new`.
             let callee = ["function", "constructor", "name", "type"]
                 .iter()
                 .find_map(|field| node.child_by_field_name(field))?;
