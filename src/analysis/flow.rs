@@ -190,27 +190,33 @@ fn walk_backward(
         return Ok(());
     }
 
-    let Some(value_node) = value_of_definition(&parsed, symbol.full_span, symbol.name_span) else {
+    let mut written = later_writes(index, &parsed, symbol.id, file);
+    let value_node = value_of_definition(&parsed, symbol.full_span, symbol.name_span);
+    if value_node.is_none() && written.is_empty() {
         result.stops.push((
             depth,
             StopReason::Origin(format!("{} has no initialiser", symbol.name)),
         ));
         return Ok(());
-    };
-    let value_span = Span::from(value_node);
+    }
+    let value_span = value_node.map(Span::from);
+    written.extend(value_span);
 
-    // Identifiers inside that value are the sources to follow next.
+    // Identifiers inside those values are the sources to follow next.
     let contributors: Vec<_> = info
         .references
         .iter()
         .map(|i| &index.references[*i])
-        .filter(|r| value_span.contains(r.span))
+        .filter(|r| written.iter().any(|value| value.contains(r.span)))
         .collect();
 
     if contributors.is_empty() {
+        let value = value_span
+            .or(written.first().copied())
+            .unwrap_or(symbol.name_span);
         result.stops.push((
             depth,
-            StopReason::Origin(format!("literal value {}", value_span.text(&source).trim())),
+            StopReason::Origin(format!("literal value {}", value.text(&source).trim())),
         ));
         return Ok(());
     }
@@ -347,9 +353,41 @@ fn walk_forward(
             continue;
         };
         let parsed = Parsers::new().parse(info.language, &ref_source)?;
-        if let Some(target) =
-            enclosing_assignment_target(index, &parsed, &reference.file, reference.span)
+        let mut targets =
+            enclosing_assignment_targets(index, &parsed, &reference.file, reference.span);
+        if let Some(unnamed) =
+            unnamed_target(&parsed, reference.span).filter(|_| targets.is_empty())
         {
+            let name = unnamed.text(&ref_source).trim().to_string();
+            result.stops.push((depth + 1, StopReason::Unresolved(name)));
+            continue;
+        }
+        if targets.is_empty() {
+            for call in calls_of_returning_function(index, &parsed, info, reference.span) {
+                let Ok(call_source) = crate::vfs::read_to_string(&call.file) else {
+                    continue;
+                };
+                result.steps.push(FlowStep {
+                    symbol: None,
+                    text: line_text(&call_source, call.span.start),
+                    file: call.file.clone(),
+                    span: call.span,
+                    depth: depth + 1,
+                    confidence: call.confidence,
+                });
+                let Some(call_info) = index.file(&call.file) else {
+                    continue;
+                };
+                let call_parsed = Parsers::new().parse(call_info.language, &call_source)?;
+                targets.extend(enclosing_assignment_targets(
+                    index,
+                    &call_parsed,
+                    &call.file,
+                    call.span,
+                ));
+            }
+        }
+        for target in targets {
             walk_forward(index, target, depth + 1, max_depth, result, seen, true)?;
         }
     }
@@ -395,19 +433,127 @@ fn value_of_definition<'a>(
             }
         }
     }
+    unpacked_value(node)
+}
+
+fn unpacked_value(name: Node<'_>) -> Option<Node<'_>> {
+    let pattern = name.parent()?;
+    let assignment = pattern.parent()?;
+    let unpacks = matches!(pattern.kind(), "pattern_list" | "tuple_pattern")
+        && assignment.child_by_field_name("left") == Some(pattern);
+    let right = assignment
+        .child_by_field_name("right")
+        .filter(|_| unpacks)?;
+    let count = pattern.named_child_count() as u32;
+    let position = (0..count).find(|at| pattern.named_child(*at) == Some(name))?;
+    let paired = matches!(right.kind(), "expression_list" | "tuple")
+        && right.named_child_count() == pattern.named_child_count();
+    match paired {
+        true => right.named_child(position),
+        false => Some(right),
+    }
+}
+
+fn later_writes(
+    index: &Index,
+    parsed: &crate::parse::Parsed,
+    symbol: SymbolId,
+    file: &Path,
+) -> Vec<Span> {
+    let mut values = Vec::new();
+    for write in index.references_to(symbol) {
+        if write.file != file {
+            continue;
+        }
+        let at = parsed
+            .root()
+            .descendant_for_byte_range(write.span.start, write.span.end);
+        let Some(assignment) = at.and_then(|node| node.parent()) else {
+            continue;
+        };
+        let left = assignment.child_by_field_name("left").map(Span::from);
+        if left != Some(write.span) {
+            continue;
+        }
+        values.extend(assignment.child_by_field_name("right").map(Span::from));
+    }
+    values
+}
+
+fn calls_of_returning_function<'a>(
+    index: &'a Index,
+    parsed: &crate::parse::Parsed,
+    info: &crate::index::FileInfo,
+    span: Span,
+) -> Vec<&'a crate::model::Reference> {
+    let Some(mut node) = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end)
+    else {
+        return Vec::new();
+    };
+    let returned = loop {
+        if node.kind().contains("return") {
+            break true;
+        }
+        match node.parent() {
+            Some(parent) => node = parent,
+            None => break false,
+        }
+    };
+    if !returned {
+        return Vec::new();
+    }
+    let function = info
+        .symbols
+        .iter()
+        .filter_map(|id| index.symbol(*id))
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .filter(|s| s.full_span.contains(span))
+        .min_by_key(|s| s.full_span.end - s.full_span.start);
+    let Some(function) = function else {
+        return Vec::new();
+    };
+    index
+        .references_to(function.id)
+        .into_iter()
+        .filter(|r| r.kind == ReferenceKind::Call)
+        .collect()
+}
+
+/// If `span` sits inside the value of an assignment, the symbols the assignment writes.
+fn unnamed_target(parsed: &crate::parse::Parsed, span: Span) -> Option<Span> {
+    let mut node = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end)?;
+    for _ in 0..16 {
+        let value = ["value", "right"]
+            .iter()
+            .find_map(|field| node.child_by_field_name(field))
+            .filter(|value| Span::from(*value).contains(span));
+        let target = ["name", "left", "pattern"]
+            .iter()
+            .find_map(|field| node.child_by_field_name(field));
+        if let (Some(_), Some(target)) = (value, target) {
+            return Some(Span::from(target));
+        }
+        node = node.parent()?;
+    }
     None
 }
 
-/// If `span` sits inside the value of an assignment, the symbol the assignment writes.
-fn enclosing_assignment_target(
+fn enclosing_assignment_targets(
     index: &Index,
     parsed: &crate::parse::Parsed,
     file: &Path,
     span: Span,
-) -> Option<SymbolId> {
-    let mut node = parsed
+) -> Vec<SymbolId> {
+    let Some(mut node) = parsed
         .root()
-        .descendant_for_byte_range(span.start, span.end)?;
+        .descendant_for_byte_range(span.start, span.end)
+    else {
+        return Vec::new();
+    };
 
     for _ in 0..16 {
         for field in ["value", "right"] {
@@ -423,12 +569,31 @@ fn enclosing_assignment_target(
                     else {
                         continue;
                     };
-                    let info = index.file(file)?;
+                    let Some(info) = index.file(file) else {
+                        return Vec::new();
+                    };
                     let candidates = || info.symbols.iter().filter_map(|id| index.symbol(*id));
                     // The name the grammar pointed at, wherever it names a symbol
                     // exactly.
                     if let Some(exact) = candidates().find(|s| s.name_span == target_span) {
-                        return Some(exact.id);
+                        return vec![exact.id];
+                    }
+                    let unpacked: Vec<SymbolId> = candidates()
+                        .filter(|s| target_span.contains(s.name_span))
+                        .map(|s| s.id)
+                        .collect();
+                    if !unpacked.is_empty() {
+                        return unpacked;
+                    }
+                    let rewritten: Vec<SymbolId> = info
+                        .references
+                        .iter()
+                        .map(|i| &index.references[*i])
+                        .filter(|r| target_span.contains(r.span))
+                        .filter_map(|r| r.target)
+                        .collect();
+                    if !rewritten.is_empty() {
+                        return rewritten;
                     }
                     // Otherwise the *smallest* binding whose span holds that name.
                     return candidates()
@@ -444,13 +609,18 @@ fn enclosing_assignment_target(
                         })
                         .filter(|s| s.full_span.contains(target_span))
                         .min_by_key(|s| s.full_span.end - s.full_span.start)
-                        .map(|s| s.id);
+                        .map(|s| s.id)
+                        .into_iter()
+                        .collect();
                 }
             }
         }
-        node = node.parent()?;
+        let Some(parent) = node.parent() else {
+            break;
+        };
+        node = parent;
     }
-    None
+    Vec::new()
 }
 
 /// The trimmed source line containing `offset`, for display.

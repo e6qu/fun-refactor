@@ -20,17 +20,17 @@ The table below connects the analysis features to their implementation checks.
 
 | Feature | Scope and interfaces | Checks |
 | --- | --- | --- |
-| Symbols, references and imports | Language readers and resolvers; CLI/project queries and browser workspace | [Capability matrix](../tests/capability_matrix.rs), [qualified calls](../tests/qualified_calls.rs) |
+| Symbols, references and imports | Language readers and resolvers; CLI/project queries and browser workspace | [Programs that run](../tests/analysis_behavior.rs), [Capability matrix](../tests/capability_matrix.rs), [qualified calls](../tests/qualified_calls.rs) |
 | Code and call graphs | Callers, callees, file-scope calls, dispatch candidates and unresolved calls; CLI JSON/DOT and browser graph details | [Programs that run](../tests/analysis_behavior.rs), [Graph exports](../tests/graph_export.rs), [analysis boundaries](../tests/analysis_boundaries.rs) |
 | Graph reuse after edits | Index and call-graph caches must reflect changed source and resolution inputs | [Call-graph cache](../tests/call_graph_cache.rs) |
-| Source-level flow and provenance | Forward/backward value origins for supported programming constructs; configuration readers for other supported formats | [Forward flow](../tests/flow_forward.rs), [provenance](../tests/provenance.rs) |
+| Source-level flow and provenance | Forward/backward value origins for supported programming constructs; configuration readers for other supported formats | [Programs that run](../tests/analysis_behavior.rs), [Forward flow](../tests/flow_forward.rs), [provenance](../tests/provenance.rs) |
 | Entry points and reachability | Declared entry points, dispatch candidates and potentially unused code | [Programs that run](../tests/analysis_behavior.rs), [Entry-point conventions](../tests/entrypoints_conventions.rs), [hierarchy reachability](../tests/hierarchy_reachability.rs) |
 | Cross-language links | Declared configuration readers, file links and supported framework relationships | [Stitching languages](../tests/stitch_languages.rs), [cross-language guide](../CROSS_LANGUAGE.md) |
 | Duplicate code and unused declarations | Structural duplicates and reachability from declared entry points; CLI and browser | [Programs that run](../tests/analysis_behavior.rs), [Duplicates](../tests/duplicates.rs), [hierarchy reachability](../tests/hierarchy_reachability.rs) |
-| Declared types | Source declarations and supported type information; CLI and browser | [Types](../tests/types.rs), [data types](../tests/types_data.rs) |
+| Declared types | Source declarations and supported type information; CLI and browser | [Programs that run](../tests/analysis_behavior.rs), [Types](../tests/types.rs), [data types](../tests/types_data.rs) |
 | HTTP contracts | Supported framework routes and declared HTTP contracts; CLI and project queries | [Routes](../tests/routes.rs), [project queries](../tests/project_cli.rs) |
 | Flags and paths | Flag definitions, conditions and path relationships; CLI | [Flags](../tests/flags.rs), [paths](../tests/paths.rs) |
-| Affected consumers and checks | Traverse references and relate affected files to declared checks; CLI and Python | [Change scopes](change-scopes.md) |
+| Affected consumers and checks | Traverse references and relate affected files to declared checks; CLI and Python | [Programs that run](../tests/analysis_behavior.rs), [Change scopes](change-scopes.md) |
 | Control flow | Supported Python branches, loops, returns, raises, handlers and cleanup | [Fixed-point analysis](../tests/flow_fixed_point.rs), [cleanup tests](../sdk/python/tests/test_finally_flow.py) |
 | Value flow across helpers | Parameter binding, recursion, local/imported helpers and scalar summaries; CLI and Python | [Summary tests](../tests/flow_summaries.rs), [imported flow](../tests/imported_flow.rs) |
 | Package initialization | Original imports, aliases, re-exports, startup effects and missing dependencies | [Package flow](../tests/package_flow.rs), [Python contract](python-contract.md) |
@@ -42,6 +42,9 @@ The table below connects the analysis features to their implementation checks.
 The [behavior tests](../tests/analysis_behavior.rs) run Python, TypeScript, Go, Rust and Java programs and record each call as it happens.
 The graph must hold every recorded call as an edge or mark it open.
 Neither the unused list nor the unreachable list may name a function that ran.
+Renaming a function at every listed reference must leave the program's calls unchanged, and every caller that ran must appear in the impact.
+A value trace must reach each printed value that changes with the input, or state where it stopped.
+A stated type must equal the type the running program reports.
 
 These links identify checks, not a claim that they passed on every revision.
 The combined [graph-and-analysis PR #621](https://github.com/e6qu/fun-refactor/pull/621) passed its hosted checks and evidence audits before merge.

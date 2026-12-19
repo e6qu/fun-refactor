@@ -1180,6 +1180,8 @@ pub struct Hierarchy {
     /// Subtypes, keyed by the supertype they name: `impl T for X`, `implements`, `extends`, a
     /// Rust supertrait bound, a Python base class list.
     direct_subtypes: HashMap<TypeKey, BTreeSet<String>>,
+    /// Go structs keyed by the struct they embed, whose methods they promote.
+    embedders: HashMap<String, BTreeSet<String>>,
     /// Concrete method sets, name to arity.
     method_sets: HashMap<TypeKey, BTreeMap<String, usize>>,
     /// Method-call syntax sites per file.
@@ -1272,6 +1274,23 @@ impl Hierarchy {
                     if out.insert(sub.clone()) {
                         queue.push(sub.clone());
                     }
+                }
+            }
+        }
+        out
+    }
+
+    pub(crate) fn go_structs_promoting(&self, owner: &str, method: &str) -> BTreeSet<String> {
+        let mut out = BTreeSet::new();
+        let mut queue = vec![owner.to_string()];
+        while let Some(current) = queue.pop() {
+            for outer in self.embedders.get(&current).into_iter().flatten() {
+                let shadows = self
+                    .method_sets
+                    .get(&(Family::Go, outer.clone()))
+                    .is_some_and(|methods| methods.contains_key(method));
+                if !shadows && out.insert(outer.clone()) {
+                    queue.push(outer.clone());
                 }
             }
         }
@@ -1537,6 +1556,9 @@ impl Hierarchy {
         for (key, owners) in other.declarers {
             self.declarers.entry(key).or_default().extend(owners);
         }
+        for (embedded, structs) in other.embedders {
+            self.embedders.entry(embedded).or_default().extend(structs);
+        }
         for (key, subtypes) in other.direct_subtypes {
             self.direct_subtypes
                 .entry(key)
@@ -1753,8 +1775,7 @@ impl Hierarchy {
     }
 
     fn add_supertype(&mut self, key: TypeKey, supertype: String) {
-        // `from base import Base as Foundation` then `class Sub(Foundation)` names the same
-        // class the file over declares.
+        // `class Sub(Foundation)` names `Base` after `from base import Base as Foundation`.
         let supertype = self.aliases.get(&supertype).cloned().unwrap_or(supertype);
         self.direct_subtypes
             .entry((key.0, supertype))
@@ -1821,6 +1842,25 @@ impl Hierarchy {
                 ) else {
                     return;
                 };
+                if body.kind() == "struct_type" {
+                    let fields = named_children(body)
+                        .into_iter()
+                        .flat_map(named_children)
+                        .filter(|field| field.kind() == "field_declaration")
+                        .filter(|field| field.child_by_field_name("name").is_none());
+                    for field in fields {
+                        let Some(written) = field_text(field, "type", source) else {
+                            continue;
+                        };
+                        let embedded = written.trim_start_matches('*');
+                        let embedded = embedded.rsplit('.').next().unwrap_or(embedded);
+                        self.embedders
+                            .entry(embedded.to_string())
+                            .or_default()
+                            .insert(name.clone());
+                    }
+                    return;
+                }
                 if body.kind() != "interface_type" {
                     return;
                 }

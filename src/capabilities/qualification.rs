@@ -141,6 +141,18 @@ impl Capability {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Rust and Java programs run; the test compares their calls with the graph, the unused list and the unreachable list. Other languages and forms need their own checks.",
                 }),
+                C::Symbols | C::Impact => Some(IndependentCheck {
+                    target: "tests/analysis_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run before and after a rename at every listed reference. Callers that ran must appear in the impact. References marked as guesses and lookups by text stay open.",
+                }),
+                C::Flow => Some(IndependentCheck {
+                    target: "tests/analysis_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed or state where it stopped. Flow across functions and other forms need their own checks.",
+                }),
+                C::DeclaredType => Some(IndependentCheck {
+                    target: "tests/analysis_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. Bindings with no stated type stay open.",
+                }),
                 _ => None,
             },
             driver: "tests/capability_claims.rs",

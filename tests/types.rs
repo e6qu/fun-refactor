@@ -377,7 +377,9 @@ fn arithmetic_over_one_type_yields_that_type() {
     assert_eq!(inferred.basis, types::Basis::BothOperands);
 
     let smaller = describe(&[("a.go", go)], "smaller");
-    assert_eq!(smaller.inferred, None, "a comparison is not its operands");
+    let inferred = smaller.inferred.as_ref().expect("nothing inferred");
+    assert_eq!(inferred.ty, "bool", "a comparison is not its operands");
+    assert_eq!(inferred.basis, types::Basis::LanguageRule);
 }
 
 /// The walk out of a declaration looking for a written type stops at the block.
