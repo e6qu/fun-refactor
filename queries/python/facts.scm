@@ -133,35 +133,12 @@
  (#eq? @_receiver "self")
  (#match? @name "^_"))
 
-; A local is an assignment inside a block. The pattern is repeated once per
-; construct that owns a block instead of being written against (block) directly,
-; because the one block that must NOT be matched here is a class body: its
-; assignments are fields, and a generic (block ...) pattern would define them a
-; second time as variables. Locals are never exported.
-(function_definition
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(if_statement
-  consequence: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(elif_clause
-  consequence: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(else_clause
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(for_statement
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(while_statement
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(with_statement
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(try_statement
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(except_clause
-  (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(finally_clause
-  (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(match_statement
-  body: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
-(case_clause
-  consequence: (block (expression_statement (assignment left: (identifier) @name) @definition.variable)))
+; A local is an assignment inside a block. One pattern covers every block, which
+; keeps the query quick to compile. A class body is a block too, so its fields
+; match here as variables as well as above as fields. The extractor keeps one
+; definition for each identifier and prefers the field, so nothing is defined
+; twice. Locals are never exported.
+(block (expression_statement (assignment left: (identifier) @name) @definition.variable))
 
 ; A loop variable, a `with ... as f` / `except ... as e` binding and a walrus
 ; are all bindings whose name is the whole definition: capturing the identifier
