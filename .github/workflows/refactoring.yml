@@ -90,6 +90,7 @@ jobs:
       - name: Compare what programs do with what the analysis reports
         run: cargo test --locked --no-fail-fast --test analysis_behavior -- --test-threads=1
       - name: Compare what Terraform, Helm, FastAPI and Next.js do with what the analysis reports
+        timeout-minutes: 12
         run: cargo test --locked --no-fail-fast --test link_behavior -- --test-threads=1
       - name: Compare programs before and after each refactoring
         if: ${{ !cancelled() }}

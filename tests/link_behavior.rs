@@ -489,11 +489,13 @@ fn answered(web: &Path, asks: &[String]) -> Vec<u64> {
     let mut server = server.process_group(0).spawn().unwrap();
     let script = "const [base, ...asks] = process.argv.slice(2)\n\
         const seen = []\n\
+        const end = Date.now() + 120000\n\
         for (const ask of asks) {\n\
           const [method, path] = ask.split(' ')\n\
           let status\n\
-          for (let n = 0; n < 240 && status === undefined && !seen.includes(0); n += 1) {\n\
-            try { status = (await fetch(base + path, { method })).status }\n\
+          while (status === undefined && Date.now() < end && !seen.includes(0)) {\n\
+            const signal = AbortSignal.timeout(Math.max(1, end - Date.now()))\n\
+            try { status = (await fetch(base + path, { method, signal })).status }\n\
             catch { await new Promise((done) => setTimeout(done, 250)) }\n\
           }\n\
           seen.push(status ?? 0)\n\
@@ -505,7 +507,8 @@ fn answered(web: &Path, asks: &[String]) -> Vec<u64> {
     asking.arg(&probe).arg(format!("http://127.0.0.1:{port}"));
     let done = asking.args(asks).output().unwrap();
     let group = format!("-{}", server.id());
-    let _ = Command::new("kill").args(["-KILL", &group]).status();
+    let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
+    let _ = server.kill();
     let _ = server.wait();
     assert!(
         done.status.success(),
