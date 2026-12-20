@@ -473,16 +473,26 @@ fn answered(web: &Path, asks: &[String]) -> Vec<u64> {
     let port = listener.local_addr().unwrap().port().to_string();
     drop(listener);
     let mut server = Command::new(fixture.join("node_modules/.bin/next"));
-    server.args(["dev", "--hostname", "127.0.0.1", "--port", &port]);
+    server.args([
+        "dev",
+        "--webpack",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        &port,
+    ]);
     server.env("NEXT_TELEMETRY_DISABLED", "1").current_dir(web);
-    server.stdout(Stdio::null()).stderr(Stdio::null());
+    let log = web.parent().unwrap().join("next.log");
+    let written = std::fs::File::create(&log).unwrap();
+    server.stdout(Stdio::from(written.try_clone().unwrap()));
+    server.stderr(Stdio::from(written));
     let mut server = server.process_group(0).spawn().unwrap();
     let script = "const [base, ...asks] = process.argv.slice(2)\n\
         const seen = []\n\
         for (const ask of asks) {\n\
           const [method, path] = ask.split(' ')\n\
           let status\n\
-          for (let n = 0; n < 480 && status === undefined; n += 1) {\n\
+          for (let n = 0; n < 240 && status === undefined && !seen.includes(0); n += 1) {\n\
             try { status = (await fetch(base + path, { method })).status }\n\
             catch { await new Promise((done) => setTimeout(done, 250)) }\n\
           }\n\
@@ -502,7 +512,10 @@ fn answered(web: &Path, asks: &[String]) -> Vec<u64> {
         "{}",
         String::from_utf8_lossy(&done.stderr)
     );
-    serde_json::from_slice(&done.stdout).unwrap()
+    let statuses: Vec<u64> = serde_json::from_slice(&done.stdout).unwrap();
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(!statuses.contains(&0), "Next.js did not answer\n{said}");
+    statuses
 }
 
 fn wrong_routes(entry: &str) -> Vec<String> {
