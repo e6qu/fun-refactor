@@ -297,7 +297,8 @@ fn receiver_known_type_uncached(
     reference: &crate::model::Reference,
 ) -> Option<String> {
     let receiver = reference.receiver.as_deref()?;
-    if matches!(receiver, "this" | "self") {
+    let class_itself = receiver == "cls" && reference.language == crate::lang::Language::Python;
+    if matches!(receiver, "this" | "self") || class_itself {
         let info = index.file(&reference.file)?;
         return info
             .symbols
@@ -307,10 +308,52 @@ fn receiver_known_type_uncached(
             .min_by_key(|s| s.full_span.end - s.full_span.start)
             .and_then(|s| s.qualifier.clone());
     }
+    if let Some(constructed) = constructed_type(index, reference, receiver) {
+        return Some(constructed);
+    }
     match receiver_binding_type(index, reference, receiver) {
         ReceiverType::Settled(ty) => Some(ty),
         ReceiverType::Reassigned | ReceiverType::Unwritten => None,
     }
+}
+
+fn constructed_type(
+    index: &crate::index::Index,
+    reference: &crate::model::Reference,
+    receiver: &str,
+) -> Option<String> {
+    use crate::lang::Language;
+    let language = reference.language;
+    let (keyword, opens) = match language {
+        Language::Python => ("", '('),
+        Language::TypeScript | Language::Tsx | Language::Java => ("new ", '('),
+        Language::Go | Language::Rust => ("", '{'),
+        _ => return None,
+    };
+    let written = receiver
+        .trim()
+        .trim_start_matches('&')
+        .strip_prefix(keyword)?;
+    let at = written.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+    let (name, arguments) = written.split_at(at);
+    let arguments = arguments.trim_start();
+    let closes = if opens == '(' { ')' } else { '}' };
+    if !arguments.starts_with(opens) {
+        return None;
+    }
+    let mut depth = 0usize;
+    for (at, c) in arguments.char_indices() {
+        if c == opens {
+            depth += 1;
+        } else if c == closes {
+            depth = depth.checked_sub(1)?;
+            if depth == 0 {
+                let whole = at + c.len_utf8() == arguments.len();
+                return (whole && index.names_a_type(name, language)).then(|| name.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn receiver_binding_type(

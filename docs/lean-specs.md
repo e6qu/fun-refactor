@@ -635,9 +635,8 @@ host value remain outside that correspondence claim.
 `FrKernels.ProjectIdentity` models the ordered revision material and the admission guard applied to
 cached reference resolutions. The material names the revision schema, selected scope, package and
 fact semantics, scan policy, ordered file content identities and gaps, skipped evidence and manifest
-snapshots. Equal material gives an equal revision. Changed material gives a changed revision when
-the supplied digest is injective on these inputs. The model does not prove SHA-256 collision
-resistance or Serde's byte encoding.
+snapshots. The model proves nothing about the digest. That changed material changes the revision
+is an assumption: SHA-256 must not collide on these inputs, and Serde must encode them faithfully.
 
 The executable `resolutionSnapshotAdmitted` model requires exactly one cache entry per current
 reference and bounds every present target by the current symbol count. Six theorems characterize

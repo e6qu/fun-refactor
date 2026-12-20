@@ -144,12 +144,6 @@ theorem literal_binding_substitution (fuel : Nat) (value : Value) (body : Term) 
     eval (fuel + 2) environment (.letE (.value value) body) =
       eval (fuel + 1) (value :: environment) body := by rfl
 
-theorem evaluation_is_deterministic (fuel : Nat) (term : Term) (environment : List Value)
-    (left right : Value) (a : eval fuel environment term = some left)
-    (b : eval fuel environment term = some right) : left = right := by
-  rw [a] at b
-  exact Option.some.inj b
-
 theorem successful_arithmetic_is_bounded (value : Int) (result : Value)
     (accepted : checked value = some result) : minimum ≤ value ∧ value ≤ maximum := by
   unfold checked at accepted

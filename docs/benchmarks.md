@@ -112,6 +112,9 @@ For example, a string containing `"mod target {"` used to hide later functions f
 The [reviewed inventory](../tests/agent-eval/index-consumers/lean-reader-current.json) records every changed declaration and reference on both fixed repositories.
 Current timing includes finding those extra functions; it does not measure identical work against the old reader.
 
+Python names bound by unpacking, as in `a, b = pair`, are now declarations where they used to be references.
+The standard Python parser counts those names on each fixed repository, and the declaration and reference counts must move by exactly that number.
+
 These measurements concern the tool reading code. Measuring translated-program overhead requires running the original and generated functions on equivalent inputs, with the same declared build settings and matching outputs.
 
 ## Faster parts can still make the whole operation slower

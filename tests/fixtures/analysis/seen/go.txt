@@ -20,6 +20,13 @@ func seen() {
 			case strings.HasPrefix(name, "init."):
 				name = "init"
 			default:
+				for cut := strings.LastIndex(name, "."); cut >= 0; cut = strings.LastIndex(name, ".") {
+					last := name[cut+1:]
+					if !strings.HasPrefix(last, "func") && strings.Trim(last, "0123456789") != "" {
+						break
+					}
+					name = name[:cut]
+				}
 				name = name[strings.LastIndex(name, ".")+1:]
 			}
 			names = append(names, name)
@@ -29,7 +36,7 @@ func seen() {
 		}
 	}
 	if len(names) < 2 {
-		names = append(names, "<module>")
+		names = append(names, "<runtime>")
 	}
 	fmt.Println("CALL", names[1], names[0])
 }

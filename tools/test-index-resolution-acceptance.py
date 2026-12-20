@@ -17,7 +17,7 @@ class ResolutionEvidence(unittest.TestCase):
     def packet(self, root):
         sites = [{'file': 'Proof.lean', 'span': {'start': 10, 'end': 11}}]
         workloads = ['members-128', 'members-256', 'assignments-128', 'repository']
-        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'budgets': {
+        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'budgets': {
             'workloads': workloads, 'repetitions': 2, 'measurement_timeout_seconds': 60}}))
         samples = [{'workload': workload, 'symbols': 4, 'references': 10, 'answer_bytes': 12,
                     'answer_sha256': 'b' * 64, 'build_seconds': 0.1, 'process_seconds': 1,
@@ -40,7 +40,7 @@ class ResolutionEvidence(unittest.TestCase):
             row['lean_reader_review'] = None
             row['removed_wildcard_references'] = sites if row['workload'] == 'repository' else []
             if row['workload'] == 'repository':
-                row.update(symbols=5, references=8, answer_sha256='c' * 64, lean_reader_review={
+                row.update(symbols=7, references=6, answer_sha256='c' * 64, lean_reader_review={
                     'facts_sha256': 'e' * 64, 'inventory_sha256': hashlib.sha256((root / 'review.json').read_bytes()).hexdigest()})
         return value, sites
 

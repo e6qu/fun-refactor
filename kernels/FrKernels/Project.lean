@@ -324,12 +324,6 @@ theorem trailing_slash_rejects_nonempty_fastapi_prefix (startsSlash : Bool) :
 def frameworkMigrationSupported (sourceFastapi : Bool) (targetFastapi : Bool) : Bool :=
   sourceFastapi != targetFastapi
 
-theorem framework_migration_supported_iff_crosses_boundary
-    (sourceFastapi targetFastapi : Bool) :
-    frameworkMigrationSupported sourceFastapi targetFastapi = true ↔
-      sourceFastapi != targetFastapi := by
-  cases sourceFastapi <;> cases targetFastapi <;> decide
-
 -- fr:spec src/project/framework_kernel.rs::migration_disposition @ 12d6711dd5abc9fdfd1c6c94fee86397941097d6444a2edc0f3bde8898ce147c
 -- fr:signature gap: bool => gap: Bool; automatic_kind: bool => automaticKind: Bool; return: usize => return: Nat
 def migrationDisposition (gap : Bool) (automaticKind : Bool) : Nat :=

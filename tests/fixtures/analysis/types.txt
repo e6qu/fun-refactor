@@ -1,0 +1,219 @@
+##### py: bindings
+class Box:
+    def __init__(self, v: int):
+        self.v = v
+
+    def get(self) -> int:
+        return self.v
+
+def name_of() -> str:
+    return "n"
+
+a = 7  #1 a
+b = "x"  #2 b
+c = 1.5  #3 c
+d = True  #4 d
+e = [1, 2]  #5 e
+f = {"k": 1}  #6? f
+g = Box(3)  #7 g
+h = name_of()  #8 h
+i = a  #9 i
+j: int = 4  #10 j
+k = a + 2  #11 k
+m = g.get()  #12 m
+n = (1, 2)  #13 n
+o = b + "y"  #14 o
+p = 7 / 2  #15 p
+q = len(e)  #16 q
+print("TYPE 1", type(a).__name__)
+print("TYPE 2", type(b).__name__)
+print("TYPE 3", type(c).__name__)
+print("TYPE 4", type(d).__name__)
+print("TYPE 5", type(e).__name__)
+print("TYPE 6", type(f).__name__)
+print("TYPE 7", type(g).__name__)
+print("TYPE 8", type(h).__name__)
+print("TYPE 9", type(i).__name__)
+print("TYPE 10", type(j).__name__)
+print("TYPE 11", type(k).__name__)
+print("TYPE 12", type(m).__name__)
+print("TYPE 13", type(n).__name__)
+print("TYPE 14", type(o).__name__)
+print("TYPE 15", type(p).__name__)
+print("TYPE 16", type(q).__name__)
+##### ts: bindings
+class Box {
+    v: number;
+    constructor(v: number) {
+        this.v = v;
+    }
+    get(): number {
+        return this.v;
+    }
+}
+function nameOf(): string {
+    return "n";
+}
+const a = 7;  //1 a
+const b = "x";  //2 b
+const c = 1.5;  //3 c
+const d = true;  //4 d
+const e = [1, 2];  //5 e
+const g = new Box(3);  //7 g
+const h = nameOf();  //8 h
+const i = a;  //9 i
+const j: number = 4;  //10 j
+const k = a + 2;  //11 k
+const m = g.get();  //12 m
+const o = b + "y";  //14 o
+const p = a + "y";  //15 p
+const q = e.length;  //16 q
+const show = (label: number, value: any) => console.log("TYPE", label, value.constructor.name);
+show(1, a);
+show(2, b);
+show(3, c);
+show(4, d);
+show(5, e);
+show(7, g);
+show(8, h);
+show(9, i);
+show(10, j);
+show(11, k);
+show(12, m);
+show(14, o);
+show(15, p);
+show(16, q);
+##### go: bindings
+package main
+
+import "fmt"
+
+type box struct{ v int }
+
+func (b box) get() int { return b.v }
+
+func nameOf() string { return "n" }
+
+func main() {
+	a := 7 //1 a
+	word := "x" //2 word
+	c := 1.5 //3 c
+	d := true //4 d
+	e := []int{1, 2} //5 e
+	f := map[string]int{"k": 1} //6 f
+	g := box{v: 3} //7 g
+	h := nameOf() //8 h
+	i := a //9 i
+	var j int64 = 4 //10 j
+	k := a + 2 //11 k
+	m := g.get() //12 m
+	o := word + "y" //14 o
+	p := &g //15 p
+	q := len(e) //16 q
+	fmt.Printf("TYPE 1 %T\n", a)
+	fmt.Printf("TYPE 2 %T\n", word)
+	fmt.Printf("TYPE 3 %T\n", c)
+	fmt.Printf("TYPE 4 %T\n", d)
+	fmt.Printf("TYPE 5 %T\n", e)
+	fmt.Printf("TYPE 6 %T\n", f)
+	fmt.Printf("TYPE 7 %T\n", g)
+	fmt.Printf("TYPE 8 %T\n", h)
+	fmt.Printf("TYPE 9 %T\n", i)
+	fmt.Printf("TYPE 10 %T\n", j)
+	fmt.Printf("TYPE 11 %T\n", k)
+	fmt.Printf("TYPE 12 %T\n", m)
+	fmt.Printf("TYPE 14 %T\n", o)
+	fmt.Printf("TYPE 15 %T\n", p)
+	fmt.Printf("TYPE 16 %T\n", q)
+}
+##### java: bindings
+public class Main {
+    static class Box {
+        int v;
+        Box(int v) { this.v = v; }
+        int get() { return v; }
+    }
+    static String nameOf() { return "n"; }
+    static void show(int label, Object value) {
+        System.out.println("TYPE " + label + " " + value.getClass().getSimpleName());
+    }
+    public static void main(String[] args) {
+        int a = 7;  //1 a
+        String b = "x";  //2 b
+        double c = 1.5;  //3 c
+        boolean d = true;  //4 d
+        var e = 7;  //5 e
+        var f = "x";  //6 f
+        var g = new Box(3);  //7 g
+        var h = nameOf();  //8 h
+        var i = a;  //9 i
+        long j = 4;  //10 j
+        var k = a + 2;  //11 k
+        var m = g.get();  //12 m
+        var o = b + "y";  //14 o
+        var p = a + c;  //15 p
+        var q = b.length();  //16 q
+        show(1, a);
+        show(2, b);
+        show(3, c);
+        show(4, d);
+        show(5, e);
+        show(6, f);
+        show(7, g);
+        show(8, h);
+        show(9, i);
+        show(10, j);
+        show(11, k);
+        show(12, m);
+        show(14, o);
+        show(15, p);
+        show(16, q);
+    }
+}
+##### rs: bindings
+struct Boxed {
+    v: i32,
+}
+impl Boxed {
+    fn get(&self) -> i32 {
+        self.v
+    }
+}
+fn name_of() -> String {
+    String::from("n")
+}
+fn show<T>(label: u32, value: &T) {
+    println!("TYPE {label} {}", std::any::type_name::<T>());
+}
+fn main() {
+    let a: i32 = 7;  //1 a
+    let b = "x";  //2 b
+    let c: f64 = 1.5;  //3 c
+    let d = true;  //4 d
+    let e = 'x';  //5 e
+    let f = String::from("x");  //6 f
+    let g = Boxed { v: 3 };  //7 g
+    let h = name_of();  //8 h
+    let i = a;  //9 i
+    let j: u8 = 4;  //10 j
+    let k = a + 2;  //11 k
+    let m = g.get();  //12 m
+    let o = d && true;  //14 o
+    let p = g.v;  //15 p
+    let q = f.len();  //16 q
+    show(1, &a);
+    show(2, &b);
+    show(3, &c);
+    show(4, &d);
+    show(5, &e);
+    show(6, &f);
+    show(7, &g);
+    show(8, &h);
+    show(9, &i);
+    show(10, &j);
+    show(11, &k);
+    show(12, &m);
+    show(14, &o);
+    show(15, &p);
+    show(16, &q);
+}

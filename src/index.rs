@@ -716,6 +716,7 @@ impl Index {
         // Four receivers whose type is not a guess: the enclosing instance, a module path, an
         // import binding, and a type's own name.
         let known = matches!(receiver, "this" | "self")
+            || (receiver == "cls" && reference.language == Language::Python)
             || reference.receiver_is_path
             || self.import_binding(info, receiver, reference.scope).is_some()
             || (by_name.contains_key(receiver) && self.names_a_type(receiver, reference.language))
