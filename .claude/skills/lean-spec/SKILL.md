@@ -42,6 +42,10 @@ documentation as an assumption about SHA-256, and prove nothing in its place.
 `unsafe` and `@[extern` in kernel files. Each one lets a claim pass without a proof.
 A needed assumption belongs in a theorem's hypotheses, where a reader sees it.
 
+`bv_decide` trusts compiled code as well. `kernels/AxiomAudit.lean` names each claim proved
+with it and fails on any other axiom. Prefer `decide`, `simp` or `omega`; a new name in that
+list needs a reviewer's agreement.
+
 Prefer a claim that relates two operations: undo then redo returns the first state, encode then
 decode returns the input, or a plan applied in either order gives the same bytes.
 When you remove an empty theorem, say so in the change and correct any document that cited it.

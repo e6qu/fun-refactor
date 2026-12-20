@@ -17,6 +17,12 @@ fi
 (
     cd kernels
     lake build --wfail
+    listed=$(grep -c '^import FrKernels\.' AxiomAudit.lean)
+    if [ "$listed" -ne "$(ls FrKernels/*.lean | wc -l)" ]; then
+        echo "kernels: AxiomAudit.lean must import every file under FrKernels" >&2
+        exit 1
+    fi
+    lake env lean AxiomAudit.lean
     lake exe fr-correspondence-kernel >/dev/null
     lake exe fr-investigation-kernel >/dev/null
     lake exe fr-investigation-kernel flow-join >/dev/null

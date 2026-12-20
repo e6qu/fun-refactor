@@ -53,6 +53,8 @@ add one line to your report when any of these holds:
 
 Never add `axiom`, `opaque`, `native_decide`, `implemented_by`, `unsafe` or `@[extern` to
 finish a proof. The kernel check rejects each of them, like `sorry`.
+`bv_decide` trusts compiled code too: use it only when the caller accepts a new entry in
+`kernels/AxiomAudit.lean`, and report that you used it.
 
 Return the requested patch, the check result that accepted it, and one sentence
 explaining the proof. If unfinished, report the exact remaining goal, available
