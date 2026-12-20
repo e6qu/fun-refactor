@@ -16,6 +16,8 @@ import zipfile
 from qualification_plan import digest, inputs_for, require, validate_plan
 
 STATE_LIMIT = 8 * 1024 * 1024
+# A busy GitHub lists a dispatched run minutes late; ten minutes of polling covers that.
+DISCOVERY_CHECKS = 40
 
 
 class GitHub:
@@ -187,7 +189,7 @@ class Runner:
                 return
             self.github.dispatch('ci.yml', {'qualification_id': request['title']})
         require(request['revision'] == self.state['expected_head'], 'CI request source changed')
-        for _ in range(8):
+        for _ in range(DISCOVERY_CHECKS):
             run = (self.github.run(request['run_id']) if request['run_id'] else
                    self.github.find('ci.yml', request['title']))
             if run:
@@ -213,7 +215,7 @@ class Runner:
         else:
             attempt['discovery_checks'] = attempt.get('discovery_checks', 0) + 1
             self.persist()
-            require(attempt['discovery_checks'] <= 8,
+            require(attempt['discovery_checks'] <= DISCOVERY_CHECKS,
                     'dispatch is not visible; preserve its identity and resume after checking GitHub')
         return run
 
