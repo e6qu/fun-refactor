@@ -6409,9 +6409,37 @@ fn cmd_flow(
                 .map(|h| {
                     serde_json::json!({
                         "text": h.text,
+                        "kind": h.kind.as_str(),
                         "file": h.file,
+                        "line": h.line,
                         "depth": h.depth,
                         "confidence": h.confidence.as_str(),
+                    })
+                })
+                .collect();
+            let decisions: Vec<_> = result
+                .competitions
+                .iter()
+                .map(|competition| {
+                    let sources: Vec<_> = competition
+                        .sources
+                        .iter()
+                        .map(|source| {
+                            serde_json::json!({
+                                "text": source.hop.text,
+                                "file": source.hop.file,
+                                "line": source.hop.line,
+                                "wins": source.wins,
+                                "level": source.precedence.label,
+                                "reason": source.reason,
+                            })
+                        })
+                        .collect();
+                    serde_json::json!({
+                        "subject": competition.subject,
+                        "model": competition.model,
+                        "decided": competition.decided,
+                        "sources": sources,
                     })
                 })
                 .collect();
@@ -6429,6 +6457,7 @@ fn cmd_flow(
                     "values_inputs": inputs.describe(),
                     "hops": hops,
                     "competitions": result.competitions.len(),
+                    "decisions": decisions,
                     "stops": stops,
                 }))?
             );

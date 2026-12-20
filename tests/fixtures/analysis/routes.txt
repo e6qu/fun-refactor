@@ -1,0 +1,86 @@
+##### py: two methods on one path
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/items")
+async def list_items():
+    return []
+
+
+@app.post("/items")
+async def add_item():
+    return {}
+##### py: a path parameter and query parameters
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/items/{item_id}")
+async def one(item_id: int, needed: str, verbose: bool = False):
+    return {"id": item_id, "needed": needed, "verbose": verbose}
+##### py: a body model
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    name: str
+
+
+@app.put("/items/{item_id}")
+async def replace(item_id: str, item: Item):
+    return item
+##### py: a handler that is not async
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/ping")
+def ping():
+    return "ok"
+
+
+@app.delete("/ping")
+def clear():
+    return None
+##### py: a router mounted under a prefix | limit
+from fastapi import APIRouter, FastAPI
+
+app = FastAPI()
+router = APIRouter(prefix="/v1")
+
+
+@router.get("/things")
+async def things():
+    return []
+
+
+app.include_router(router)
+##### ts: methods exported by a route file | probe: /api/items /api/items/7 /api/none
+=== app/api/items/route.ts
+export async function GET() {
+  return Response.json([])
+}
+
+export async function POST() {
+  return Response.json({}, { status: 201 })
+}
+=== app/api/items/[id]/route.ts
+export async function GET() {
+  return Response.json({})
+}
+
+export async function DELETE() {
+  return new Response(null, { status: 204 })
+}
+##### ts: a route outside the api folder | probe: /health /api/health
+=== app/health/route.ts
+export async function GET() {
+  return Response.json({ ok: true })
+}

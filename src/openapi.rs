@@ -478,7 +478,7 @@ fn signature_of(function: tree_sitter::Node<'_>, source: &str, route: &str) -> V
         out.push(json!({
             "name": name,
             "in": where_it_comes_from,
-            "required": where_it_comes_from == "path",
+            "required": where_it_comes_from == "path" || !parameter.kind().contains("default"),
             "schema": schema
         }));
     }

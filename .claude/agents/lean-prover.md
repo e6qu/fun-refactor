@@ -39,6 +39,21 @@ are facts available to establish it. A tactic is a step that constructs a proof.
 - A proof of a Lean model does not establish that the original program matches
   that model. Report source checks and model proofs separately.
 
+## Report a claim that proves nothing
+
+You keep the claim fixed, so say when the claim itself is empty. Finish the proof if asked, and
+add one line to your report when any of these holds:
+
+- The proof uses none of the definitions the claim names, or closes by `rfl`, `simp` or
+  `trivial` alone.
+- A hypothesis is unused, or a hypothesis restates the conclusion.
+- The statement holds for every function or every inductive type, such as `f x = f x`,
+  "equal inputs give equal outputs" or "these constructors differ".
+- The statement is a definition unfolded: `guard x ↔ <the body of guard>` or `P ↔ P`.
+
+Never add `axiom`, `opaque`, `native_decide`, `implemented_by`, `unsafe` or `@[extern` to
+finish a proof. The kernel check rejects each of them, like `sorry`.
+
 Return the requested patch, the check result that accepted it, and one sentence
 explaining the proof. If unfinished, report the exact remaining goal, available
 facts and the last failed step. Do not describe an unfinished proof as accepted.

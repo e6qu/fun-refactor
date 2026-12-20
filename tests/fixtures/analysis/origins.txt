@@ -1,0 +1,81 @@
+##### tf: copied
+locals {
+  src = 7  #src src
+  a = local.src  #1 a
+  b = 5  #2 b
+}
+##### tf: arithmetic through two locals
+locals {
+  src = 7  #src src
+  a = local.src + 1  #1 a
+  b = local.a * 2  #2 b
+  c = 3  #3 c
+}
+##### tf: inside a string
+locals {
+  src = 7  #src src
+  a = "n-${local.src}"  #1 a
+  b = "n-fixed"  #2 b
+}
+##### tf: from a variable default
+variable "src" { default = 7 }  #src src
+locals {
+  a = var.src * 2  #1 a
+  b = 2  #2 b
+}
+##### tf: chosen by a condition
+locals {
+  src = 7  #src src
+  a = local.src == 7 ? "seven" : "other"  #1 a
+  b = true ? "seven" : "other"  #2 b
+}
+##### tf: passed to a function
+locals {
+  src = 7  #src src
+  a = max(local.src, 2)  #1 a
+  b = max(1, 2)  #2 b
+}
+##### tf: in another file
+locals {
+  src = 7  #src src
+}
+=== other.tf
+locals {
+  a = local.src + 1  #1 a
+  b = 4  #2 b
+}
+##### yaml: alias of an anchor
+src: &base 7  #src src
+a: *base  #1 a
+b: 5  #2 b
+##### yaml: alias inside a list
+src: &base 7  #src src
+a: [*base, 1]  #1 a
+b: [2, 1]  #2 b
+##### helm: value read by a template
+src: 7  #src src
+other: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: "{{ .Values.src }}"  #1 a
+  b: "{{ .Values.other }}"  #2 b
+##### helm: nested value
+size:
+  src: 7  #src src
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: "{{ .Values.size.src }}"  #1 a
+  b: "fixed"  #2 b
+##### helm: read in two templates
+src: 7  #src src
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: "{{ .Values.src }}"  #1 a
+=== templates/e.yaml
+kind: ConfigMap
+data:
+  c: "{{ .Values.src }}"  #2 c
+  b: "fixed"  #3 b
