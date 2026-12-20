@@ -102,6 +102,45 @@
   . (get_attr (identifier) @reference.identifier)
   (#any-of? @_ns "var" "local" "module"))
 
+; The grammar reads a traversal that ends an operation, `2 - var.x` or `-var.x`, as
+; `(2 - var).x`: the root is the operation's last operand and the steps follow the
+; operation. Three levels of nesting are written out, as for the index steps below.
+(_
+  (operation (_ (variable_expr (identifier) @_ns) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (variable_expr) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (operation (_ (variable_expr (identifier) @_ns) .)) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (operation (_ (variable_expr) .)) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (operation (_ (operation (_ (variable_expr (identifier) @_ns) .)) .)) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (operation (_ (operation (_ (variable_expr) .)) .)) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (variable_expr (identifier) @reference.type) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#not-any-of? @reference.type
+    "var" "local" "module" "data" "each" "count" "self" "path" "terraform"))
+
 ; `data.TYPE.NAME`: the third segment is the data block's name label, the second
 ; its type label.
 (_
