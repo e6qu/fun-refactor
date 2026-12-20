@@ -361,7 +361,7 @@ fn wrong_links(entry: &str) -> Vec<String> {
         let matters = printed(&other) != usual;
         let Some(chain) = chains.iter().find(|chain| chain["env_var"] == *variable) else {
             failures.push(format!(
-                "{name}: {variable} is set, and fr has no chain for it"
+                "{name}: the chart sets {variable}, and fr has no chain for it"
             ));
             continue;
         };
