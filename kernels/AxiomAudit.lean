@@ -57,7 +57,6 @@ def claimsThatTrustCompiledCode : List Name := [
   `FrKernels.Patch.owner_execute_setting_is_idempotent,
   `FrKernels.Patch.owner_execute_setting_preserves_recorded_mode_bound,
   `FrKernels.Patch.owner_execute_setting_has_requested_git_mode,
-  `FrKernels.Patch.present_regular_basis_iff_content_and_owner_execute_match,
   `FrKernels.Patch.owner_execute_setting_is_supported]
 
 partial def axiomsOf (env : Environment) (name : Name) :
@@ -94,15 +93,30 @@ run_cmd do
       trusting := trusting.insert name
     else
       problems := problems.push s!"{name} rests on {extra}"
-  let direct := trusting.toList.filter fun name =>
-    match env.find? name with
-    | some info => !(info.getUsedConstantsAsSet.toList.any fun used => trusting.contains used && !used.isInternalDetail)
-    | none => false
+  let compiled := fun (name : Name) =>
+    (seen.getD name {}).toList.any (compiledCodeAxioms.contains ·)
+  let mut direct : NameSet := {}
+  for name in trusting do
+    if name.isInternalDetail then continue
+    let mut pending := #[name]
+    let mut visited : NameSet := {}
+    let mut found := false
+    while !found && !pending.isEmpty do
+      let current := pending.back!
+      pending := pending.pop
+      let some info := env.find? current | continue
+      for used in info.getUsedConstantsAsSet do
+        if compiledCodeAxioms.contains used then
+          found := true
+        else if !visited.contains used && compiled used && !(ours used && !used.isInternalDetail) then
+          visited := visited.insert used
+          pending := pending.push used
+    if found then direct := direct.insert name
   for name in direct do
-    if !claimsThatTrustCompiledCode.contains name && !name.isInternalDetail then
+    if !claimsThatTrustCompiledCode.contains name then
       problems := problems.push s!"{name} trusts compiled code and has no entry in the list"
   for name in claimsThatTrustCompiledCode do
-    if !trusting.contains name then
+    if !direct.contains name then
       problems := problems.push s!"{name} has an entry in the list and no longer trusts compiled code"
   unless problems.isEmpty do
     throwError "kernels: {String.intercalate "\n" problems.toList}"
