@@ -168,6 +168,9 @@ pub fn from_routes(title: &str, root: &Path, files: &[PathBuf]) -> Result<Baseli
     // The other five frameworks that declare a route.
     let mut frameworks: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for file in files {
+        if names_fastapi(file) {
+            continue;
+        }
         let Ok(Some((framework, endpoints))) = crate::transpile::routes::endpoints_in(file) else {
             continue;
         };
@@ -332,6 +335,54 @@ fn json_type(ty: &Type) -> Value {
             // A type this tool does not know is not a type OpenAPI can be told about.
             _ => json!({}),
         },
+    }
+}
+
+fn names_fastapi(file: &Path) -> bool {
+    if crate::lang::detect(file) != Some(crate::lang::Language::Python) {
+        return false;
+    }
+    let Ok(source) = crate::vfs::read_to_string(file) else {
+        return false;
+    };
+    source.lines().map(str::trim_start).any(|line| {
+        ["from fastapi", "import fastapi"]
+            .iter()
+            .any(|start| line.starts_with(start))
+    })
+}
+
+impl Baseline {
+    pub fn absorb(&mut self, other: Baseline) {
+        let theirs = match other.document.get("paths").and_then(Value::as_object) {
+            Some(paths) => paths.clone(),
+            None => Map::new(),
+        };
+        if let Some(paths) = self.document["paths"].as_object_mut() {
+            for (path, operations) in theirs {
+                let entry = paths.entry(path).or_insert_with(|| json!({}));
+                let (Some(entry), Some(operations)) =
+                    (entry.as_object_mut(), operations.as_object())
+                else {
+                    continue;
+                };
+                for (method, operation) in operations {
+                    entry
+                        .entry(method.clone())
+                        .or_insert_with(|| operation.clone());
+                }
+            }
+        }
+        for note in other.notes {
+            if !self.notes.contains(&note) {
+                self.notes.push(note);
+            }
+        }
+        for route in other.routes {
+            if !self.routes.contains(&route) {
+                self.routes.push(route);
+            }
+        }
     }
 }
 

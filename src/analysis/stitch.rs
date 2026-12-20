@@ -459,6 +459,7 @@ pub struct NamedRead {
 /// Every environment-variable read in the workspace's code.
 fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<Vec<NamedRead>> {
     let mut reads = Vec::new();
+    let parsers = Parsers::new();
 
     for (path, info) in index.files() {
         let accessors = accessors_for(info.language);
@@ -469,6 +470,7 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
             continue;
         };
         let line_index = LineIndex::new(&source);
+        let mut parsed = None;
 
         for accessor in accessors {
             for (offset, _) in source.match_indices(accessor.prefix) {
@@ -476,6 +478,10 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
                 let Some(name) = variable_name_after(rest, accessor.skip_arguments) else {
                     continue;
                 };
+                let tree = parsed.get_or_insert_with(|| parsers.parse(info.language, &source).ok());
+                if tree.as_ref().is_some_and(|tree| in_a_comment(tree, offset)) {
+                    continue;
+                }
                 let line = line_index.line_col(offset, &source).line;
                 let text = line_index
                     .line_span(line)
@@ -496,6 +502,17 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
         }
     }
     Ok(reads)
+}
+
+fn in_a_comment(tree: &crate::parse::Parsed, offset: usize) -> bool {
+    let mut node = tree.node_at(offset);
+    while let Some(current) = node {
+        if current.kind().contains("comment") {
+            return true;
+        }
+        node = current.parent();
+    }
+    false
 }
 
 /// One way a language names an environment variable.

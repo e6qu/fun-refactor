@@ -2416,6 +2416,27 @@ impl Ctx<'_> {
         (chart, path)
     }
 
+    fn alias_hops(&mut self, anchor: SymbolId, depth: usize) -> Result<usize> {
+        let uses: Vec<(PathBuf, Span, String)> = self
+            .index
+            .references_to(anchor)
+            .into_iter()
+            .map(|r| (r.file.clone(), r.span, format!("*{}", r.name)))
+            .collect();
+        for (file, span, text) in &uses {
+            let hop = self.hop(
+                None,
+                EdgeKind::Expansion,
+                text.clone(),
+                file,
+                *span,
+                depth + 1,
+            )?;
+            self.push_hop(hop);
+        }
+        Ok(uses.len())
+    }
+
     /// Forward: which templates read this values key, and what overrides it?
     fn yaml_forward(&mut self, sym: &Symbol, depth: usize) -> Result<()> {
         if self.over_depth(depth) {
@@ -2437,23 +2458,26 @@ impl Ctx<'_> {
 
         // An anchor's consumers are its aliases, which the index resolves.
         if sym.kind == SymbolKind::Anchor {
-            let uses: Vec<(PathBuf, Span, String)> = self
-                .index
-                .references_to(sym.id)
-                .into_iter()
-                .map(|r| (r.file.clone(), r.span, format!("*{}", r.name)))
-                .collect();
-            if uses.is_empty() {
+            if self.alias_hops(sym.id, depth)? == 0 {
                 self.stop(
                     depth,
                     StopReason::Origin(format!("anchor &{} has no aliases", sym.name)),
                 );
             }
-            for (file, span, text) in uses {
-                let hop = self.hop(None, EdgeKind::Expansion, text, &file, span, depth + 1)?;
-                self.push_hop(hop);
-            }
             return Ok(());
+        }
+
+        let anchors: Vec<SymbolId> = self
+            .index
+            .symbols
+            .iter()
+            .filter(|s| s.kind == SymbolKind::Anchor && s.file == sym.file)
+            .filter(|s| sym.full_span.contains(s.full_span))
+            .map(|s| s.id)
+            .collect();
+        let mut aliases = 0;
+        for anchor in anchors {
+            aliases += self.alias_hops(anchor, depth)?;
         }
 
         self.helm_values_competition(sym, depth)?;
@@ -2486,7 +2510,7 @@ impl Ctx<'_> {
                 (owner, local)
             }
             None => {
-                if named_readers.is_empty() {
+                if named_readers.is_empty() && aliases == 0 {
                     self.stop(
                         depth,
                         StopReason::Origin(format!(

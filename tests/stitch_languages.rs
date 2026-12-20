@@ -141,3 +141,21 @@ fn a_chart_with_no_metadata_still_starts_its_chain_at_the_values_file() {
     );
     assert_eq!(chain.reads.len(), 1, "got {:?}", chain.reads);
 }
+
+#[test]
+fn a_read_left_in_a_comment_is_not_a_read() {
+    let text = read_once(
+        "main.py",
+        "import os\n\n# url = os.getenv(\"DATABASE_URL\")\nurl = os.environ[\"DATABASE_URL\"]\n",
+    );
+    assert_eq!(text, "url = os.environ[\"DATABASE_URL\"]");
+    let text = read_once(
+        "main.go",
+        "package main\n\nimport \"os\"\n\n// os.Getenv(\"DATABASE_URL\") was here.\n\
+         func url() string { return os.Getenv(\"DATABASE_URL\") }\n",
+    );
+    assert_eq!(
+        text,
+        "func url() string { return os.Getenv(\"DATABASE_URL\") }"
+    );
+}

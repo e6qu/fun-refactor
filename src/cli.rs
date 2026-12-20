@@ -5449,9 +5449,13 @@ fn cmd_openapi(cli: &Cli, out: Option<&std::path::Path>, yaml: bool) -> Result<(
         .unwrap_or_else(|| "workspace".to_string());
     let mut baseline = crate::openapi::from_routes(&title, &root, &files)?;
     let mut side = "Next.js route tree";
+    let fastapi = crate::openapi::from_fastapi(&title, &root, &files)?;
     if baseline.routes.is_empty() {
-        baseline = crate::openapi::from_fastapi(&title, &root, &files)?;
+        baseline = fastapi;
         side = "FastAPI router";
+    } else if !fastapi.routes.is_empty() {
+        baseline.absorb(fastapi);
+        side = "route tree and FastAPI router";
     }
 
     if baseline.routes.is_empty() {
