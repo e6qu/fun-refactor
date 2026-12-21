@@ -1061,7 +1061,9 @@ Two different promises share this command.
 
 A Python `range` loop with plain bounds becomes a counted loop. So does a TypeScript loop that steps by one.
 Languages write a printed float differently: Python prints `3.0` where Go prints `3`.
-The report counts each such print in `printed_differently` and does not call that result complete.
+A translation prints such a float through a helper that keeps the source's form.
+That holds from Python, TypeScript, Go and Java into Python, TypeScript, Go and Rust.
+Elsewhere the report counts the print in `printed_differently` and does not call that result complete.
 
 `--out` chooses the destination and `--force` overwrites. The original always
 stays: nobody can read a deleted input back out of the diff.

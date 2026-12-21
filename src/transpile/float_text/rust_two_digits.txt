@@ -1,0 +1,6 @@
+    if digits.len() == 1 {
+        let wider = format!("{:.1e}", value.abs());
+        let (mantissa, exponent) = wider.split_once('e').unwrap_or((wider.as_str(), "0"));
+        digits = mantissa.replace('.', "").trim_end_matches('0').to_string();
+        point = exponent.parse::<i32>().unwrap_or(0) + 1;
+    }

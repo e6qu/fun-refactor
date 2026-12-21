@@ -1,0 +1,32 @@
+fn fr_show_float(value: f64) -> String {
+    if value.is_nan() {
+        return String::from("@nan@");
+    }
+    if value.is_infinite() {
+        return String::from(if value > 0.0 { "@up@" } else { "@down@" });
+    }
+    if value == 0.0 {
+        return String::from(if value.is_sign_negative() { "@minus_zero@" } else { "@zero@" });
+    }
+    let sign = if value < 0.0 { "-" } else { "" };
+    let short = format!("{:e}", value.abs());
+    let count = short.split('e').next().unwrap_or("").replace('.', "").len();
+    let text = format!("{:.*e}", count.saturating_sub(1), value.abs());
+    let (mantissa, exponent) = text.split_once('e').unwrap_or((text.as_str(), "0"));
+    let mut digits = mantissa.replace('.', "");
+    let mut point = exponent.parse::<i32>().unwrap_or(0) + 1;
+@refine@    if @low@ < point && point <= @high@ {
+        if point <= 0 {
+            return format!("{sign}0.{}{digits}", "0".repeat(point.unsigned_abs() as usize));
+        }
+        let point = point as usize;
+        if digits.len() <= point {
+            return format!("{sign}{digits}{}@whole@", "0".repeat(point - digits.len()));
+        }
+        return format!("{sign}{}.{}", &digits[..point], &digits[point..]);
+    }
+    let power = point - 1;
+    let rest = if digits.len() > 1 { format!(".{}", &digits[1..]) } else { String::from("@bare@") };
+    let mark = if power < 0 { "-" } else { "@plus@" };
+    format!("{sign}{}{rest}@marker@{mark}{:0@pad@}", &digits[..1], power.abs())
+}

@@ -1,0 +1,28 @@
+function frShowFloat(value: number): string {
+  if (Number.isNaN(value)) {
+    return "@nan@";
+  }
+  if (!Number.isFinite(value)) {
+    return value > 0 ? "@up@" : "@down@";
+  }
+  if (value === 0) {
+    return Object.is(value, -0) ? "@minus_zero@" : "@zero@";
+  }
+  const sign = value < 0 ? "-" : "";
+  const [mantissa, exponent] = Math.abs(value).toExponential().split("e");
+  let digits = mantissa.replace(".", "");
+  let point = Number(exponent) + 1;
+@refine@  if (@low@ < point && point <= @high@) {
+    if (point <= 0) {
+      return sign + "0." + "0".repeat(-point) + digits;
+    }
+    if (digits.length <= point) {
+      return sign + digits + "0".repeat(point - digits.length) + "@whole@";
+    }
+    return sign + digits.slice(0, point) + "." + digits.slice(point);
+  }
+  const power = point - 1;
+  const rest = digits.length > 1 ? "." + digits.slice(1) : "@bare@";
+  const mark = power < 0 ? "-" : "@plus@";
+  return sign + digits[0] + rest + "@marker@" + mark + String(Math.abs(power)).padStart(@pad@, "0");
+}
