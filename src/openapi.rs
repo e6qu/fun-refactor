@@ -168,6 +168,9 @@ pub fn from_routes(title: &str, root: &Path, files: &[PathBuf]) -> Result<Baseli
     // The other five frameworks that declare a route.
     let mut frameworks: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for file in files {
+        if names_fastapi(file) {
+            continue;
+        }
         let Ok(Some((framework, endpoints))) = crate::transpile::routes::endpoints_in(file) else {
             continue;
         };
@@ -335,6 +338,54 @@ fn json_type(ty: &Type) -> Value {
     }
 }
 
+fn names_fastapi(file: &Path) -> bool {
+    if crate::lang::detect(file) != Some(crate::lang::Language::Python) {
+        return false;
+    }
+    let Ok(source) = crate::vfs::read_to_string(file) else {
+        return false;
+    };
+    source.lines().map(str::trim_start).any(|line| {
+        ["from fastapi", "import fastapi"]
+            .iter()
+            .any(|start| line.starts_with(start))
+    })
+}
+
+impl Baseline {
+    pub fn absorb(&mut self, other: Baseline) {
+        let theirs = match other.document.get("paths").and_then(Value::as_object) {
+            Some(paths) => paths.clone(),
+            None => Map::new(),
+        };
+        if let Some(paths) = self.document["paths"].as_object_mut() {
+            for (path, operations) in theirs {
+                let entry = paths.entry(path).or_insert_with(|| json!({}));
+                let (Some(entry), Some(operations)) =
+                    (entry.as_object_mut(), operations.as_object())
+                else {
+                    continue;
+                };
+                for (method, operation) in operations {
+                    entry
+                        .entry(method.clone())
+                        .or_insert_with(|| operation.clone());
+                }
+            }
+        }
+        for note in other.notes {
+            if !self.notes.contains(&note) {
+                self.notes.push(note);
+            }
+        }
+        for route in other.routes {
+            if !self.routes.contains(&route) {
+                self.routes.push(route);
+            }
+        }
+    }
+}
+
 /// The contract a FastAPI tree *declares*, read the same way FastAPI reads it.
 pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Baseline> {
     const METHODS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options"];
@@ -343,6 +394,7 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
     let mut paths: Map<String, Value> = Map::new();
     let mut notes = Vec::new();
     let mut routes = Vec::new();
+    let mounting = Mounting::read(&parsers, files, &mut notes, root);
 
     for file in files {
         if crate::lang::detect(file) != Some(crate::lang::Language::Python) {
@@ -375,26 +427,31 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
             };
             for decorator in parts.iter().filter(|c| c.kind() == "decorator") {
                 let text = decorator.utf8_text(source.as_bytes()).unwrap_or("");
-                let Some((verb, route)) = route_of(text, METHODS) else {
+                let Some((verb, written)) = route_of(text, METHODS) else {
                     continue;
                 };
                 found_here = true;
-                let parameters = signature_of(*function, &source, &route);
-                let entry = paths
-                    .entry(route.clone())
-                    .or_insert_with(|| json!({}))
-                    .as_object_mut()
-                    .expect("a path item is an object");
-                entry.insert(
-                    verb.clone(),
-                    json!({
-                        "operationId": format!("{verb}{}", operation_suffix(&route)),
-                        "parameters": parameters,
-                        "responses": {
-                            "default": { "description": "not declared by the source" }
-                        }
-                    }),
-                );
+                let receiver = text.trim_start_matches('@').trim();
+                let receiver = receiver.rsplit_once('.').map_or("", |(before, _)| before);
+                for prefix in mounting.prefixes(file, receiver, 0) {
+                    let route = format!("{prefix}{written}");
+                    let parameters = signature_of(*function, &source, &route);
+                    let entry = paths
+                        .entry(route.clone())
+                        .or_insert_with(|| json!({}))
+                        .as_object_mut()
+                        .expect("a path item is an object");
+                    entry.insert(
+                        verb.clone(),
+                        json!({
+                            "operationId": format!("{verb}{}", operation_suffix(&route)),
+                            "parameters": parameters,
+                            "responses": {
+                                "default": { "description": "not declared by the source" }
+                            }
+                        }),
+                    );
+                }
             }
         }
         if found_here {
@@ -409,8 +466,9 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
             "version": "0.0.0",
             "description":
                 "Derived from a FastAPI router by fun-refactor, by reading the decorators \
-                 and the signatures. What a router does at run time is not here: a \
-                 prefix, a dependency, or a route added at run time.",
+                 and the signatures. The paths carry each prefix written as text. What a router \
+                 does at run time is not here: a computed prefix, a dependency, or a \
+                 route added at run time.",
         },
         "paths": Value::Object(paths),
         "components": { "schemas": {} },
@@ -421,6 +479,172 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
         notes,
         routes,
     })
+}
+
+#[derive(Default)]
+struct Mounting {
+    own: std::collections::BTreeMap<(PathBuf, String), String>,
+    imports: std::collections::BTreeMap<(PathBuf, String), (String, String)>,
+    mounts: Vec<Mount>,
+}
+
+struct Mount {
+    file: PathBuf,
+    parent: String,
+    child: String,
+    prefix: String,
+}
+
+impl Mounting {
+    fn read(
+        parsers: &crate::parse::Parsers,
+        files: &[PathBuf],
+        notes: &mut Vec<String>,
+        root: &Path,
+    ) -> Self {
+        let mut found = Mounting::default();
+        for file in files {
+            if crate::lang::detect(file) != Some(crate::lang::Language::Python) {
+                continue;
+            }
+            let Ok(source) = crate::vfs::read_to_string(file) else {
+                continue;
+            };
+            let Ok(parsed) = parsers.parse(crate::lang::Language::Python, &source) else {
+                continue;
+            };
+            let text = |node: tree_sitter::Node<'_>| {
+                node.utf8_text(source.as_bytes()).unwrap_or("").to_string()
+            };
+            let field = |node: tree_sitter::Node<'_>, name: &str| {
+                node.child_by_field_name(name).map(text).unwrap_or_default()
+            };
+            let mut prefix_of = |call: tree_sitter::Node<'_>| {
+                let Some(arguments) = call.child_by_field_name("arguments") else {
+                    return String::new();
+                };
+                let mut cursor = arguments.walk();
+                let written = arguments
+                    .named_children(&mut cursor)
+                    .filter(|a| a.kind() == "keyword_argument" && field(*a, "name") == "prefix")
+                    .map(|a| field(a, "value"))
+                    .next();
+                match written {
+                    None => String::new(),
+                    Some(value) => match unquoted(&value) {
+                        Some(prefix) => prefix,
+                        None => {
+                            notes.push(format!(
+                                "{}: the program computes the prefix `{value}`, so its routes appear \
+                                 without it",
+                                relative(root, file)
+                            ));
+                            String::new()
+                        }
+                    },
+                }
+            };
+            let mut stack = vec![parsed.root()];
+            while let Some(node) = stack.pop() {
+                let mut cursor = node.walk();
+                stack.extend(node.children(&mut cursor));
+                match node.kind() {
+                    "assignment" => {
+                        let Some(right) = node.child_by_field_name("right") else {
+                            continue;
+                        };
+                        let made = field(right, "function");
+                        if right.kind() == "call" && made.rsplit('.').next() == Some("APIRouter") {
+                            let key = (file.clone(), field(node, "left"));
+                            found.own.insert(key, prefix_of(right));
+                        }
+                    }
+                    "call" => {
+                        let Some(function) = node.child_by_field_name("function") else {
+                            continue;
+                        };
+                        if field(function, "attribute") != "include_router" {
+                            continue;
+                        }
+                        let child = node
+                            .child_by_field_name("arguments")
+                            .and_then(|arguments| arguments.named_child(0))
+                            .map(text)
+                            .unwrap_or_default();
+                        found.mounts.push(Mount {
+                            file: file.clone(),
+                            parent: field(function, "object"),
+                            child,
+                            prefix: prefix_of(node),
+                        });
+                    }
+                    "import_from_statement" | "import_statement" => {
+                        let module = field(node, "module_name");
+                        let module = module.trim_start_matches('.');
+                        let stem = module.rsplit('.').next().unwrap_or("").to_string();
+                        let mut cursor = node.walk();
+                        for name in node.children_by_field_name("name", &mut cursor) {
+                            let (original, local) = match name.kind() {
+                                "aliased_import" => (field(name, "name"), field(name, "alias")),
+                                _ => (text(name), text(name)),
+                            };
+                            let last = original.rsplit('.').next().unwrap_or("").to_string();
+                            let origin = match node.kind() {
+                                "import_statement" => (last, String::new()),
+                                _ => (stem.clone(), last),
+                            };
+                            found.imports.insert((file.clone(), local), origin);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        found
+    }
+
+    fn names(&self, mount: &Mount, file: &Path, router: &str) -> bool {
+        let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        let imported = |local: &str| self.imports.get(&(mount.file.clone(), local.to_string()));
+        match mount.child.rsplit_once('.') {
+            Some((module, name)) => {
+                let direct = module.rsplit('.').next() == Some(stem);
+                let through = imported(module).is_some_and(|(from, name)| match name.is_empty() {
+                    true => from == stem,
+                    false => name == stem,
+                });
+                name == router && (direct || through)
+            }
+            None => match imported(&mount.child) {
+                Some((from, name)) => from == stem && name == router,
+                None => mount.file == file && mount.child == router,
+            },
+        }
+    }
+
+    fn prefixes(&self, file: &Path, router: &str, depth: usize) -> Vec<String> {
+        let Some(own) = self.own.get(&(file.to_path_buf(), router.to_string())) else {
+            return vec![String::new()];
+        };
+        let mut found = Vec::new();
+        if depth < 8 {
+            for mount in self.mounts.iter().filter(|m| self.names(m, file, router)) {
+                for outer in self.prefixes(&mount.file, &mount.parent, depth + 1) {
+                    found.push(format!("{outer}{}{own}", mount.prefix));
+                }
+            }
+        }
+        match found.is_empty() {
+            true => vec![own.clone()],
+            false => found,
+        }
+    }
+}
+
+fn unquoted(written: &str) -> Option<String> {
+    let quote = written.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    let inner = written.strip_prefix(quote)?.strip_suffix(quote)?;
+    (!inner.contains(quote) && !inner.contains('\\')).then(|| inner.to_string())
 }
 
 /// `@router.get("/pets/{pet_id}")`, the method and the path it answers.
@@ -478,7 +702,7 @@ fn signature_of(function: tree_sitter::Node<'_>, source: &str, route: &str) -> V
         out.push(json!({
             "name": name,
             "in": where_it_comes_from,
-            "required": where_it_comes_from == "path",
+            "required": where_it_comes_from == "path" || !parameter.kind().contains("default"),
             "schema": schema
         }));
     }

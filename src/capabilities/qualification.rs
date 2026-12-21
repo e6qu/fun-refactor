@@ -157,7 +157,18 @@ impl Capability {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. Bindings with no stated type stay open.",
                 }),
-                _ => None,
+                C::Provenance => Some(IndependentCheck {
+                    target: "tests/link_behavior.rs",
+                    scope: "Selected Terraform locals, YAML aliases and Helm values change; Terraform and Helm report what moved. The trace must list those consumers and no unrelated one, and the named winner must be the value the tool uses. Stylesheets and other forms need their own checks.",
+                }),
+                C::Stitch => Some(IndependentCheck {
+                    target: "tests/link_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run under the environment Helm renders. A variable is linked when changing it changes the output. Names built at run time stay open.",
+                }),
+                C::Openapi => Some(IndependentCheck {
+                    target: "tests/link_behavior.rs",
+                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. Router prefixes and request bodies stay open.",
+                }),
             },
             driver: "tests/capability_claims.rs",
             interfaces: "CLI; Python through structured audit, project and task reports. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",

@@ -18,6 +18,49 @@ Choose a property whose failure would silently change an answer: an inverse, pre
 operator precedence, a scope invariant or agreement between two implementations.
 State its domain and assumptions. Report a false claim rather than weakening it to obtain a proof.
 
+## Reject a claim that proves nothing
+
+A theorem can pass every check and still say nothing about the model. An audit of the kernels
+found nine such theorems. Before you keep a claim, try to break it:
+
+- **Name a wrong model it rejects.** Write down one plausible bug, such as a dropped byte or a
+  swapped branch, and confirm the theorem fails for it. If no bug fails it, delete the theorem.
+- **Delete each hypothesis in turn.** If the proof still passes, that hypothesis does no work.
+  If a hypothesis restates the conclusion, the theorem assumes what it claims.
+- **Swap the function for any other function.** `f x = f x`, "equal inputs give equal outputs"
+  and "evaluation is deterministic" hold for every Lean function. They describe Lean.
+- **Unfold the definitions.** `guard x ↔ <the body of guard>` and `P ↔ P` only restate a
+  definition. So does "these constructors differ", which holds for every inductive type.
+- **Distrust a one-word proof.** A claim closed by `rfl`, `simp` or `trivial` alone needs a
+  second look. Some useful claims are that easy; most that easy are restatements.
+
+Do not model a real mechanism as an unconstrained function and then prove facts about it.
+A hash written as `String → String` supports no collision claim. State that property in the
+documentation as an assumption about SHA-256, and prove nothing in its place.
+
+`tools/check-kernels.sh` rejects `axiom`, `opaque`, `sorry`, `native_decide`, `implemented_by`,
+`unsafe` and `@[extern` in kernel files. Each one lets a claim pass without a proof.
+A needed assumption belongs in a theorem's hypotheses, where a reader sees it.
+
+`bv_decide` trusts compiled code as well. `kernels/AxiomAudit.lean` names each claim proved
+with it and fails on any other axiom. Prefer `decide`, `simp` or `omega`; a new name in that
+list needs a reviewer's agreement.
+
+Prefer a claim that relates two operations: undo then redo returns the first state, encode then
+decode returns the input, or a plan applied in either order gives the same bytes.
+When you remove an empty theorem, say so in the change and correct any document that cited it.
+
+## Keep tests and counts independent too
+
+The same shortcut appears outside Lean. An independent check must get its expected answer from
+somewhere other than the tool it checks:
+
+- Take the subjects from a program that ran or from the source text, never from fr's own output.
+- Record an excuse for a known limit in the case file. Do not accept fr's own "I stopped here".
+- A subject fr has no answer for is a failure. Do not skip it.
+- When a pinned count moves, recount it with a second method, such as the language's own parser,
+  and require an exact match. Do not paste the new number.
+
 Use [Edit](../../../kernels/FrKernels/Edit.lean) and [Position](../../../kernels/FrKernels/Position.lean) as working anchor examples.
 Strict signature maps currently require Rust source declarations.
 Package initialization and scaffolding exist. The [complete first-proof lesson](../../../docs/first-lean-proof.md)

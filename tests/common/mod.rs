@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod running;
+
 use fun_refactor::edit::EditSet;
 use fun_refactor::index::Index;
 use fun_refactor::scan::{scan, ScanOptions};

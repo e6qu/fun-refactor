@@ -1,0 +1,222 @@
+##### py: read with getenv and environ
+import os
+
+print(os.getenv("DATABASE_URL"), os.environ.get("MODE"))
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### py: read by subscript
+import os
+
+print(os.environ["DATABASE_URL"])
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### py: a read left in a comment
+import os
+
+# print(os.getenv("UNUSED"))
+print(os.getenv("MODE"))
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### py: the program builds the name at run time | dynamic: MODE
+import os
+
+name = "MO" + "DE"
+print(os.environ[name], os.getenv("DATABASE_URL"))
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### ts: read from process.env
+console.log(process.env.DATABASE_URL, process.env["MODE"])
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### go: read with Getenv and LookupEnv
+package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	mode, _ := os.LookupEnv("MODE")
+	fmt.Println(os.Getenv("DATABASE_URL"), mode)
+}
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### java: read with getenv
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(System.getenv("DATABASE_URL") + " " + System.getenv().get("MODE"));
+    }
+}
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}
+##### rs: read with env var
+use std::env;
+
+fn main() {
+    let url = env::var("DATABASE_URL").unwrap_or_default();
+    let mode = std::env::var("MODE").unwrap_or_default();
+    println!("{url} {mode}");
+}
+=== chart/values.yaml
+db:
+  url: db-one
+debug: false
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: UNUSED
+              value: nothing
+            {{- if .Values.debug }}
+            - name: DEBUG
+              value: "1"
+            {{- end }}

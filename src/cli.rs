@@ -5449,9 +5449,13 @@ fn cmd_openapi(cli: &Cli, out: Option<&std::path::Path>, yaml: bool) -> Result<(
         .unwrap_or_else(|| "workspace".to_string());
     let mut baseline = crate::openapi::from_routes(&title, &root, &files)?;
     let mut side = "Next.js route tree";
+    let fastapi = crate::openapi::from_fastapi(&title, &root, &files)?;
     if baseline.routes.is_empty() {
-        baseline = crate::openapi::from_fastapi(&title, &root, &files)?;
+        baseline = fastapi;
         side = "FastAPI router";
+    } else if !fastapi.routes.is_empty() {
+        baseline.absorb(fastapi);
+        side = "route tree and FastAPI router";
     }
 
     if baseline.routes.is_empty() {
@@ -6409,9 +6413,37 @@ fn cmd_flow(
                 .map(|h| {
                     serde_json::json!({
                         "text": h.text,
+                        "kind": h.kind.as_str(),
                         "file": h.file,
+                        "line": h.line,
                         "depth": h.depth,
                         "confidence": h.confidence.as_str(),
+                    })
+                })
+                .collect();
+            let decisions: Vec<_> = result
+                .competitions
+                .iter()
+                .map(|competition| {
+                    let sources: Vec<_> = competition
+                        .sources
+                        .iter()
+                        .map(|source| {
+                            serde_json::json!({
+                                "text": source.hop.text,
+                                "file": source.hop.file,
+                                "line": source.hop.line,
+                                "wins": source.wins,
+                                "level": source.precedence.label,
+                                "reason": source.reason,
+                            })
+                        })
+                        .collect();
+                    serde_json::json!({
+                        "subject": competition.subject,
+                        "model": competition.model,
+                        "decided": competition.decided,
+                        "sources": sources,
                     })
                 })
                 .collect();
@@ -6429,6 +6461,7 @@ fn cmd_flow(
                     "values_inputs": inputs.describe(),
                     "hops": hops,
                     "competitions": result.competitions.len(),
+                    "decisions": decisions,
                     "stops": stops,
                 }))?
             );

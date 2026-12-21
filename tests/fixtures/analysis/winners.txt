@@ -1,0 +1,49 @@
+##### tf: an auto file beats terraform.tfvars
+variable "env" { default = "dev-1" }  #ask env
+=== terraform.tfvars
+env = "staging-2"
+=== zz.auto.tfvars
+env = "prod-3"
+##### tf: terraform.tfvars beats the default
+variable "env" { default = "dev-1" }  #ask env
+=== terraform.tfvars
+env = "staging-2"
+##### tf: the later auto file wins
+variable "env" { default = "dev-1" }  #ask env
+=== aa.auto.tfvars
+env = "first-2"
+=== zz.auto.tfvars
+env = "last-3"
+##### helm: a file given with -f beats the chart | -f prod.yaml
+image:
+  tag: "one-1"  #ask tag
+=== prod.yaml
+image:
+  tag: "two-2"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: --set beats a file | -f prod.yaml --set image.tag=three-3
+image:
+  tag: "one-1"  #ask tag
+=== prod.yaml
+image:
+  tag: "two-2"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: the later -f wins | -f first.yaml -f last.yaml
+image:
+  tag: "one-1"  #ask tag
+=== first.yaml
+image:
+  tag: "two-2"
+=== last.yaml
+image:
+  tag: "three-3"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag

@@ -649,3 +649,18 @@ fn a_namespace_decides_which_declaration_a_traversal_names() {
         "nothing reaches an output by traversal"
     );
 }
+
+#[test]
+fn references_inside_operations_name_the_declaration() {
+    let source = "locals {\n  a = local.src + 1\n  b = -local.src\n  \
+                  c = !var.off\n  d = local.src == 7 ? var.off : local.a.size\n  \
+                  e = 2 - local.src\n  f = 1 + 2 * -local.src\n}\n";
+    let f = hcl(source);
+    let src = refs(&f, "src");
+    assert_eq!(src.len(), 5, "got {src:?}");
+    assert!(src.iter().all(|r| r.kind == ReferenceKind::Identifier));
+    assert_eq!(refs(&f, "off").len(), 2);
+    let size = refs(&f, "size");
+    assert_eq!(size.len(), 1, "got {size:?}");
+    assert_eq!(size[0].kind, ReferenceKind::Field);
+}

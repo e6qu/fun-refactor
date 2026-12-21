@@ -16,6 +16,9 @@ import zipfile
 from qualification_plan import digest, inputs_for, require, validate_plan
 
 STATE_LIMIT = 8 * 1024 * 1024
+# A busy GitHub lists a dispatched run minutes late; ten minutes of polling covers that.
+DISCOVERY_CHECKS = 40
+STARTING = {'queued', 'requested', 'waiting', 'pending'}
 
 
 class GitHub:
@@ -39,16 +42,24 @@ class GitHub:
     def run(self, run_id):
         return self.api('actions/runs/' + str(run_id))
 
-    def find(self, workflow, title):
+    def dispatches(self, workflow):
         found = []
         for page in range(1, 6):
             rows = self.api('actions/workflows/' + workflow + '/runs?event=workflow_dispatch&branch='
                             + quote(self.branch, safe='') + f'&per_page=100&page={page}')['workflow_runs']
-            found.extend(row for row in rows if row.get('display_title') == title)
+            found.extend(rows)
             if len(rows) < 100:
                 break
+        return found
+
+    def find(self, workflow, title):
+        found = [row for row in self.dispatches(workflow) if row.get('display_title') == title]
         require(len(found) <= 1, 'ambiguous dispatch identity: ' + title)
         return found[0] if found else None
+
+    def starting(self, workflow):
+        """GitHub gives a run its title when the run starts, so a waiting run has no identity yet."""
+        return any(row.get('status') in STARTING for row in self.dispatches(workflow))
 
     def dispatch(self, workflow, inputs):
         self.api('actions/workflows/' + workflow + '/dispatches', {'ref': self.branch, 'inputs': inputs})
@@ -187,7 +198,8 @@ class Runner:
                 return
             self.github.dispatch('ci.yml', {'qualification_id': request['title']})
         require(request['revision'] == self.state['expected_head'], 'CI request source changed')
-        for _ in range(8):
+        checks = 0
+        while checks < DISCOVERY_CHECKS:
             run = (self.github.run(request['run_id']) if request['run_id'] else
                    self.github.find('ci.yml', request['title']))
             if run:
@@ -196,6 +208,7 @@ class Runner:
                 request.update(run_id=run['id'], url=run['html_url'])
                 self.persist()
                 return
+            checks += 0 if self.github.starting('ci.yml') else 1
             self.sleep(self.poll_seconds)
         raise ValueError('CI dispatch is not visible; resume its saved identity without resubmitting')
 
@@ -210,10 +223,10 @@ class Runner:
             attempt['run_id'] = run['id']
             self.state['stages'][stage['id']]['status'] = 'running'
             self.persist()
-        else:
+        elif not self.github.starting(stage['workflow']):
             attempt['discovery_checks'] = attempt.get('discovery_checks', 0) + 1
             self.persist()
-            require(attempt['discovery_checks'] <= 8,
+            require(attempt['discovery_checks'] <= DISCOVERY_CHECKS,
                     'dispatch is not visible; preserve its identity and resume after checking GitHub')
         return run
 

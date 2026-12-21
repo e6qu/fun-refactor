@@ -93,49 +93,89 @@
 ; flat under one `expression`. Which segment is the renameable one depends on the
 ; root namespace, so every form is matched explicitly — a catch-all over
 ; `get_attr` would label `var.x`'s `x` a field access and lose that distinction.
+; The parent is any node, because an operand of `a + b` hangs off the operation.
 
 ; `var.NAME`, `local.NAME`, `module.NAME`: the second segment names the
 ; declaration. This is the reference form rename depends on most.
-(expression
-  . (variable_expr (identifier) @_ns)
+(_
+  (variable_expr (identifier) @_ns)
   . (get_attr (identifier) @reference.identifier)
   (#any-of? @_ns "var" "local" "module"))
 
+; The grammar reads a traversal that ends an operation, `2 - var.x` or `-var.x`, as
+; `(2 - var).x`: the root is the operation's last operand and the steps follow the
+; operation. Three levels of nesting are written out, as for the index steps below.
+(_
+  (operation (_ (variable_expr (identifier) @_ns) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (variable_expr) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (operation (_ (variable_expr (identifier) @_ns) .)) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (operation (_ (variable_expr) .)) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (operation (_ (operation (_ (variable_expr (identifier) @_ns) .)) .)) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#any-of? @_ns "var" "local" "module"))
+
+(_
+  (operation (_ (operation (_ (operation (_ (variable_expr) .)) .)) .))
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
+  (operation (_ (variable_expr (identifier) @reference.type) .))
+  . (get_attr (identifier) @reference.identifier)
+  (#not-any-of? @reference.type
+    "var" "local" "module" "data" "each" "count" "self" "path" "terraform"))
+
 ; `data.TYPE.NAME`: the third segment is the data block's name label, the second
 ; its type label.
-(expression
-  . (variable_expr (identifier) @_ns)
+(_
+  (variable_expr (identifier) @_ns)
   . (get_attr (identifier) @reference.type)
   . (get_attr (identifier) @reference.identifier)
   (#eq? @_ns "data"))
 
 ; `TYPE.NAME`: a managed resource address, i.e. any traversal whose root is not
 ; one of Terraform's reserved namespaces.
-(expression
-  . (variable_expr (identifier) @reference.type)
+(_
+  (variable_expr (identifier) @reference.type)
   . (get_attr (identifier) @reference.identifier)
   (#not-any-of? @reference.type
     "var" "local" "module" "data" "each" "count" "self" "path" "terraform"))
 
 ; `each.value`, `count.index`, `self.attr`, `path.module`, `terraform.workspace`
 ; — evaluation-context values with no declaration site anywhere to rename.
-(expression
-  . (variable_expr (identifier) @_ns)
+(_
+  (variable_expr (identifier) @_ns)
   . (get_attr (identifier) @reference.field)
   (#any-of? @_ns "each" "count" "self" "path" "terraform"))
 
 ; Attribute read on a two-segment address: the `.arn` of `aws_s3_bucket.main.arn`
 ; or the `.vpc_id` of `module.network.vpc_id`.
-(expression
-  . (variable_expr (identifier) @_ns)
+(_
+  (variable_expr (identifier) @_ns)
   . (get_attr)
   . (get_attr (identifier) @reference.field)
   (#not-eq? @_ns "data"))
 
 ; `data.TYPE.NAME.attr` — one segment longer, so the attribute read sits a step
 ; further along.
-(expression
-  . (variable_expr (identifier) @_ns)
+(_
+  (variable_expr (identifier) @_ns)
   . (get_attr)
   . (get_attr)
   . (get_attr (identifier) @reference.field)
@@ -163,37 +203,37 @@
 ; this one". Six are written out: `x.y[0].a.b.c.d.e.f` is already far past anything
 ; Terraform expresses, and the depth is asserted by a test so the bound is a decision
 ; instead of an accident.
-(expression
+(_
   (index)
   . (get_attr (identifier) @reference.field))
 
-(expression
+(_
   (index)
   . (get_attr)
   . (get_attr (identifier) @reference.field))
 
-(expression
+(_
   (index)
-  . (get_attr)
-  . (get_attr)
-  . (get_attr (identifier) @reference.field))
-
-(expression
-  (index)
-  . (get_attr)
   . (get_attr)
   . (get_attr)
   . (get_attr (identifier) @reference.field))
 
-(expression
+(_
   (index)
-  . (get_attr)
   . (get_attr)
   . (get_attr)
   . (get_attr)
   . (get_attr (identifier) @reference.field))
 
-(expression
+(_
+  (index)
+  . (get_attr)
+  . (get_attr)
+  . (get_attr)
+  . (get_attr)
+  . (get_attr (identifier) @reference.field))
+
+(_
   (index)
   . (get_attr)
   . (get_attr)
