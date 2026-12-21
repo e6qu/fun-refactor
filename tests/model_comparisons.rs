@@ -8,7 +8,7 @@ fn retained_model_comparisons_check_truth_tables_proofs_and_receiver_reversal() 
             "--fr",
             env!("CARGO_BIN_EXE_fr"),
             "--audit",
-            "tests/agent-eval/results/qualification-50804789213-model-comparisons",
+            "tests/agent-eval/results/qualification-50890839130-model-comparisons",
         ])
         .output()
         .unwrap();
