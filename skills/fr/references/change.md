@@ -18,9 +18,8 @@ fr history apply '<TX>'
 fr history apply '<TX>' --write --no-diff
 ```
 
-Inspect the diff and warnings before saving or applying. `<TX>` is the returned `transaction`, scoped to this workspace.
-A rename leaves a lookup by text, such as `getattr(box, "get")`, as written. A warning gives its file and line; edit that line yourself.
-For `fr signature '<TARGET>' move:0:1`, an index never counts `self`. Go parameters that share one type refuse.
+Inspect the diff and warnings before applying; a warning names each line that still holds the old name as text.
+`<TX>` is the returned `transaction`, scoped to this workspace.
 Saving leaves source unchanged; applying that ID checks its recorded file snapshots and project source digest.
 A plain rerun with `--write` computes a new plan. Apply the saved ID when the reviewed edits must remain identical.
 After a stale-plan refusal, inspect the changed basis and create a new plan; do not edit journal digests to force acceptance.
