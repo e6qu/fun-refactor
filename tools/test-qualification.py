@@ -106,6 +106,7 @@ class FakeGitHub:
         self.fail_post = False
         self.fail_receipt = False
         self.visibility = True
+        self.unstarted = 0
         self.auto_complete = True
         self.cost_calls = []
 
@@ -128,7 +129,11 @@ class FakeGitHub:
 
     def find(self, workflow, title):
         found = [row for row in self.runs.values() if row['display_title'] == title]
-        return copy.deepcopy(found[0]) if found and self.visibility else None
+        return copy.deepcopy(found[0]) if found and self.visibility and not self.unstarted else None
+
+    def starting(self, workflow):
+        self.unstarted = max(0, self.unstarted - 1)
+        return self.unstarted > 0
 
     def run(self, run_id):
         row = self.runs[run_id]
@@ -286,6 +291,15 @@ class Execution(unittest.TestCase):
         runner.execute()
         self.assertEqual(len(self.github.dispatches), 3)
         self.assertEqual(len(runner.state['stages']['python-contract']['attempts']), 1)
+
+    def test_a_run_that_waits_to_start_is_not_a_lost_dispatch(self):
+        self.github.unstarted = 100
+        state = self.state('python-contract')
+        runner = self.runner(state)
+        runner.execute()
+        self.assertEqual(runner.state['stages']['python-contract']['status'], 'passed')
+        self.assertEqual(len(runner.state['stages']['python-contract']['attempts']), 1)
+        self.assertEqual(len(self.github.dispatches), 3)
 
     def test_no_visible_dispatch_stops_without_duplicate_submission(self):
         self.github.visibility = False
