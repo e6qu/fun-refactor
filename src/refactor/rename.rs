@@ -56,6 +56,9 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
 
     check_collision(index, symbol, new_name)?;
     check_capture(index, symbol, new_name)?;
+    if let Some(detail) = super::rename_sites::go_hides_a_reader(index, symbol, new_name) {
+        return Err(Refusal::Declined { detail }.into());
+    }
 
     let mut edits = EditSet::new();
     let mut warnings = Vec::new();
@@ -78,11 +81,15 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
         let Some(definition) = index.symbol(*id) else {
             continue;
         };
+        let written = match super::rename_sites::declared_in_shorthand_pattern(definition) {
+            true => format!("{}: {new_name}", definition.name),
+            false => new_name.to_string(),
+        };
         edits.add(
             definition.file.clone(),
             Edit::new(
                 definition.name_span,
-                new_name,
+                written,
                 format!("rename definition of {}", definition.name),
             ),
         );
@@ -103,7 +110,6 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
         _ => new_name.to_string(),
     };
 
-    // References that resolved strongly enough to rewrite.
     let overload_peers = group
         .iter()
         .filter_map(|id| index.symbol(*id))
@@ -218,7 +224,6 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
     // single implementation, so the family renames as a unit.
     if dispatched {
         let family_of = crate::analysis::call_graph::Family::of;
-        // The types the family belongs to.
         for reference in index.unresolved_matching(symbol_id) {
             if reference.target.is_some() {
                 continue;
@@ -320,6 +325,22 @@ pub fn plan(index: &Index, symbol_id: SymbolId, new_name: &str) -> Result<Rename
                 ),
             ));
         }
+    }
+
+    let keywords = super::rename_sites::python_keywords(index, symbol);
+    let beyond_the_index = keywords
+        .edits
+        .into_iter()
+        .chain(super::rename_sites::python_exports(symbol))
+        .chain(super::rename_sites::rust_captures(index, symbol));
+    for (file, span) in beyond_the_index {
+        let why = format!("rename a use of {} written as text", symbol.name);
+        edits.add(file, Edit::new(span, new_name, why));
+        reference_edits += 1;
+    }
+    for (file, offset, detail) in keywords.left {
+        let kind = WarningKind::WeaklyResolved;
+        warnings.push(locate_warning(kind, &file, offset, detail));
     }
 
     // Strings and comments defeat every analysis, so report every hit except the ones already
@@ -579,6 +600,8 @@ fn shorthand_field(file: &std::path::Path, span: crate::span::Span, name: &str) 
     const SHORTHANDS: &[&str] = &[
         "shorthand_field_initializer",   // Rust
         "shorthand_property_identifier", // TypeScript, JavaScript
+        "shorthand_property_identifier_pattern",
+        "shorthand_field_identifier",
     ];
     let source = crate::vfs::read_to_string(file).ok()?;
     let language = crate::lang::detect(file)?;

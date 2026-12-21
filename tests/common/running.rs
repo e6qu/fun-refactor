@@ -88,7 +88,8 @@ pub fn ask(dir: &Path, command: &[&str]) -> Result<Value, String> {
         .output()
         .unwrap();
     if !done.status.success() {
-        return Err(String::from_utf8_lossy(&done.stderr).into_owned());
+        let said = [&done.stderr, &done.stdout].map(|text| String::from_utf8_lossy(text));
+        return Err(said.join("\n"));
     }
     Ok(serde_json::from_slice(&done.stdout).unwrap())
 }

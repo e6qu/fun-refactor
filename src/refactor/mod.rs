@@ -9,6 +9,7 @@ pub mod imports;
 pub mod inline;
 pub mod move_symbol;
 pub mod rename;
+mod rename_sites;
 pub mod restructure;
 pub mod rewrite;
 pub mod signature;

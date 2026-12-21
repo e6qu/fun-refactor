@@ -76,15 +76,16 @@ fn differences(entry: &str) -> Vec<String> {
                 continue;
             }
         };
-        let carried = answer["carried_verbatim"].as_u64().unwrap();
+        let count = |field: &str| answer[field].as_u64().unwrap();
+        let carried = count("carried_verbatim") + count("printed_differently");
         let notes = answer["notes"].as_array().unwrap();
-        if may_stop && (carried > 0 || !notes.is_empty()) {
+        if may_stop && carried > 0 {
             continue;
         }
         let text = std::fs::read_to_string(&written).unwrap_or_default();
         if carried > 0 {
             failures.push(format!(
-                "{case}: {carried} construct(s) did not translate: {notes:?}\n{text}"
+                "{case}: {carried} construct(s) did not translate exactly: {notes:?}\n{text}"
             ));
             continue;
         }

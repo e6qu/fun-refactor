@@ -303,9 +303,19 @@ pub fn change(index: &Index, symbol: SymbolId, change: Change) -> Result<Signatu
     }
     references.sort_by_key(|r| (r.file.clone(), r.span));
     references.dedup_by_key(|r| (r.file.clone(), r.span));
+    let owners: Vec<&str> = members
+        .iter()
+        .filter_map(|member| index.symbol(*member))
+        .filter_map(|member| member.qualifier.as_deref())
+        .collect();
+    let receiver_settles = |r: &crate::model::Reference| {
+        matches!(r.kind, ReferenceKind::Call | ReferenceKind::Field)
+            && super::receiver_known_type(index, r)
+                .is_some_and(|known| owners.contains(&known.as_str()))
+    };
     let weak: Vec<_> = references
         .iter()
-        .filter(|r| !r.confidence.is_safe_to_rewrite())
+        .filter(|r| !r.confidence.is_safe_to_rewrite() && !receiver_settles(r))
         .collect();
     if let Some(first) = weak.first() {
         return Err(Refusal::TooWeak {

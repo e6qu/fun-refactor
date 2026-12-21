@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 enum Expect {
     Keep,
     Refuse,
+    Warn,
 }
-use Expect::{Keep, Refuse};
+use Expect::{Keep, Refuse, Warn};
 
 struct Case {
     name: &'static str,
@@ -65,6 +66,7 @@ fn cases(command: &'static [&'static str], text: &'static str) -> Vec<Case> {
             let expect = match expect {
                 "keep" => Keep,
                 "refuse" => Refuse,
+                "warn" => Warn,
                 other => panic!("no expectation named {other}"),
             };
             case(name, file, command.leak(), expect, source)
@@ -179,6 +181,7 @@ fn written(root: &Path) -> String {
 fn failure(case: &Case) -> Option<String> {
     let dir = tempfile::tempdir().unwrap();
     let mut marked = (case.file, "1:1".to_owned(), "1:1".to_owned());
+    let mut old_name = String::new();
     for (n, part) in case.source.split("\n=== ").enumerate() {
         let (name, text) = match n {
             0 => (case.file, part),
@@ -189,6 +192,7 @@ fn failure(case: &Case) -> Option<String> {
             let end = plain.find("|>").unwrap_or(0);
             let plain = plain.replacen("|>", "", 1);
             marked = (name, position(&plain, start), position(&plain, end));
+            old_name = plain[start..end.max(start)].to_owned();
         }
         let path = dir.path().join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -205,25 +209,41 @@ fn failure(case: &Case) -> Option<String> {
     let (file, start, end) = marked;
     let at = format!("{file}:{start}");
     let range = format!("{at}-{end}");
-    let answer = Command::new(env!("CARGO_BIN_EXE_fr"))
-        .args(["--no-cache", "-C"])
-        .arg(dir.path())
-        .args(case.command.iter().map(|arg| match *arg {
-            "@" => at.as_str(),
-            "@@" => range.as_str(),
-            "@file" => case.file,
-            "@lang" => match case.file.rsplit('.').next().unwrap() {
-                "py" => "python",
-                "ts" => "typescript",
-                "rs" => "rust",
-                "sh" => "bash",
+    let fr = |flags: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_fr"))
+            .args(["--no-cache", "-C"])
+            .arg(dir.path())
+            .args(case.command.iter().map(|arg| match *arg {
+                "@" => at.as_str(),
+                "@@" => range.as_str(),
+                "@file" => case.file,
+                "@lang" => match case.file.rsplit('.').next().unwrap() {
+                    "py" => "python",
+                    "ts" => "typescript",
+                    "rs" => "rust",
+                    "sh" => "bash",
+                    other => other,
+                },
                 other => other,
-            },
-            other => other,
-        }))
-        .arg("--write")
-        .output()
-        .unwrap();
+            }))
+            .args(flags)
+            .output()
+            .unwrap()
+    };
+    let warned: Vec<(String, usize)> = match case.expect {
+        Warn => serde_json::from_slice::<serde_json::Value>(&fr(&["--json"]).stdout)
+            .ok()
+            .and_then(|report| report["warnings"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|warning| {
+                let file = warning["file"].as_str()?.to_owned();
+                Some((file, warning["line"].as_u64()? as usize))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let answer = fr(&["--write"]);
     let said = String::from_utf8_lossy(&answer.stderr).into_owned();
     let after_source = written(dir.path());
 
@@ -244,13 +264,27 @@ fn failure(case: &Case) -> Option<String> {
             .then(|| format!("{}: reported success and changed nothing", case.name));
     }
     let after = run(dir.path(), case.file);
+    if after != before && case.expect == Warn {
+        let named = warned.iter().any(|(file, line)| {
+            std::fs::read_to_string(dir.path().join(file))
+                .ok()
+                .and_then(|text| text.lines().nth(line.wrapping_sub(1)).map(str::to_owned))
+                .is_some_and(|text| text.contains(&old_name))
+        });
+        return (!named).then(|| {
+            format!(
+                "{}: left a use of `{old_name}` behind and named no such line: {warned:?}\n{after_source}",
+                case.name
+            )
+        });
+    }
     if after != before {
         return Some(format!(
             "{}: CHANGED BEHAVIOR\n{after_source}\nbefore:\n{before}\nafter:\n{after}",
             case.name
         ));
     }
-    (case.expect == Refuse).then(|| {
+    (case.expect != Keep).then(|| {
         format!(
             "{}: the witness did not tell the edit apart:\n{after_source}",
             case.name

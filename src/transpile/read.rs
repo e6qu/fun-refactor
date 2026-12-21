@@ -3541,6 +3541,10 @@ mod python {
                         body,
                     };
                 }
+                let body = match ranged(cx, node, body) {
+                    Ok(counted) => return counted,
+                    Err(body) => body,
+                };
                 Stmt::ForEach {
                     binding: cx.field_text(node, "left").unwrap_or_default(),
                     iterable: cx
@@ -3552,6 +3556,85 @@ mod python {
             }
             _ => Stmt::Unsupported(cx.unsupported(node)),
         }
+    }
+
+    fn ranged(cx: &Cx, node: Node<'_>, body: Vec<Stmt>) -> Result<Stmt, Vec<Stmt>> {
+        let (Some(left), Some(right)) = (cx.field(node, "left"), cx.field(node, "right")) else {
+            return Err(body);
+        };
+        let counts = right.kind() == "call"
+            && cx.field_text(right, "function").as_deref() == Some("range")
+            && !cx.source.contains("def range(");
+        if !counts {
+            return Err(body);
+        }
+        let name = cx.text(left);
+        let written = cx
+            .field(node, "body")
+            .map(|b| cx.text(b))
+            .unwrap_or_default();
+        let plain = |n: &Node<'_>| matches!(n.kind(), "identifier" | "integer");
+        let settled = |n: &Node<'_>| n.kind() == "integer" || !assigned_in(&written, &cx.text(*n));
+        let bounds = cx.field(right, "arguments").map(|a| cx.children(a));
+        let (start, stop) = match bounds.as_deref() {
+            Some([stop]) if plain(stop) && settled(stop) => {
+                (Expr::Int("0".to_string()), expr(cx, *stop))
+            }
+            Some([start, stop]) if plain(start) && plain(stop) && settled(stop) => {
+                (expr(cx, *start), expr(cx, *stop))
+            }
+            _ => return Ok(Stmt::Unsupported(cx.unsupported(node))),
+        };
+        if left.kind() != "identifier" || assigned_in(&written, &name) {
+            return Ok(Stmt::Unsupported(cx.unsupported(node)));
+        }
+        let counter = || Box::new(Expr::Name(name.clone()));
+        Ok(Stmt::CountedFor {
+            init: Some(Box::new(Stmt::Let {
+                name: name.clone(),
+                ty: Some(Type::Int),
+                value: Some(start),
+                mutable: true,
+            })),
+            condition: Some(Expr::Binary {
+                op: BinaryOp::Lt,
+                left: counter(),
+                right: Box::new(stop),
+            }),
+            update: Some(Box::new(Stmt::Assign {
+                target: Expr::Name(name.clone()),
+                value: Expr::Binary {
+                    op: BinaryOp::Add,
+                    left: counter(),
+                    right: Box::new(Expr::Int("1".to_string())),
+                },
+            })),
+            body,
+            source: cx.text(node),
+            line: cx.line(node),
+        })
+    }
+
+    fn assigned_in(text: &str, name: &str) -> bool {
+        let inside = |c: char| c.is_alphanumeric() || c == '_';
+        text.lines().any(|line| {
+            line.match_indices(name).any(|(at, _)| {
+                let after = &line[at + name.len()..];
+                let own_word = !line[..at].chars().next_back().is_some_and(inside)
+                    && !after.chars().next().is_some_and(inside);
+                let rebound = line[..at].trim_end().ends_with("for");
+                let target = after.find('=').is_some_and(|equals| {
+                    let between = &after[..equals];
+                    let compares = after[equals + 1..].starts_with('=')
+                        || between.ends_with(['=', '!', '<', '>'])
+                            && !between.ends_with("<<")
+                            && !between.ends_with(">>");
+                    let shape = |c: char| inside(c) || " \t,+-*/%|&^<>:".contains(c);
+                    !compares && between.chars().all(shape)
+                });
+                own_word && (rebound || target)
+            })
+        })
     }
 
     /// The pieces of `for i, item in enumerate(xs)`, when the loop is that shape.
@@ -10944,6 +11027,27 @@ mod typescript {
         out
     }
 
+    fn counted_step(cx: &Cx, step: Node<'_>) -> Stmt {
+        let text = cx.text(step);
+        let op = match step.kind() {
+            "update_expression" if text.contains("++") => Some(BinaryOp::Add),
+            "update_expression" if text.contains("--") => Some(BinaryOp::Sub),
+            _ => None,
+        };
+        let target = cx.children(step).first().map(|inner| expr(cx, *inner));
+        match (op, target) {
+            (Some(op), Some(target)) => Stmt::Assign {
+                target: target.clone(),
+                value: Expr::Binary {
+                    op,
+                    left: Box::new(target),
+                    right: Box::new(Expr::Int("1".to_string())),
+                },
+            },
+            _ => Stmt::Unsupported(cx.unsupported(step)),
+        }
+    }
+
     fn stmt(cx: &Cx, node: Node<'_>) -> Stmt {
         match node.kind() {
             // A comment is not an untranslatable construct: every one of these languages has
@@ -11096,6 +11200,37 @@ mod typescript {
                     .map(|b| block(cx, b))
                     .unwrap_or_default(),
             },
+            "for_statement" => {
+                let part = |field: &str| {
+                    cx.field(node, field)
+                        .filter(|part| part.kind() != "empty_statement")
+                };
+                let init = part("initializer").map(|init| stmt(cx, init));
+                let test = part("condition").and_then(|test| match test.kind() {
+                    "expression_statement" => cx.children(test).first().copied(),
+                    _ => Some(test),
+                });
+                let update = part("increment").map(|step| counted_step(cx, step));
+                let unread = [&init, &update]
+                    .iter()
+                    .any(|part| matches!(part, Some(Stmt::Unsupported(_))));
+                if unread {
+                    return Stmt::Unsupported(cx.unsupported(node));
+                }
+                let body = match cx.field(node, "body") {
+                    Some(body) if body.kind() == "statement_block" => block(cx, body),
+                    Some(body) => vec![stmt(cx, body)],
+                    None => Vec::new(),
+                };
+                Stmt::CountedFor {
+                    init: init.map(Box::new),
+                    condition: test.map(|test| expr(cx, test)),
+                    update: update.map(Box::new),
+                    body,
+                    source: cx.text(node),
+                    line: cx.line(node),
+                }
+            }
             "for_in_statement" => Stmt::ForEach {
                 binding: cx.field_text(node, "left").unwrap_or_default(),
                 iterable: cx

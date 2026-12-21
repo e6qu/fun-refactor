@@ -5571,6 +5571,10 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             )
         }
         Expr::Call { callee, args } => {
+            if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
+            {
+                count_printed_float(out, args);
+            }
             // The canonical containment is this language's own operator.
             if let (Expr::Field { of, name }, [needle]) = (callee.as_ref(), args.as_slice()) {
                 if name == "contains" {
@@ -12618,6 +12622,28 @@ fn callee_parts(callee: &Expr) -> (Option<&Expr>, Option<&str>) {
 }
 
 /// A module that declares its own `print` or `len` means those, not the builtin.
+fn count_printed_float(out: &mut Out, args: &[Expr]) {
+    if args
+        .iter()
+        .any(|a| static_type(out, a) == Some(Type::Float))
+    {
+        out.fidelity.printed_floats += 1;
+    }
+}
+
+pub(super) fn floats_print_alike(from: Language, to: Language) -> bool {
+    let keeps_the_point = |language| matches!(language, Language::Python | Language::Java);
+    let drops_the_point = |language| {
+        matches!(
+            language,
+            Language::TypeScript | Language::Tsx | Language::Go | Language::Rust
+        )
+    };
+    from == to
+        || (keeps_the_point(from) && keeps_the_point(to))
+        || (drops_the_point(from) && drops_the_point(to))
+}
+
 fn shadows_builtin(out: &Out, name: &str) -> bool {
     out.functions.contains_key(name) || out.declared_types.contains(name)
 }
@@ -12646,6 +12672,7 @@ fn rust_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             rust_expr(out, to)
         ),
         (None, "print", _) => {
+            count_printed_float(out, args);
             let holes = vec!["{}"; args.len()].join(" ");
             format!(
                 "println!(\"{holes}\"{})",
@@ -12736,6 +12763,7 @@ fn ts_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             ts_expr(out, to)
         ),
         (None, "print", _) => {
+            count_printed_float(out, args);
             let rendered = joined(args, |a| ts_expr(out, a));
             format!("console.log({rendered})")
         }
@@ -12802,6 +12830,7 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             go_expr(out, to)
         ),
         (None, "print", _) => {
+            count_printed_float(out, args);
             out.go_imports.insert("fmt");
             let rendered = joined(args, |a| go_expr(out, a));
             format!("fmt.Println({rendered})")
@@ -12894,6 +12923,7 @@ fn java_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             java_expr(out, to)
         ),
         (None, "print", _) => {
+            count_printed_float(out, args);
             // Every argument that is itself an operation takes brackets: joined
             // bare, `"diff" + " " + a - b` subtracts from a string.
             let rendered = args
@@ -12967,6 +12997,7 @@ fn zig_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         ),
         // Into a helper over stdout rather than `std.debug.print`.
         (None, "print", _) => {
+            count_printed_float(out, args);
             out.zig_helpers.insert("print");
             // A lone template arg spreads into the format string; anything else becomes one
             // hole per argument, space-separated the way every other target's print separates

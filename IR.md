@@ -300,6 +300,8 @@ stops being one.
 | `signatures_with_changed_calls` | The types carried, the calling convention did not. A caller writes the call differently |
 | `carried_verbatim` | Statements and expressions with no counterpart |
 | `imports_listed` | Imports listed rather than translated |
+| `printed_floats` | Calls that print a value the source typed as a float |
+| `printed_differently` | Those calls, where the target writes a whole float another way: `3.0` against `3` |
 | `notes` | One line per thing that did not translate, with where it was |
 
 `is_complete()` asks two questions: did anything cross at all, and did anything
