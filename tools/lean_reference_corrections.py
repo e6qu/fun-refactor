@@ -11,10 +11,17 @@ OWNERS = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.I
           ast.AsyncWith, ast.Try, ast.TryStar, ast.ExceptHandler, ast.Match, ast.match_case)
 
 
-def indexed_python(snapshot):
+TOKEN = re.compile(rb'//[^\n]*|/\*|b?r(#*)"|b?"(?:[^"\\]|\\.)*"|b?\'(?:[^\'\\\n]|\\[^\n])\'', re.S)
+MACRO = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*!\s*[(\[{]')
+LET = re.compile(rb'(?<![A-Za-z0-9_])let\s*\(')
+NAME = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*\Z')
+COMMENT = re.compile(rb'/\*|\*/')
+
+
+def indexed(snapshot, suffixes):
     assert list(snapshot.rglob('.ignore')) == [snapshot / '.ignore']
     paths = sorted(str(path.relative_to(snapshot)) for path in snapshot.rglob('*')
-                   if path.suffix in ('.py', '.pyi') and path.is_file() and not path.is_symlink()
+                   if path.suffix in suffixes and path.is_file() and not path.is_symlink()
                    and not any(part.startswith('.') for part in path.relative_to(snapshot).parts))
     with tempfile.TemporaryDirectory(prefix='fr-ignore-') as store:
         subprocess.run(['git', 'init', '-q', store], check=True)
@@ -28,7 +35,7 @@ def indexed_python(snapshot):
 def unpacked_python_names(snapshot):
     """Count names bound by `a, b = value`, read by Python's own parser."""
     total = 0
-    for path in indexed_python(snapshot):
+    for path in indexed(snapshot, ('.py', '.pyi')):
         source = path.read_bytes()
         lines = source.split(b'\n')
         with warnings.catch_warnings():
@@ -48,6 +55,67 @@ def unpacked_python_names(snapshot):
     return total
 
 
+def blank(source, start, end):
+    return source[:start] + re.sub(rb'[^\n]', b' ', source[start:end]) + source[end:]
+
+
+def closing(source, at):
+    depth = 1
+    while at < len(source) and depth:
+        depth += (source[at:at + 1] in b'([{') - (source[at:at + 1] in b')]}')
+        at += 1
+    return at
+
+
+def rust_code(source):
+    """Blank comments, literals and macro bodies, which hold no `let` statement."""
+    at = 0
+    while match := TOKEN.search(source, at):
+        end = match.end()
+        if match.group(0) == b'/*':
+            depth = 1
+            while depth and (mark := COMMENT.search(source, end)):
+                depth, end = depth + (1 if mark.group(0) == b'/*' else -1), mark.end()
+            end = end if depth == 0 else len(source)
+        elif match.group(0).lstrip(b'b').startswith(b'r'):
+            close = source.find(b'"' + match.group(1), end)
+            end = len(source) if close < 0 else close + 1 + len(match.group(1))
+        source, at = blank(source, match.start(), end), end
+    at = 0
+    while match := MACRO.search(source, at):
+        at = closing(source, match.end())
+        source = blank(source, match.end(), at - 1)
+    return source
+
+
+def rust_tuple_names(source):
+    """Count names bound by `let (a, b) = value;`, read without fr's parser."""
+    source, total = rust_code(source), 0
+    for match in LET.finditer(source):
+        before = source[:match.start()].rstrip()
+        if before and before[-1:] not in b'{};':
+            continue
+        end, parts, depth, start = closing(source, match.end()), [], 0, match.end()
+        for at in range(match.end(), end - 1):
+            depth += (source[at:at + 1] in b'([{') - (source[at:at + 1] in b')]}')
+            if source[at:at + 1] == b',' and depth == 0:
+                parts.append(source[start:at])
+                start = at + 1
+        parts.append(source[start:end - 1])
+        if len(parts) > 1:
+            total += sum(bool(NAME.match(part.strip())) and part.strip() != b'_' for part in parts)
+    return total
+
+
+def unpacked_rust_names(snapshot):
+    return sum(rust_tuple_names(path.read_bytes()) for path in indexed(snapshot, ('.rs',)))
+
+
+def moved_names(task_path):
+    task = json.loads(task_path.read_text())
+    return task['python_unpacked_names'] + task['rust_tuple_names']
+
+
 def wildcard_sites(task_path):
     correction = json.loads(task_path.read_text())['reference_correction']
     source = (task_path.parent / correction['fixture']).read_bytes()
@@ -65,6 +133,8 @@ def check_snapshot(task_path, snapshot):
         assert hashlib.sha256((snapshot / name).read_bytes()).hexdigest() == digest, name
     counted, recorded = unpacked_python_names(snapshot), json.loads(task_path.read_text())['python_unpacked_names']
     assert counted == recorded, ('python_unpacked_names', counted, recorded)
+    counted, recorded = unpacked_rust_names(snapshot), json.loads(task_path.read_text())['rust_tuple_names']
+    assert counted == recorded, ('rust_tuple_names', counted, recorded)
 
 
 def review_path(task_path):
@@ -84,7 +154,7 @@ def check_review(task_path, before, after):
     changes = inventory['changes']
     assert corpus['after']['symbols'] == corpus['before']['symbols'] + len(changes['added_symbols']) - len(changes['removed_symbols'])
     assert corpus['after']['references'] == corpus['before']['references'] + len(changes['added_references']) - len(changes['removed_references'])
-    unpacked = json.loads(task_path.read_text())['python_unpacked_names']
+    unpacked = moved_names(task_path)
     expected = {'symbols': corpus['after']['symbols'] + unpacked, 'references': corpus['after']['references'] - unpacked}
     for key in ('symbols', 'references'):
         assert after[key] == expected[key], (key, after[key], expected[key])
