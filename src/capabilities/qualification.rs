@@ -167,7 +167,7 @@ impl Capability {
                 }),
                 C::Openapi => Some(IndependentCheck {
                     target: "tests/link_behavior.rs",
-                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. Router prefixes and request bodies stay open.",
+                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. Router prefixes written as text are part of the comparison. Computed prefixes, dependencies and request bodies stay open.",
                 }),
             },
             driver: "tests/capability_claims.rs",
