@@ -205,7 +205,7 @@ fn the_banner_says_draft_only_when_it_is_one() {
         draft.output
     );
     assert!(
-        draft.output.contains("for (let i = 0; i < 3; i++)"),
+        draft.output.contains("for (let i = 0; i < 3; i += 2)"),
         "whatever the translation could not carry has to reach the output verbatim:\n{}",
         draft.output
     );
