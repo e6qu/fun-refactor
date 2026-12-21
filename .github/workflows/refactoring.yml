@@ -27,6 +27,9 @@ on:
       - tests/fixtures/refactoring/**
       - tests/analysis_behavior.rs
       - tests/link_behavior.rs
+      - tests/translation_behavior.rs
+      - tests/fixtures/translation/**
+      - src/transpile/**
       - tests/common/**
       - src/analysis/provenance.rs
       - src/analysis/stitch.rs
@@ -90,8 +93,13 @@ jobs:
       - name: Compare what programs do with what the analysis reports
         run: cargo test --locked --no-fail-fast --test analysis_behavior -- --test-threads=1
       - name: Compare what Terraform, Helm, FastAPI and Next.js do with what the analysis reports
+        if: ${{ !cancelled() }}
         timeout-minutes: 12
         run: cargo test --locked --no-fail-fast --test link_behavior -- --test-threads=1
+      - name: Compare what a translation prints with what its source prints
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: cargo test --locked --no-fail-fast --test translation_behavior
       - name: Compare programs before and after each refactoring
         if: ${{ !cancelled() }}
         run: cargo test --locked --no-fail-fast --test refactoring_behavior --test refactor_delete --test rewrite --test rewrite_meaning --test rewrite_hoist --test refactor_imports --test imports_attributes --test imports_liveness --test move_imports --test move_languages --test move_remaining --test move_dependencies --test move_out_of_the_crate --test restructure_identity --test restructure_languages --test restructure_members --test restructure_precedence --test site_data --test remove_flag_sweep --test flags --test delete_widening --test extract_effects --test extract_function --test extract_inline_remaining --test inline_call --test inline_call_precedence --test inline_precedence --test inline_scope --test declaration_values --test rewrites_compile --test capability_claims --test capability_matrix --test refusals_mean_what_they_say --test refusal_advice -- --test-threads=2

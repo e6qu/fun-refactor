@@ -1,0 +1,519 @@
+##### keep | py: a function and its calls | renamedZz
+def <|double|>(n):
+    return n * 2
+
+print(double(4), double(double(1)))
+##### keep | py: a local with the same name | renamedZz
+def <|size|>():
+    return 3
+
+def other():
+    size = 10
+    return size + 1
+
+print(size(), other())
+##### keep | py: a method with the same name | renamedZz
+def <|size|>():
+    return 3
+
+class Box:
+    def size(self):
+        return 10
+
+print(size(), Box().size())
+##### keep | py: the name inside a string | renamedZz
+def <|double|>(n):
+    return n * 2
+
+print("double", double(4))
+##### keep | py: a parameter passed by keyword | renamedZz
+def scale(<|factor|>, n):
+    return factor * n
+
+print(scale(factor=3, n=2), scale(2, n=5))
+##### keep | py: a function that calls itself | renamedZz
+def <|count|>(n):
+    if n == 0:
+        return 0
+    return 1 + count(n - 1)
+
+print(count(5))
+##### keep | py: imported by name | renamedZz
+from b import helper
+
+print(helper(2))
+=== b.py
+def <|helper|>(n):
+    return n + 1
+##### keep | py: imported under another name | renamedZz
+from b import helper as h
+
+print(h(2))
+=== b.py
+def <|helper|>(n):
+    return n + 1
+##### keep | py: read through the module | renamedZz
+import b
+
+print(b.helper(2))
+=== b.py
+def <|helper|>(n):
+    return n + 1
+##### keep | py: named in an export list | renamedZz
+from b import *
+
+print(helper(2))
+=== b.py
+__all__ = ["helper"]
+
+def <|helper|>(n):
+    return n + 1
+##### keep | py: a global assigned in a function | renamedZz
+<|total|> = 0
+
+def add(n):
+    global total
+    total += n
+
+add(2)
+add(3)
+print(total)
+##### keep | py: a variable captured by an inner function | renamedZz
+def counter():
+    <|seen|> = 0
+    def step():
+        nonlocal seen
+        seen += 1
+        return seen
+    return step
+
+step = counter()
+step()
+print(step())
+##### keep | py: a class and its constructor | RenamedZz
+class <|Box|>:
+    def __init__(self, v):
+        self.v = v
+
+box = Box(4)
+print(isinstance(box, Box), box.v)
+##### keep | py: a method called on its instance | renamedZz
+class Box:
+    def <|get|>(self):
+        return 4
+
+class Other:
+    def get(self):
+        return 9
+
+box = Box()
+print(box.get(), Other().get())
+##### keep | py: a field set in the constructor | renamedZz
+class Box:
+    def __init__(self, v):
+        self.<|value|> = v
+
+    def twice(self):
+        return self.value * 2
+
+box = Box(4)
+print(box.value, box.twice())
+##### refuse | py: a method looked up by text | renamedZz
+class Box:
+    def <|get|>(self):
+        return 4
+
+box = Box()
+print(getattr(box, "get")())
+##### keep | ts: a function and its calls | renamedZz
+function <|double|>(n: number): number {
+  return n * 2;
+}
+console.log(double(4), double(double(1)));
+##### keep | ts: a parameter with the same name | renamedZz
+function <|size|>(): number {
+  return 3;
+}
+function other(size: number): number {
+  return size + 1;
+}
+console.log(size(), other(10));
+##### keep | ts: a variable in a shorthand property | renamedZz
+const <|count|> = 3;
+const box = { count };
+console.log(JSON.stringify(box), count);
+##### keep | ts: a variable taken out of an object | renamedZz
+const box = { count: 3 };
+const { <|count|> } = box;
+console.log(count + 1, JSON.stringify(box));
+##### keep | ts: imported by name | renamedZz
+import { helper } from './b.ts';
+console.log(helper(2));
+=== b.ts
+export function <|helper|>(n: number): number {
+  return n + 1;
+}
+##### keep | ts: imported under another name | renamedZz
+import { helper as h } from './b.ts';
+console.log(h(2));
+=== b.ts
+export function <|helper|>(n: number): number {
+  return n + 1;
+}
+##### keep | ts: read through the module | renamedZz
+import * as b from './b.ts';
+console.log(b.helper(2));
+=== b.ts
+export function <|helper|>(n: number): number {
+  return n + 1;
+}
+##### keep | ts: a method called on its instance | renamedZz
+class Box {
+  <|get|>(): number {
+    return 4;
+  }
+}
+class Other {
+  get(): number {
+    return 9;
+  }
+}
+const box = new Box();
+console.log(box.get(), new Other().get());
+##### keep | ts: the name inside a template string | renamedZz
+const <|count|> = 3;
+console.log(`count ${count}`);
+##### keep | ts: an arrow function passed along | renamedZz
+const <|double|> = (n: number): number => n * 2;
+console.log([1, 2].map(double).join(","));
+##### refuse | ts: a method looked up by text | renamedZz
+class Box {
+  <|get|>(): number {
+    return 4;
+  }
+}
+const box: any = new Box();
+console.log(box["get"]());
+##### keep | go: a function and its calls | renamedZz
+package main
+
+import "fmt"
+
+func <|double|>(n int) int {
+	return n * 2
+}
+
+func main() {
+	fmt.Println(double(4), double(double(1)))
+}
+##### keep | go: a local with the same name | renamedZz
+package main
+
+import "fmt"
+
+func <|size|>() int {
+	return 3
+}
+
+func other() int {
+	size := 10
+	return size + 1
+}
+
+func main() {
+	fmt.Println(size(), other())
+}
+##### keep | go: a field named in a literal | renamedZz
+package main
+
+import "fmt"
+
+type box struct {
+	<|size|> int
+}
+
+func main() {
+	b := box{size: 3}
+	b.size++
+	fmt.Println(b.size)
+}
+##### keep | go: a method beside another type's | renamedZz
+package main
+
+import "fmt"
+
+type box struct{}
+type other struct{}
+
+func (box) <|get|>() int   { return 4 }
+func (other) get() int { return 9 }
+
+func main() {
+	fmt.Println(box{}.get(), other{}.get())
+}
+##### keep | go: a method an interface asks for | renamedZz
+package main
+
+import "fmt"
+
+type sized interface {
+	<|size|>() int
+}
+
+type box struct{}
+
+func (box) size() int { return 4 }
+
+func show(s sized) int { return s.size() }
+
+func main() {
+	fmt.Println(show(box{}))
+}
+##### keep | module: used from another package | RenamedZz
+package main
+
+import (
+	"fmt"
+
+	"example.com/m/lib"
+)
+
+func main() {
+	fmt.Println(lib.Helper(2))
+}
+=== go.mod
+module example.com/m
+
+go 1.21
+=== lib/lib.go
+package lib
+
+func <|Helper|>(n int) int {
+	return n + 1
+}
+##### refuse | module: a new name other packages cannot see | renamedZz
+package main
+
+import (
+	"fmt"
+
+	"example.com/m/lib"
+)
+
+func main() {
+	fmt.Println(lib.Helper(2))
+}
+=== go.mod
+module example.com/m
+
+go 1.21
+=== lib/lib.go
+package lib
+
+func <|Helper|>(n int) int {
+	return n + 1
+}
+##### keep | rs: a function and its calls | renamed_zz
+fn <|double|>(n: i32) -> i32 {
+    n * 2
+}
+
+fn main() {
+    println!("{} {}", double(4), double(double(1)));
+}
+##### keep | rs: a binding with the same name | renamed_zz
+fn <|size|>() -> i32 {
+    3
+}
+
+fn other() -> i32 {
+    let size = 10;
+    size + 1
+}
+
+fn main() {
+    println!("{} {}", size(), other());
+}
+##### keep | rs: a field in a shorthand literal | renamed_zz
+struct Pack {
+    <|size|>: i32,
+}
+
+fn main() {
+    let size = 3;
+    let pack = Pack { size };
+    println!("{} {}", pack.size, size);
+}
+##### keep | rs: a binding in a shorthand literal | renamed_zz
+struct Pack {
+    size: i32,
+}
+
+fn main() {
+    let <|size|> = 3;
+    let pack = Pack { size };
+    println!("{} {}", pack.size, size);
+}
+##### keep | rs: a binding named inside a format string | renamed_zz
+fn main() {
+    let <|count|> = 3;
+    println!("count {count}");
+}
+##### keep | rs: a method beside a function | renamed_zz
+struct Pack;
+
+impl Pack {
+    fn <|get|>(&self) -> i32 {
+        4
+    }
+}
+
+fn get() -> i32 {
+    9
+}
+
+fn main() {
+    println!("{} {}", Pack.get(), get());
+}
+##### keep | rs: a method a trait asks for | renamed_zz
+trait Sized2 {
+    fn <|size|>(&self) -> i32;
+}
+
+struct Pack;
+
+impl Sized2 for Pack {
+    fn size(&self) -> i32 {
+        4
+    }
+}
+
+fn show(s: &dyn Sized2) -> i32 {
+    s.size()
+}
+
+fn main() {
+    println!("{}", show(&Pack));
+}
+##### keep | crate: used from another file | renamed_zz
+mod util;
+
+fn main() {
+    println!("{}", util::helper(2));
+}
+=== src/util.rs
+pub fn <|helper|>(n: i32) -> i32 {
+    n + 1
+}
+##### keep | crate: brought in with use | renamed_zz
+mod util;
+use util::helper;
+
+fn main() {
+    println!("{}", helper(2));
+}
+=== src/util.rs
+pub fn <|helper|>(n: i32) -> i32 {
+    n + 1
+}
+##### keep | java: a static method and its calls | renamedZz
+public class Main {
+    static int <|twice|>(int n) {
+        return n * 2;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(twice(4) + " " + twice(twice(1)));
+    }
+}
+##### keep | java: one of two overloads | renamedZz
+public class Main {
+    static int <|size|>(int n) {
+        return n;
+    }
+
+    static int size(String s) {
+        return s.length();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(size(4) + " " + size("abc"));
+    }
+}
+##### keep | java: a field hidden by a parameter | renamedZz
+public class Main {
+    int <|value|>;
+
+    Main(int value) {
+        this.value = value;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(new Main(4).value);
+    }
+}
+##### keep | java: a method beside another class's | renamedZz
+public class Main {
+    static class Box {
+        int <|get|>() {
+            return 4;
+        }
+    }
+
+    static class Other {
+        int get() {
+            return 9;
+        }
+    }
+
+    public static void main(String[] args) {
+        System.out.println(new Box().get() + " " + new Other().get());
+    }
+}
+##### keep | java: a method an interface asks for | renamedZz
+public class Main {
+    interface Sized {
+        int <|size|>();
+    }
+
+    static class Box implements Sized {
+        @Override
+        public int size() {
+            return 4;
+        }
+    }
+
+    public static void main(String[] args) {
+        Sized s = new Box();
+        System.out.println(s.size());
+    }
+}
+##### keep | java: a method passed by reference | renamedZz
+import java.util.function.IntUnaryOperator;
+
+public class Main {
+    static int <|twice|>(int n) {
+        return n * 2;
+    }
+
+    public static void main(String[] args) {
+        IntUnaryOperator op = Main::twice;
+        System.out.println(op.applyAsInt(4));
+    }
+}
+##### keep | sh: a function and its calls | renamed_zz
+<|double|>() {
+  echo $(( $1 * 2 ))
+}
+double 4
+echo "$(double 3)"
+##### keep | sh: a variable read three ways | renamed_zz
+<|count|>=3
+echo "$count ${count} count"
+echo $(( count + 1 ))
+##### refuse | sh: a function called by a built name | renamed_zz
+<|double|>() {
+  echo $(( $1 * 2 ))
+}
+name="dou"
+"${name}ble" 4

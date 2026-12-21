@@ -570,3 +570,19 @@ fn restructuring_preserves_behavior() {
         include_str!("fixtures/refactoring/restructure.txt"),
     ));
 }
+
+#[test]
+fn renaming_preserves_behavior() {
+    check(&cases(
+        &["rename", "@"],
+        include_str!("fixtures/refactoring/rename.txt"),
+    ));
+}
+
+#[test]
+fn changing_a_signature_preserves_behavior() {
+    check(&cases(
+        &["signature", "@"],
+        include_str!("fixtures/refactoring/signature.txt"),
+    ));
+}

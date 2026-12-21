@@ -332,3 +332,240 @@ fn main() {
     let a = outer(src);  //1 a
     println!("OUT 1 {a}");
 }
+##### py: a default the call leaves out
+src = 7  #src src
+def pick(x=src):
+    return x
+a = pick()  #1 a
+print("OUT 1", a)
+##### py: read as a global inside a helper
+src = 7  #src src
+def read():
+    return src + 1
+a = read()  #1 a
+print("OUT 1", a)
+##### py: one of two returned values
+def pair(x):
+    return x + 1, 5
+src = 7  #src src
+a, b = pair(src)  #1 a
+print("OUT 1", a)
+##### py: through a lambda
+src = 7  #src src
+double = lambda x: x * 2
+a = double(src)  #1 a
+print("OUT 1", a)
+##### py: through a function that calls itself
+def down(x, n):
+    if n == 0:
+        return x
+    return down(x, n - 1)
+src = 7  #src src
+a = down(src, 3)  #1 a
+print("OUT 1", a)
+##### py: collected by a star parameter
+def first(*items):
+    return items[0]
+src = 7  #src src
+a = first(src, 1)  #1 a
+print("OUT 1", a)
+##### py: written into a list the caller owns
+def fill(items, x):
+    items.append(x)
+src = 7  #src src
+items = []
+fill(items, src)
+a = items[0]  #1 a
+print("OUT 1", a)
+##### ts: returned by a method
+class Box {
+  v: number;
+  constructor(v: number) {
+    this.v = v;
+  }
+  get(): number {
+    return this.v;
+  }
+}
+const src = 7;  //src src
+const a = new Box(src).get();  //1 a
+console.log("OUT 1", a);
+##### ts: imported helper
+import { double } from './helper.ts';
+const src = 7;  //src src
+const a = double(src);  //1 a
+console.log("OUT 1", a);
+=== helper.ts
+export function double(x: number): number {
+  return x * 2;
+}
+##### ts: handed to a callback
+function apply(f: (n: number) => number, x: number): number {
+  return f(x);
+}
+const src = 7;  //src src
+const a = apply((n) => n + 1, src);  //1 a
+console.log("OUT 1", a);
+##### ts: a default the call leaves out
+const src = 7;  //src src
+function pick(x: number = src): number {
+  return x;
+}
+const a = pick();  //1 a
+console.log("OUT 1", a);
+##### go: returned by a method
+package main
+
+import "fmt"
+
+type box struct {
+	v int
+}
+
+func (b box) get() int {
+	return b.v
+}
+
+func main() {
+	src := 7 //src src
+	b := box{v: src}
+	a := b.get() //1 a
+	fmt.Println("OUT 1", a)
+}
+##### go: one of two returned values
+package main
+
+import "fmt"
+
+func pair(x int) (int, int) {
+	return x + 1, 5
+}
+
+func main() {
+	src := 7 //src src
+	a, b := pair(src) //1 a
+	fmt.Println("OUT 1", a)
+	fmt.Println("OUT 2", b)
+}
+##### go: written through a pointer
+package main
+
+import "fmt"
+
+func fill(out *int, x int) {
+	*out = x
+}
+
+func main() {
+	src := 7 //src src
+	a := 0
+	fill(&a, src) //1 a
+	fmt.Println("OUT 1", a)
+}
+##### go: helper in another file
+package main
+
+import "fmt"
+
+func main() {
+	src := 7 //src src
+	a := double(src) //1 a
+	fmt.Println("OUT 1", a)
+}
+=== helper.go
+package main
+
+func double(x int) int {
+	return x * 2
+}
+##### rs: returned by a method
+struct Boxed {
+    v: i32,
+}
+impl Boxed {
+    fn get(&self) -> i32 {
+        self.v
+    }
+}
+fn main() {
+    let src = 7;  //src src
+    let boxed = Boxed { v: src };
+    let a = boxed.get();  //1 a
+    println!("OUT 1 {a}");
+}
+##### rs: one of two returned values
+fn pair(x: i32) -> (i32, i32) {
+    (x + 1, 5)
+}
+fn main() {
+    let src = 7;  //src src
+    let (a, b) = pair(src);  //1 a
+    println!("OUT 1 {a}");
+    println!("OUT 2 {b}");
+}
+##### rs: written through a reference
+fn fill(out: &mut i32, x: i32) {
+    *out = x;
+}
+fn main() {
+    let src = 7;  //src src
+    let mut a = 0;
+    fill(&mut a, src);  //1 a
+    println!("OUT 1 {a}");
+}
+##### rs: handed to a closure
+fn main() {
+    let src = 7;  //src src
+    let add = |x: i32| x + 1;
+    let a = add(src);  //1 a
+    println!("OUT 1 {a}");
+}
+##### java: through two helpers
+public class Main {
+    static int inner(int x) {
+        int y = x + 1;
+        return y;
+    }
+    static int outer(int x) {
+        return inner(x) * 2;
+    }
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        int a = outer(src);  //1 a
+        System.out.println("OUT 1 " + a);
+    }
+}
+##### java: returned by a method
+public class Main {
+    static class Box {
+        int v;
+        Box(int v) {
+            this.v = v;
+        }
+        int get() {
+            return this.v;
+        }
+    }
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        Box box = new Box(src);
+        int a = box.get();  //1 a
+        System.out.println("OUT 1 " + a);
+    }
+}
+##### java: written into a list the caller owns
+import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+    static void fill(List<Integer> items, int x) {
+        items.add(x);
+    }
+    public static void main(String[] args) {
+        int src = 7;  //src src
+        List<Integer> items = new ArrayList<>();
+        fill(items, src);
+        int a = items.get(0);  //1 a
+        System.out.println("OUT 1 " + a);
+    }
+}

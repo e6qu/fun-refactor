@@ -1,0 +1,318 @@
+##### keep | py: drop a parameter nothing reads | remove:1
+def <|first|>(a, b):
+    return a
+
+print(first(1, 2), first(3, 4))
+##### keep | py: swap two parameters | move:0:1
+def <|sub|>(a, b):
+    return a - b
+
+print(sub(5, 2), sub(1, 7))
+##### keep | py: add a parameter | add:1:scale:3
+def <|sub|>(a, b):
+    return a - b
+
+print(sub(5, 2))
+##### keep | py: swap under keyword calls | move:0:1
+def <|sub|>(a, b):
+    return a - b
+
+print(sub(b=2, a=5), sub(5, b=2))
+##### keep | py: drop a parameter some calls leave out | remove:1
+def <|first|>(a, b=2):
+    return a
+
+print(first(1), first(3, 4))
+##### keep | py: swap in a method | move:1:2
+class Box:
+    def <|sub|>(self, a, b):
+        return a - b
+
+box = Box()
+print(box.sub(5, 2))
+##### refuse | py: drop an argument that prints | remove:1
+def loud():
+    print("loud")
+    return 2
+
+def <|first|>(a, b):
+    return a
+
+print(first(1, loud()))
+##### refuse | py: drop a parameter the body reads | remove:1
+def <|add|>(a, b):
+    return a + b
+
+print(add(1, 2))
+##### refuse | py: swap when a call spreads a list | move:0:1
+def <|sub|>(a, b):
+    return a - b
+
+pair = [5, 2]
+print(sub(*pair))
+##### refuse | py: swap a function handed to another | move:0:1
+def <|sub|>(a, b):
+    return a - b
+
+def apply(f, x, y):
+    return f(x, y)
+
+print(apply(sub, 5, 2))
+##### refuse | py: swap arguments that print | move:0:1
+def say(n):
+    print(n)
+    return n
+
+def <|sub|>(a, b):
+    return a - b
+
+print(sub(say(5), say(2)))
+##### keep | ts: drop a parameter nothing reads | remove:1
+function <|first|>(a: number, b: number): number {
+  return a;
+}
+console.log(first(1, 2), first(3, 4));
+##### keep | ts: swap two parameters | move:0:1
+function <|sub|>(a: number, b: number): number {
+  return a - b;
+}
+console.log(sub(5, 2), sub(1, 7));
+##### keep | ts: add a parameter | add:1:scale: number:3
+function <|sub|>(a: number, b: number): number {
+  return a - b;
+}
+console.log(sub(5, 2));
+##### keep | ts: swap in a method | move:0:1
+class Box {
+  <|sub|>(a: number, b: number): number {
+    return a - b;
+  }
+}
+console.log(new Box().sub(5, 2));
+##### refuse | ts: swap a function handed to another | move:0:1
+function <|sub|>(a: number, b: number): number {
+  return a - b;
+}
+console.log([5].map((x) => x).reduce(sub, 20));
+##### refuse | ts: swap arguments that print | move:0:1
+function say(n: number): number {
+  console.log(n);
+  return n;
+}
+function <|sub|>(a: number, b: number): number {
+  return a - b;
+}
+console.log(sub(say(5), say(2)));
+##### refuse | ts: drop a parameter the body reads | remove:1
+function <|add|>(a: number, b: number): number {
+  return a + b;
+}
+console.log(add(1, 2));
+##### keep | go: drop a parameter nothing reads | remove:1
+package main
+
+import "fmt"
+
+func <|first|>(a int, b int) int {
+	return a
+}
+
+func main() {
+	fmt.Println(first(1, 2), first(3, 4))
+}
+##### keep | go: swap two parameters | move:0:1
+package main
+
+import "fmt"
+
+func <|sub|>(a int, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2), sub(1, 7))
+}
+##### keep | go: swap parameters that share a type | move:0:1
+package main
+
+import "fmt"
+
+func <|sub|>(a, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2))
+}
+##### keep | go: add a parameter | add:1:scale int:3
+package main
+
+import "fmt"
+
+func <|sub|>(a int, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2))
+}
+##### refuse | go: swap a function kept in a variable | move:0:1
+package main
+
+import "fmt"
+
+func <|sub|>(a int, b int) int {
+	return a - b
+}
+
+func main() {
+	op := sub
+	fmt.Println(op(5, 2))
+}
+##### refuse | go: swap arguments that print | move:0:1
+package main
+
+import "fmt"
+
+func say(n int) int {
+	fmt.Println(n)
+	return n
+}
+
+func <|sub|>(a int, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(say(5), say(2)))
+}
+##### keep | rs: drop a parameter nothing reads | remove:1
+fn <|first|>(a: i32, _b: i32) -> i32 {
+    a
+}
+
+fn main() {
+    println!("{} {}", first(1, 2), first(3, 4));
+}
+##### keep | rs: swap two parameters | move:0:1
+fn <|sub|>(a: i32, b: i32) -> i32 {
+    a - b
+}
+
+fn main() {
+    println!("{} {}", sub(5, 2), sub(1, 7));
+}
+##### keep | rs: add a parameter | add:1:_scale: i32:3
+fn <|sub|>(a: i32, b: i32) -> i32 {
+    a - b
+}
+
+fn main() {
+    println!("{}", sub(5, 2));
+}
+##### keep | rs: swap in a method | move:1:2
+struct Pack;
+
+impl Pack {
+    fn <|sub|>(&self, a: i32, b: i32) -> i32 {
+        a - b
+    }
+}
+
+fn main() {
+    println!("{}", Pack.sub(5, 2));
+}
+##### refuse | rs: swap a function kept in a variable | move:0:1
+fn <|sub|>(a: i32, b: i32) -> i32 {
+    a - b
+}
+
+fn main() {
+    let op: fn(i32, i32) -> i32 = sub;
+    println!("{}", op(5, 2));
+}
+##### refuse | rs: swap arguments that print | move:0:1
+fn say(n: i32) -> i32 {
+    println!("{n}");
+    n
+}
+
+fn <|sub|>(a: i32, b: i32) -> i32 {
+    a - b
+}
+
+fn main() {
+    println!("{}", sub(say(5), say(2)));
+}
+##### keep | java: drop a parameter nothing reads | remove:1
+public class Main {
+    static int <|first|>(int a, int b) {
+        return a;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(first(1, 2) + " " + first(3, 4));
+    }
+}
+##### keep | java: swap two parameters | move:0:1
+public class Main {
+    static int <|sub|>(int a, int b) {
+        return a - b;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(sub(5, 2) + " " + sub(1, 7));
+    }
+}
+##### keep | java: add a parameter | add:1:int scale:3
+public class Main {
+    static int <|sub|>(int a, int b) {
+        return a - b;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(sub(5, 2));
+    }
+}
+##### refuse | java: drop into another overload | remove:1
+public class Main {
+    static int <|pick|>(int a, int b) {
+        return a;
+    }
+
+    static int pick(int a) {
+        return a + 100;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(pick(1, 2) + " " + pick(1));
+    }
+}
+##### refuse | java: swap a method passed by reference | move:0:1
+import java.util.function.IntBinaryOperator;
+
+public class Main {
+    static int <|sub|>(int a, int b) {
+        return a - b;
+    }
+
+    public static void main(String[] args) {
+        IntBinaryOperator op = Main::sub;
+        System.out.println(op.applyAsInt(5, 2));
+    }
+}
+##### refuse | java: swap arguments that print | move:0:1
+public class Main {
+    static int say(int n) {
+        System.out.println(n);
+        return n;
+    }
+
+    static int <|sub|>(int a, int b) {
+        return a - b;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(sub(say(5), say(2)));
+    }
+}
