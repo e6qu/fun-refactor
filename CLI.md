@@ -540,6 +540,12 @@ fr rename <TARGET> <NEW_NAME> [--write]
 Renames the declaration and every reference that provably points at it. A
 reference the tool cannot prove stays where it is, and the report names it.
 
+Some forms hold the name as text, and the edit follows three of them.
+They are a Python keyword argument, an `__all__` entry and a Rust format-string capture.
+A destructuring shorthand keeps its property name: `{ count }` becomes `{ count: total }`.
+A Go name that another package reads refuses a lower-case name.
+A lookup by text, such as `getattr(box, "get")`, stays as written. A warning names its line.
+
 ### `fr extract`
 
 Move a selected code region into a helper while reviewing the required inputs and outputs.
@@ -618,6 +624,8 @@ Removed arguments must be literals; moved arguments must be literals or plain re
 Calls, property access, indexing and other expressions with unchecked evaluation refuse.
 Retained arguments keep their order and source bytes. Shell substitutions with effects also refuse.
 Python keyword arguments follow their parameter names. A partially omitted moved range refuses rather than changing default bindings.
+An index never counts `self`. A method call counts when the receiver's type is known.
+Go parameters that share one type, as in `a, b int`, refuse.
 See [refactoring coverage](docs/refactoring-coverage.md) for checks and remaining limits.
 
 ### `fr move`
@@ -1050,6 +1058,10 @@ Two different promises share this command.
   their types where the source gave them. The output marks every construct without
   a counterpart, and the report counts it. The intermediary language
   this goes through is documented in [IR.md](IR.md).
+
+A Python `range` loop with plain bounds becomes a counted loop. So does a TypeScript loop that steps by one.
+Languages write a printed float differently: Python prints `3.0` where Go prints `3`.
+The report counts each such print in `printed_differently` and does not call that result complete.
 
 `--out` chooses the destination and `--force` overwrites. The original always
 stays: nobody can read a deleted input back out of the diff.

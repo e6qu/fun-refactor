@@ -117,8 +117,8 @@ impl Capability {
             checks,
             independent_check: match self {
                 C::Rename | C::ChangeSignature => IndependentCheck {
-                    target: "sdk/python/tests/test_structural_change.py",
-                    scope: "Selected Rust free-function rename and parameter edits, compiled behavior, reversal and patch replay. Other forms need their own checks.",
+                    target: "tests/refactoring_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go, Rust, Java and shell programs run before and after the edit; unsafe edits must refuse. A lookup by text must draw a warning that names its line. Computed names and other forms stay open.",
                 },
                 C::SafeDelete
                 | C::ExtractVariable
@@ -134,8 +134,8 @@ impl Capability {
                     scope: "Selected Python, TypeScript, Go, Rust, Java and shell programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
                 },
                 C::Translate => IndependentCheck {
-                    target: "tests/translate_integer_division.rs",
-                    scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",
+                    target: "tests/translation_behavior.rs",
+                    scope: "Selected Python, TypeScript, Go and Java programs run beside their Python, TypeScript, Go and Rust translations. Equal output is required unless the report states what it left out. Float printing, powers and other forms stay open.",
                 },
                 C::CallGraph | C::EntryPoints | C::DeadCode => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
@@ -147,7 +147,7 @@ impl Capability {
                 },
                 C::Flow => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed or state where it stopped. Flow across functions and other forms need their own checks.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed, across calls too, or state where it stopped. Default arguments and other forms stay open.",
                 },
                 C::Duplicates => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
