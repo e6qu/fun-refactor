@@ -183,6 +183,7 @@ impl Project<'_> {
                     crate::analysis::flow::StopReason::CrossesFunctionBoundary(_) => {
                         "function-boundary"
                     }
+                    crate::analysis::flow::StopReason::WrittenByUnreadCall(..) => "unresolved-call",
                 };
                 json!({"depth": depth, "kind": kind})
             })
