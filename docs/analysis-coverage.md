@@ -9,7 +9,7 @@ Filter with `--capability` and `--lang` to inspect one operation and language.
 The linked checks cover selected forms; their presence does not assert a passing run on the current candidate.
 Implementation, qualification, unfamiliar-task validation and integrated release status remain separate.
 `fr --json audit capabilities` exposes the same record. Python and browser consumers share the native registry.
-A null `independent_check` marks an unfilled inventory link, not proof that no independent test exists.
+Each `independent_check` names a test that runs real programs or tools, and states the forms it covers.
 Remaining obligations link to their roadmap owner; the guides retain the detailed semantic boundaries.
 
 ## Feature coverage

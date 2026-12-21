@@ -8,7 +8,7 @@ pub struct Qualification {
     pub admitted_forms: &'static str,
     pub coverage_guide: &'static str,
     pub checks: &'static [&'static str],
-    pub independent_check: Option<IndependentCheck>,
+    pub independent_check: IndependentCheck,
     pub driver: &'static str,
     pub interfaces: &'static str,
     pub implementation: &'static str,
@@ -111,15 +111,15 @@ impl Capability {
                 "Qualify each promised type form and uncertainty through downstream edits."),
         };
         Qualification {
-            scope: "Selected forms only; a null independent_check leaves that inventory obligation open. The language predicate and exact-input refusal still apply; a driver is not a complete language contract.",
+            scope: "Selected forms only; the independent_check states which forms it runs. The language predicate and exact-input refusal still apply; a driver is not a complete language contract.",
             admitted_forms: forms,
             coverage_guide: if self.agent_form().writes { "docs/refactoring-coverage.md" } else { "docs/analysis-coverage.md" },
             checks,
             independent_check: match self {
-                C::Rename | C::ChangeSignature => Some(IndependentCheck {
+                C::Rename | C::ChangeSignature => IndependentCheck {
                     target: "sdk/python/tests/test_structural_change.py",
                     scope: "Selected Rust free-function rename and parameter edits, compiled behavior, reversal and patch replay. Other forms need their own checks.",
-                }),
+                },
                 C::SafeDelete
                 | C::ExtractVariable
                 | C::ExtractFunction
@@ -129,46 +129,46 @@ impl Capability {
                 | C::OrganizeImports
                 | C::RemoveFlag
                 | C::MoveToFile
-                | C::Restructure => Some(IndependentCheck {
+                | C::Restructure => IndependentCheck {
                     target: "tests/refactoring_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Rust, Java and shell programs run before and after the edit; unsafe edits must refuse. Other languages and forms need their own checks.",
-                }),
-                C::Translate => Some(IndependentCheck {
+                },
+                C::Translate => IndependentCheck {
                     target: "tests/translate_integer_division.rs",
                     scope: "Selected integer-division translations executed by the target runtimes. This does not cover every source/target form.",
-                }),
-                C::CallGraph | C::EntryPoints | C::DeadCode => Some(IndependentCheck {
+                },
+                C::CallGraph | C::EntryPoints | C::DeadCode => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Rust and Java programs run; the test compares their calls with the graph, the unused list and the unreachable list. Other languages and forms need their own checks.",
-                }),
-                C::Symbols | C::Impact => Some(IndependentCheck {
+                },
+                C::Symbols | C::Impact => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Rust and Java programs run before and after a rename at every listed reference. Callers that ran must appear in the impact. References marked as guesses and lookups by text stay open.",
-                }),
-                C::Flow => Some(IndependentCheck {
+                },
+                C::Flow => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed or state where it stopped. Flow across functions and other forms need their own checks.",
-                }),
-                C::Duplicates => Some(IndependentCheck {
+                },
+                C::Duplicates => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each exact copy put in place of its twin. The test compares structural candidates with expected counts only.",
-                }),
-                C::DeclaredType => Some(IndependentCheck {
+                },
+                C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. Bindings with no stated type stay open.",
-                }),
-                C::Provenance => Some(IndependentCheck {
+                },
+                C::Provenance => IndependentCheck {
                     target: "tests/link_behavior.rs",
                     scope: "Selected Terraform locals, YAML aliases and Helm values change; Terraform and Helm report what moved. The trace must list those consumers and no unrelated one, and the named winner must be the value the tool uses. Stylesheets and other forms need their own checks.",
-                }),
-                C::Stitch => Some(IndependentCheck {
+                },
+                C::Stitch => IndependentCheck {
                     target: "tests/link_behavior.rs",
                     scope: "Selected Python, TypeScript, Go, Java and Rust programs run under the environment Helm renders. A variable is linked when changing it changes the output. Names built at run time stay open.",
-                }),
-                C::Openapi => Some(IndependentCheck {
+                },
+                C::Openapi => IndependentCheck {
                     target: "tests/link_behavior.rs",
                     scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. Router prefixes written as text are part of the comparison. Computed prefixes, dependencies and request bodies stay open.",
-                }),
+                },
             },
             driver: "tests/capability_claims.rs",
             interfaces: "CLI; Python through structured audit, project and task reports. Browser support follows docs/interface-coverage.md and requires native checking for delivery.",

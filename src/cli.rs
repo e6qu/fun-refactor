@@ -7619,11 +7619,8 @@ fn cmd_capabilities(
             println!("  Forms: {}", q.admitted_forms);
             println!("  Coverage: {}", q.coverage_guide);
             println!("  Checks to run: {}", q.checks.join(", "));
-            if let Some(check) = &q.independent_check {
-                println!("  Independent check: {} ({})", check.target, check.scope);
-            } else {
-                println!("  Independent check: inventory link still open");
-            }
+            let check = &q.independent_check;
+            println!("  Independent check: {} ({})", check.target, check.scope);
             println!("  Remaining: {} ({})", q.remaining_obligation, q.owner);
             println!(
                 "  Qualification: {}; agent validation: {}; release: {}",
