@@ -17,7 +17,7 @@ class ResolutionEvidence(unittest.TestCase):
     def packet(self, root):
         sites = [{'file': 'Proof.lean', 'span': {'start': 10, 'end': 11}}]
         workloads = ['members-128', 'members-256', 'assignments-128', 'repository']
-        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'budgets': {
+        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'rust_tuple_names': 1, 'budgets': {
             'workloads': workloads, 'repetitions': 2, 'measurement_timeout_seconds': 60}}))
         samples = [{'workload': workload, 'symbols': 4, 'references': 10, 'answer_bytes': 12,
                     'answer_sha256': 'b' * 64, 'build_seconds': 0.1, 'process_seconds': 1,
@@ -40,7 +40,7 @@ class ResolutionEvidence(unittest.TestCase):
             row['lean_reader_review'] = None
             row['removed_wildcard_references'] = sites if row['workload'] == 'repository' else []
             if row['workload'] == 'repository':
-                row.update(symbols=7, references=6, answer_sha256='c' * 64, lean_reader_review={
+                row.update(symbols=8, references=5, answer_sha256='c' * 64, lean_reader_review={
                     'facts_sha256': 'e' * 64, 'inventory_sha256': hashlib.sha256((root / 'review.json').read_bytes()).hexdigest()})
         return value, sites
 
@@ -53,6 +53,19 @@ class ResolutionEvidence(unittest.TestCase):
              mock.patch.object(resolution, 'wildcard_sites', return_value=sites), \
              mock.patch('lean_reference_corrections.wildcard_sites', return_value=sites):
             resolution.verify(path)
+
+    def test_rust_tuple_names_are_counted_only_where_a_statement_binds_them(self):
+        from lean_reference_corrections import rust_tuple_names
+        source = b"""fn main() {
+    let (a, mut b, _) = pair();
+    // let (c, d) = pair();
+    let text = "let (e, f) = pair();";
+    assert!({ let (g, h) = pair(); g == h });
+    if let (Some(i), j) = both() {}
+    let (k, (l, m)): (i32, (i32, i32)) = nested();
+}
+"""
+        self.assertEqual(rust_tuple_names(source), 2)
 
     def test_exact_correction_keeps_the_original_baseline(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -413,7 +413,7 @@ The filters apply to JSON, plain text and `--markdown` tables.
 Plain-text totals count only the selected operations and languages.
 With `--qualification`, the `fr-capability-qualification-1` object contains `rows` with `qualification`: selected forms, linked checks, coverage guide, remaining obligation and roadmap owner.
 Implementation, candidate qualification, unfamiliar-task validation and release have separate status fields.
-An `independent_check` names its limited scope; null leaves that inventory link open.
+Each `independent_check` names the test that runs real programs or tools, and the forms it covers.
 These records name checks to run. They do not claim a passing result for the installed binary.
 The [coverage guides](docs/README.md#find-supporting-details) own the detailed semantic contracts.
 
@@ -540,6 +540,12 @@ fr rename <TARGET> <NEW_NAME> [--write]
 Renames the declaration and every reference that provably points at it. A
 reference the tool cannot prove stays where it is, and the report names it.
 
+Some forms hold the name as text, and the edit follows three of them.
+They are a Python keyword argument, an `__all__` entry and a Rust format-string capture.
+A destructuring shorthand keeps its property name: `{ count }` becomes `{ count: total }`.
+A Go name that another package reads refuses a lower-case name.
+A lookup by text, such as `getattr(box, "get")`, stays as written. A warning names its line.
+
 ### `fr extract`
 
 Move a selected code region into a helper while reviewing the required inputs and outputs.
@@ -618,6 +624,8 @@ Removed arguments must be literals; moved arguments must be literals or plain re
 Calls, property access, indexing and other expressions with unchecked evaluation refuse.
 Retained arguments keep their order and source bytes. Shell substitutions with effects also refuse.
 Python keyword arguments follow their parameter names. A partially omitted moved range refuses rather than changing default bindings.
+An index never counts `self`. A method call counts when the receiver's type is known.
+Go parameters that share one type, as in `a, b int`, refuse.
 See [refactoring coverage](docs/refactoring-coverage.md) for checks and remaining limits.
 
 ### `fr move`
@@ -1051,6 +1059,10 @@ Two different promises share this command.
   a counterpart, and the report counts it. The intermediary language
   this goes through is documented in [IR.md](IR.md).
 
+A Python `range` loop with plain bounds becomes a counted loop. So does a TypeScript loop that steps by one.
+Languages write a printed float differently: Python prints `3.0` where Go prints `3`.
+The report counts each such print in `printed_differently` and does not call that result complete.
+
 `--out` chooses the destination and `--force` overwrites. The original always
 stays: nobody can read a deleted input back out of the diff.
 
@@ -1125,6 +1137,11 @@ Derive an OpenAPI document from a route tree. Reads a Next.js `app/api`
 directory, a FastAPI router, and Express, Flask, axum, gin and Spring beside
 them. Paths, methods and path parameters are exact. Anything the source left
 undeclared stays undeclared here, rather than invented.
+
+For FastAPI, the document also lists query parameters from each handler's signature.
+It applies every prefix written as text on `APIRouter(prefix=…)` and `include_router(…, prefix=…)`,
+through nested routers too. A computed prefix gets a note, and its routes appear without it.
+Dependencies and routes added at run time are outside this view.
 
 ## Housekeeping
 

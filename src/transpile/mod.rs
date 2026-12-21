@@ -298,10 +298,18 @@ fn plan_impl(
     module.name = destination
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_string());
-    let (mut output, fidelity) = match sweep {
+    let (mut output, mut fidelity) = match sweep {
         Some((context, _)) => write::write_in_context(to, &module, context)?,
         None => write::write(to, &module)?,
     };
+    if fidelity.printed_floats > 0 && !write::floats_print_alike(from, to) {
+        fidelity.printed_differently = fidelity.printed_floats;
+        fidelity.notes.push(format!(
+            "{} call(s) print a float: {from} and {to} write a whole one differently, as `3.0` \
+             against `3`, so that output can differ.",
+            fidelity.printed_floats
+        ));
+    }
 
     // A header: a translated file that announces nothing reads
     // as though a person wrote it.
@@ -571,6 +579,13 @@ fn banner(
                 "{} signature(s) mention a type this tool does not know; each one \
                  crossed by name alone, and nothing checks it.",
                 fidelity.signatures_with_foreign_types
+            )));
+        }
+        if fidelity.printed_differently > 0 {
+            out.push_str(&comment(&format!(
+                "{} call(s) print a float, which this language writes differently from the \
+                 source when the value is whole.",
+                fidelity.printed_differently
             )));
         }
         if fidelity.imports_listed > 0 {

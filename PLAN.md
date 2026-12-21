@@ -58,8 +58,9 @@ claim no general agent time, cost or memory savings. Different tasks between rou
 ## Next work
 
 [v0.113.1](#r5-integrated-release-acceptance) verified the selected R4 sequence in an integrated release.
-Choose the next R4 workflow from a blocked user task or an advertised operation without a complete check.
-Keep unsupported forms and unfilled support inventory links visible.
+Every capability now names an independent check, and `fr capabilities` prints the forms each check runs.
+Choose the next R4 workflow from a blocked user task or from a form a check's scope leaves open.
+Keep unsupported forms visible in those scopes and in the coverage guides.
 
 R2's [matched hosted comparison](docs/evidence-refresh.md#matched-hosted-comparison)
 qualified checkpoint execution on one report refresh. Use it when runner occupancy

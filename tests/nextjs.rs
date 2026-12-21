@@ -195,7 +195,7 @@ fn the_banner_says_draft_only_when_it_is_one() {
 
     let (_tmp2, root2) = workspace(&[(
         "app/api/odd/route.ts",
-        "export async function GET() {\n  for (let i = 0; i < 3; i++) { work(i); }\n  return null;\n}\n",
+        "export async function GET() {\n  for (let i = 0; i < 3; i += 2) { work(i); }\n  return null;\n}\n",
     )]);
     let draft = nextjs::plan(&root2.join("app/api/odd/route.ts")).unwrap();
     assert!(draft.fidelity.carried_verbatim > 0);
@@ -205,7 +205,7 @@ fn the_banner_says_draft_only_when_it_is_one() {
         draft.output
     );
     assert!(
-        draft.output.contains("for (let i = 0; i < 3; i++)"),
+        draft.output.contains("for (let i = 0; i < 3; i += 2)"),
         "whatever the translation could not carry has to reach the output verbatim:\n{}",
         draft.output
     );

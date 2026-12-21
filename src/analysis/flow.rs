@@ -10,6 +10,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
+mod shared;
+
 /// Which way to follow the flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlowDirection {
@@ -34,6 +36,7 @@ pub enum StopReason {
     DepthLimit,
     /// The value crosses a function boundary, which this tier does not follow.
     CrossesFunctionBoundary(String),
+    WrittenByUnreadCall(String, String),
 }
 
 impl std::fmt::Display for StopReason {
@@ -54,6 +57,10 @@ impl std::fmt::Display for StopReason {
             StopReason::CrossesFunctionBoundary(name) => write!(
                 f,
                 "'{name}' crosses a function boundary; nothing here follows inter-procedural flow"
+            ),
+            StopReason::WrittenByUnreadCall(name, call) => write!(
+                f,
+                "'{name}' goes to '{call}', which may write it; that call did not resolve"
             ),
         }
     }
@@ -191,6 +198,12 @@ fn walk_backward(
     }
 
     let mut written = later_writes(index, &parsed, symbol.id, file);
+    let through = shared::writes_through_calls(index, &parsed, info, &source, symbol);
+    written.extend(through.values);
+    for call in through.unread {
+        let reason = StopReason::WrittenByUnreadCall(symbol.name.clone(), call);
+        result.stops.push((depth + 1, reason));
+    }
     let value_node = value_of_definition(&parsed, symbol.full_span, symbol.name_span);
     if value_node.is_none() && written.is_empty() {
         result.stops.push((
@@ -369,6 +382,9 @@ fn walk_forward(
         let parsed = Parsers::new().parse(info.language, &ref_source)?;
         let mut targets =
             enclosing_assignment_targets(index, &parsed, &reference.file, reference.span);
+        for holder in shared::written_by_use(index, &parsed, info, &ref_source, reference.span) {
+            walk_forward(index, holder, depth + 1, max_depth, result, seen, false)?;
+        }
         if let Some(unnamed) =
             unnamed_target(&parsed, reference.span).filter(|_| targets.is_empty())
         {

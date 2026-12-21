@@ -265,10 +265,8 @@ fn qualification_references_exist_without_promoting_checks_to_completion() {
                 row.capability
             );
         }
-        if let Some(check) = q.independent_check {
-            assert!(root.join(check.target).is_file());
-            assert!(!check.scope.is_empty());
-        }
+        assert!(root.join(q.independent_check.target).is_file());
+        assert!(!q.independent_check.scope.is_empty());
         assert!(!q.admitted_forms.is_empty());
         assert!(!q.remaining_obligation.is_empty());
         assert_eq!(q.qualification, "linked-checks-require-candidate-execution");
