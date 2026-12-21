@@ -194,6 +194,20 @@ fn walk_backward(
             depth,
             StopReason::CrossesFunctionBoundary(symbol.name.clone()),
         ));
+        let default =
+            value_of_definition(&parsed, symbol.full_span, symbol.name_span).map(Span::from);
+        let named: Vec<usize> = info
+            .references
+            .iter()
+            .map(|i| &index.references[*i])
+            .filter(|r| default.is_some_and(|value| value.contains(r.span)))
+            .filter_map(|r| r.target.and_then(|t| index.symbol(t)))
+            .filter(|origin| origin.file == symbol.file)
+            .map(|origin| origin.name_span.start)
+            .collect();
+        for offset in named {
+            walk_backward(index, file, offset, depth + 1, max_depth, result, seen)?;
+        }
         return Ok(());
     }
 
