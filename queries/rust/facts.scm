@@ -137,6 +137,9 @@
 (let_declaration
   pattern: (identifier) @name) @definition.variable
 
+(let_declaration
+  pattern: (tuple_pattern (identifier) @name)) @definition.variable
+
 (call_expression
   function: (identifier) @reference.call)
 
