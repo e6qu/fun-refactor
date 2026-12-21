@@ -1457,9 +1457,21 @@ fn add_float_helper(out: &mut Out) {
     }
 }
 
+fn may_be_a_number(e: &Expr) -> bool {
+    let text = |side: &Expr| matches!(side, Expr::Str(_) | Expr::Template(_));
+    match e {
+        Expr::Name(_) | Expr::Index { .. } | Expr::Field { .. } => true,
+        Expr::Call { callee, .. } => matches!(callee.as_ref(), Expr::Name(_)),
+        Expr::Binary { left, right, .. } => !text(left) && !text(right),
+        _ => false,
+    }
+}
+
 fn shown(out: &mut Out, arg: &Expr, rendered: String) -> String {
     let ty = static_type(out, arg);
-    let untyped = ty.is_none() && matches!(out.language, Language::Python | Language::Go);
+    let untyped = ty.is_none()
+        && matches!(out.language, Language::Python | Language::Go)
+        && may_be_a_number(arg);
     if ty != Some(Type::Float) && !untyped {
         return rendered;
     }
@@ -5644,9 +5656,10 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
         Expr::Call { callee, args } => {
             if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
             {
-                let floats = args
-                    .iter()
-                    .any(|a| matches!(static_type(out, a), Some(Type::Float) | None));
+                let floats = args.iter().any(|a| match static_type(out, a) {
+                    Some(ty) => ty == Type::Float,
+                    None => may_be_a_number(a),
+                });
                 if floats && out.float_style.is_some() {
                     let rendered = joined(args, |a| {
                         let rendered = python_expr(out, a);
