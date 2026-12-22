@@ -1,0 +1,55 @@
+func frShowFloat(value float64) string {
+	if math.IsNaN(value) {
+		return "@nan@"
+	}
+	if math.IsInf(value, 1) {
+		return "@up@"
+	}
+	if math.IsInf(value, -1) {
+		return "@down@"
+	}
+	if value == 0 && math.Signbit(value) {
+		return "@minus_zero@"
+	}
+	if value == 0 {
+		return "@zero@"
+	}
+	sign := ""
+	if value < 0 {
+		sign = "-"
+	}
+	parts := strings.Split(strconv.FormatFloat(math.Abs(value), 'e', -1, 64), "e")
+	digits := strings.Replace(parts[0], ".", "", 1)
+	power, _ := strconv.Atoi(parts[1])
+@refine@	point := power + 1
+	if @low@ < point && point <= @high@ {
+		if point <= 0 {
+			return sign + "0." + strings.Repeat("0", -point) + digits
+		}
+		if len(digits) <= point {
+			return sign + digits + strings.Repeat("0", point-len(digits)) + "@whole@"
+		}
+		return sign + digits[:point] + "." + digits[point:]
+	}
+	rest := "@bare@"
+	if len(digits) > 1 {
+		rest = "." + digits[1:]
+	}
+	mark := "@plus@"
+	if power < 0 {
+		mark = "-"
+		power = -power
+	}
+	text := strconv.Itoa(power)
+	for len(text) < @pad@ {
+		text = "0" + text
+	}
+	return sign + digits[:1] + rest + "@marker@" + mark + text
+}
+
+func frShow(value any) any {
+	if number, ok := value.(float64); ok {
+		return frShowFloat(number)
+	}
+	return value
+}

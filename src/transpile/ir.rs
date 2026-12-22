@@ -754,9 +754,9 @@ pub struct Fidelity {
     /// Signatures whose *types* carried but whose calling convention did not: a keyword-only
     /// marker, `*args` or `**kwargs` with no counterpart in the target.
     pub signatures_with_changed_calls: usize,
-    /// Calls that print a value the source typed as a float.
+    /// Printed floats this target writes its own way, with no helper for the source's.
     pub printed_floats: usize,
-    /// Those calls, where the target writes a whole float differently from the source.
+    /// Those floats, where the target's way differs from the source's.
     pub printed_differently: usize,
     /// One line per thing that did not translate, with where it was.
     pub notes: Vec<String>,

@@ -1,0 +1,25 @@
+def _fr_show_float(value):
+    if not isinstance(value, float):
+        return value
+    if value != value:
+        return "@nan@"
+    if value in (float("inf"), float("-inf")):
+        return "@up@" if value > 0 else "@down@"
+    if value == 0:
+        return "@minus_zero@" if str(value).startswith("-") else "@zero@"
+    sign = "-" if value < 0 else ""
+    mantissa, _, exponent = repr(abs(value)).partition("e")
+    whole, _, part = mantissa.partition(".")
+    digits = (whole + part).lstrip("0")
+    point = len(whole) + int(exponent or 0) - (len(whole + part) - len(digits))
+    digits = digits.rstrip("0")
+@refine@    if @low@ < point <= @high@:
+        if point <= 0:
+            return sign + "0." + "0" * -point + digits
+        if len(digits) <= point:
+            return sign + digits + "0" * (point - len(digits)) + "@whole@"
+        return sign + digits[:point] + "." + digits[point:]
+    power = point - 1
+    rest = "." + digits[1:] if len(digits) > 1 else "@bare@"
+    mark = "-" if power < 0 else "@plus@"
+    return sign + digits[0] + rest + "@marker@" + mark + str(abs(power)).rjust(@pad@, "0")

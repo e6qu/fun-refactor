@@ -1,5 +1,6 @@
 //! Writing the IR out as a language.
 
+use super::float_text;
 use super::ir::*;
 use crate::lang::Language;
 use anyhow::{bail, Result};
@@ -1155,13 +1156,34 @@ pub(crate) fn write_in_context_preserving_fields(
     write_in_context_with_fields(language, module, context, false)
 }
 
+pub(super) fn write_from(
+    from: Language,
+    language: Language,
+    module: &Module,
+    context: Option<&Module>,
+) -> Result<(String, Fidelity)> {
+    let shown = float_text::style(from, language);
+    written(language, module, context.unwrap_or(module), true, shown)
+}
+
 fn write_in_context_with_fields(
     language: Language,
     module: &Module,
     context: &Module,
     translate_fields: bool,
 ) -> Result<(String, Fidelity)> {
+    written(language, module, context, translate_fields, None)
+}
+
+fn written(
+    language: Language,
+    module: &Module,
+    context: &Module,
+    translate_fields: bool,
+    shown: Option<float_text::Style>,
+) -> Result<(String, Fidelity)> {
     let mut out = Out::new(language);
+    out.float_style = shown;
     // What the sweep had to change about this file travels with it, so the
     // header says it rather than the reader discovering a renamed type.
     out.fidelity
@@ -1411,11 +1433,70 @@ fn write_in_context_with_fields(
              adds a suffix, and every use of it needs a real name"
         ));
     }
+    add_float_helper(&mut out);
     Ok((out.finish(), out.fidelity))
+}
+
+fn add_float_helper(out: &mut Out) {
+    let helper = match (out.float_shown, out.float_style) {
+        (true, Some(style)) => float_text::helper(out.language, style),
+        _ => None,
+    };
+    let Some(helper) = helper else {
+        return;
+    };
+    let guard = "\nif __name__ == \"__main__\":";
+    match out.text.find(guard) {
+        Some(at) if out.language == Language::Python => {
+            out.text.insert_str(at + 1, &format!("{helper}\n"));
+        }
+        _ => {
+            out.blank();
+            out.text.push_str(&helper);
+        }
+    }
+}
+
+fn may_be_a_number(e: &Expr) -> bool {
+    let text = |side: &Expr| matches!(side, Expr::Str(_) | Expr::Template(_));
+    match e {
+        Expr::Name(_) | Expr::Index { .. } | Expr::Field { .. } => true,
+        Expr::Call { callee, .. } => matches!(callee.as_ref(), Expr::Name(_)),
+        Expr::Binary { left, right, .. } => !text(left) && !text(right),
+        _ => false,
+    }
+}
+
+fn shown(out: &mut Out, arg: &Expr, rendered: String) -> String {
+    let ty = static_type(out, arg);
+    let untyped = ty.is_none()
+        && matches!(out.language, Language::Python | Language::Go)
+        && may_be_a_number(arg);
+    if ty != Some(Type::Float) && !untyped {
+        return rendered;
+    }
+    match (out.float_style, float_text::name(out.language)) {
+        (Some(_), Some(name)) => {
+            out.float_shown = true;
+            if out.language == Language::Go {
+                out.go_imports.extend(["math", "strconv", "strings"]);
+            }
+            match untyped && out.language == Language::Go {
+                true => format!("frShow({rendered})"),
+                false => format!("{name}({rendered})"),
+            }
+        }
+        _ => {
+            out.fidelity.printed_floats += usize::from(ty == Some(Type::Float));
+            rendered
+        }
+    }
 }
 
 struct Out {
     language: Language,
+    float_style: Option<float_text::Style>,
+    float_shown: bool,
     text: String,
     indent: usize,
     fidelity: Fidelity,
@@ -1530,6 +1611,8 @@ impl Out {
     fn new(language: Language) -> Self {
         Out {
             language,
+            float_style: None,
+            float_shown: false,
             text: String::new(),
             indent: 0,
             fidelity: Fidelity::default(),
@@ -5573,7 +5656,20 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
         Expr::Call { callee, args } => {
             if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
             {
-                count_printed_float(out, args);
+                let floats = args.iter().any(|a| match static_type(out, a) {
+                    Some(ty) => ty == Type::Float,
+                    None => may_be_a_number(a),
+                });
+                if floats && out.float_style.is_some() {
+                    let rendered = joined(args, |a| {
+                        let rendered = python_expr(out, a);
+                        shown(out, a, rendered)
+                    });
+                    return format!("print({rendered})");
+                }
+                for arg in args.iter().filter(|_| floats) {
+                    shown(out, arg, String::new());
+                }
             }
             // The canonical containment is this language's own operator.
             if let (Expr::Field { of, name }, [needle]) = (callee.as_ref(), args.as_slice()) {
@@ -12622,28 +12718,6 @@ fn callee_parts(callee: &Expr) -> (Option<&Expr>, Option<&str>) {
 }
 
 /// A module that declares its own `print` or `len` means those, not the builtin.
-fn count_printed_float(out: &mut Out, args: &[Expr]) {
-    if args
-        .iter()
-        .any(|a| static_type(out, a) == Some(Type::Float))
-    {
-        out.fidelity.printed_floats += 1;
-    }
-}
-
-pub(super) fn floats_print_alike(from: Language, to: Language) -> bool {
-    let keeps_the_point = |language| matches!(language, Language::Python | Language::Java);
-    let drops_the_point = |language| {
-        matches!(
-            language,
-            Language::TypeScript | Language::Tsx | Language::Go | Language::Rust
-        )
-    };
-    from == to
-        || (keeps_the_point(from) && keeps_the_point(to))
-        || (drops_the_point(from) && drops_the_point(to))
-}
-
 fn shadows_builtin(out: &Out, name: &str) -> bool {
     out.functions.contains_key(name) || out.declared_types.contains(name)
 }
@@ -12672,14 +12746,13 @@ fn rust_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             rust_expr(out, to)
         ),
         (None, "print", _) => {
-            count_printed_float(out, args);
             let holes = vec!["{}"; args.len()].join(" ");
-            format!(
-                "println!(\"{holes}\"{})",
-                args.iter()
-                    .map(|a| format!(", {}", rust_expr(out, a)))
-                    .collect::<String>()
-            )
+            let mut values = String::new();
+            for arg in args {
+                let rendered = rust_expr(out, arg);
+                values.push_str(&format!(", {}", shown(out, arg, rendered)));
+            }
+            format!("println!(\"{holes}\"{values})")
         }
         // A length is a `usize` here and an ordinary integer everywhere else.
         (None, "len", [x]) => format!("({}.len() as i64)", rust_expr(out, x)),
@@ -12763,8 +12836,10 @@ fn ts_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             ts_expr(out, to)
         ),
         (None, "print", _) => {
-            count_printed_float(out, args);
-            let rendered = joined(args, |a| ts_expr(out, a));
+            let rendered = joined(args, |a| {
+                let rendered = ts_expr(out, a);
+                shown(out, a, rendered)
+            });
             format!("console.log({rendered})")
         }
         // An object has no `.length`.
@@ -12830,9 +12905,11 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             go_expr(out, to)
         ),
         (None, "print", _) => {
-            count_printed_float(out, args);
             out.go_imports.insert("fmt");
-            let rendered = joined(args, |a| go_expr(out, a));
+            let rendered = joined(args, |a| {
+                let rendered = go_expr(out, a);
+                shown(out, a, rendered)
+            });
             format!("fmt.Println({rendered})")
         }
         (None, "int", [x]) => format!("int({})", go_expr(out, x)),
@@ -12923,7 +13000,9 @@ fn java_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             java_expr(out, to)
         ),
         (None, "print", _) => {
-            count_printed_float(out, args);
+            for arg in args {
+                shown(out, arg, String::new());
+            }
             // Every argument that is itself an operation takes brackets: joined
             // bare, `"diff" + " " + a - b` subtracts from a string.
             let rendered = args
@@ -12997,7 +13076,9 @@ fn zig_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         ),
         // Into a helper over stdout rather than `std.debug.print`.
         (None, "print", _) => {
-            count_printed_float(out, args);
+            for arg in args {
+                shown(out, arg, String::new());
+            }
             out.zig_helpers.insert("print");
             // A lone template arg spreads into the format string; anything else becomes one
             // hole per argument, space-separated the way every other target's print separates

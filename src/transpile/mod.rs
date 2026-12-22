@@ -1,6 +1,7 @@
 //! Rewriting a file as a different programming language.
 
 pub mod fastapi;
+mod float_text;
 pub mod ir;
 pub mod nextjs;
 mod normalize;
@@ -298,14 +299,12 @@ fn plan_impl(
     module.name = destination
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_string());
-    let (mut output, mut fidelity) = match sweep {
-        Some((context, _)) => write::write_in_context(to, &module, context)?,
-        None => write::write(to, &module)?,
-    };
-    if fidelity.printed_floats > 0 && !write::floats_print_alike(from, to) {
+    let context = sweep.map(|(context, _)| context);
+    let (mut output, mut fidelity) = write::write_from(from, to, &module, context)?;
+    if fidelity.printed_floats > 0 && !float_text::same_text(from, to) {
         fidelity.printed_differently = fidelity.printed_floats;
         fidelity.notes.push(format!(
-            "{} call(s) print a float: {from} and {to} write a whole one differently, as `3.0` \
+            "{} printed float(s): {from} and {to} write one differently, as `3.0` \
              against `3`, so that output can differ.",
             fidelity.printed_floats
         ));
@@ -583,8 +582,8 @@ fn banner(
         }
         if fidelity.printed_differently > 0 {
             out.push_str(&comment(&format!(
-                "{} call(s) print a float, which this language writes differently from the \
-                 source when the value is whole.",
+                "{} printed float(s) follow this language's form, which differs from the \
+                 source's.",
                 fidelity.printed_differently
             )));
         }

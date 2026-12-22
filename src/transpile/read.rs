@@ -3558,6 +3558,37 @@ mod python {
         }
     }
 
+    fn whole_power(cx: &Cx, node: Node<'_>) -> Option<Expr> {
+        let (base, power) = (cx.field(node, "left")?, cx.field(node, "right")?);
+        let times: usize = cx.text(power).parse().ok()?;
+        let name = cx.text(base);
+        let mut scope = node.parent();
+        while let Some(outer) = scope.filter(|s| s.kind() != "function_definition") {
+            scope = outer.parent();
+        }
+        let function = scope?;
+        let parameters = cx.field(function, "parameters")?;
+        let whole = cx.children(parameters).iter().any(|p| {
+            p.kind() == "typed_parameter"
+                && p.named_child(0).map(|n| cx.text(n)).as_deref() == Some(name.as_str())
+                && cx.field_text(*p, "type").as_deref() == Some("int")
+        });
+        let body = cx
+            .field(function, "body")
+            .map(|b| cx.text(b))
+            .unwrap_or_default();
+        let settled = base.kind() == "identifier" && whole && !assigned_in(&body, &name);
+        if !settled || power.kind() != "integer" || !(1..=16).contains(&times) {
+            return None;
+        }
+        let factor = || Expr::Name(name.clone());
+        Some((1..times).fold(factor(), |product, _| Expr::Binary {
+            op: BinaryOp::Mul,
+            left: Box::new(product),
+            right: Box::new(factor()),
+        }))
+    }
+
     fn ranged(cx: &Cx, node: Node<'_>, body: Vec<Stmt>) -> Result<Stmt, Vec<Stmt>> {
         let (Some(left), Some(right)) = (cx.field(node, "left"), cx.field(node, "right")) else {
             return Err(body);
@@ -3940,6 +3971,9 @@ mod python {
                             operand: Box::new(contains),
                         },
                     };
+                }
+                if let Some(product) = whole_power(cx, node).filter(|_| operator.trim() == "**") {
+                    return product;
                 }
                 let op = super::binary_op(&operator).map(|op| match op {
                     BinaryOp::Div => BinaryOp::TrueDiv,

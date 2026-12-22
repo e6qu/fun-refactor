@@ -135,7 +135,7 @@ impl Capability {
                 },
                 C::Translate => IndependentCheck {
                     target: "tests/translation_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go and Java programs run beside their Python, TypeScript, Go and Rust translations. Equal output is required unless the report states what it left out. Float printing, powers and other forms stay open.",
+                    scope: "Selected Python, TypeScript, Go and Java programs run beside their Python, TypeScript, Go and Rust translations. Equal output is required unless the report states what it left out. Floats inside printed containers, float powers and other forms stay open.",
                 },
                 C::CallGraph | C::EntryPoints | C::DeadCode => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
@@ -147,7 +147,7 @@ impl Capability {
                 },
                 C::Flow => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed, across calls too, or state where it stopped. Default arguments and other forms stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run on two inputs. The trace must reach each printed value that changed, across calls and default arguments too, or state where it stopped. Other forms stay open.",
                 },
                 C::Duplicates => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
