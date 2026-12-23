@@ -15,6 +15,7 @@ pub(super) struct Style {
     zero: &'static str,
     minus_zero: &'static str,
     two_digits: bool,
+    list: Option<(&'static str, &'static str, &'static str, bool)>,
 }
 
 const PYTHON_STYLE: Style = Style {
@@ -31,6 +32,7 @@ const PYTHON_STYLE: Style = Style {
     zero: "0.0",
     minus_zero: "-0.0",
     two_digits: false,
+    list: Some((", ", "True", "False", false)),
 };
 
 const SCRIPT_STYLE: Style = Style {
@@ -47,6 +49,7 @@ const SCRIPT_STYLE: Style = Style {
     zero: "0",
     minus_zero: "0",
     two_digits: false,
+    list: None,
 };
 
 const GO_STYLE: Style = Style {
@@ -63,6 +66,7 @@ const GO_STYLE: Style = Style {
     zero: "0",
     minus_zero: "-0",
     two_digits: false,
+    list: Some((" ", "true", "false", true)),
 };
 
 const JAVA_STYLE: Style = Style {
@@ -79,6 +83,7 @@ const JAVA_STYLE: Style = Style {
     zero: "0.0",
     minus_zero: "-0.0",
     two_digits: true,
+    list: None,
 };
 
 const PYTHON_HELPER: &str = include_str!("float_text/python.txt");
@@ -114,6 +119,12 @@ fn template(to: Language) -> Option<(&'static str, &'static str, &'static str)> 
         Language::Go => Some(("frShowFloat", GO_HELPER, GO_TWO_DIGITS)),
         Language::Rust => Some(("fr_show_float", RUST_HELPER, RUST_TWO_DIGITS)),
         _ => None,
+    }
+}
+
+impl Style {
+    pub(super) fn listing(self) -> Option<(&'static str, &'static str, &'static str, bool)> {
+        self.list
     }
 }
 

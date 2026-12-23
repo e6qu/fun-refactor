@@ -6,6 +6,7 @@ pub mod ir;
 pub mod nextjs;
 mod normalize;
 mod read;
+mod snippets;
 #[cfg(feature = "cli")]
 pub(crate) use read::function_at;
 pub mod routes;
@@ -301,12 +302,19 @@ fn plan_impl(
         .map(|stem| stem.to_string_lossy().to_string());
     let context = sweep.map(|(context, _)| context);
     let (mut output, mut fidelity) = write::write_from(from, to, &module, context)?;
-    if fidelity.printed_floats > 0 && !float_text::same_text(from, to) {
-        fidelity.printed_differently = fidelity.printed_floats;
+    let printed = fidelity.printed_floats + std::mem::take(&mut fidelity.printed_differently);
+    if printed > 0 && !float_text::same_text(from, to) {
+        fidelity.printed_differently = printed;
         fidelity.notes.push(format!(
-            "{} printed float(s): {from} and {to} write one differently, as `3.0` \
-             against `3`, so that output can differ.",
-            fidelity.printed_floats
+            "{printed} printed float(s) or list(s): {from} and {to} write one differently, \
+             as `3.0` against `3`, so that output can differ."
+        ));
+    }
+    if fidelity.computed_differently > 0 {
+        fidelity.notes.push(format!(
+            "{} power(s) use {to}'s own arithmetic: a float result can differ in its last \
+             digit, and a negative whole power does not carry.",
+            fidelity.computed_differently
         ));
     }
 
@@ -582,9 +590,15 @@ fn banner(
         }
         if fidelity.printed_differently > 0 {
             out.push_str(&comment(&format!(
-                "{} printed float(s) follow this language's form, which differs from the \
-                 source's.",
+                "{} printed float(s) or list(s) follow this language's form, which differs \
+                 from the source's.",
                 fidelity.printed_differently
+            )));
+        }
+        if fidelity.computed_differently > 0 {
+            out.push_str(&comment(&format!(
+                "{} power(s) use this language's own arithmetic.",
+                fidelity.computed_differently
             )));
         }
         if fidelity.imports_listed > 0 {

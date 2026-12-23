@@ -35,6 +35,10 @@ fn differences(entry: &str) -> Vec<String> {
         Some(title) => (title, true),
         None => (title, false),
     };
+    let (title, stated) = match title.strip_suffix(" | stated") {
+        Some(title) => (title, true),
+        None => (title, false),
+    };
     let (pair, what) = title.split_once(": ").unwrap();
     let (from, targets) = pair.split_once(" -> ").unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -78,6 +82,13 @@ fn differences(entry: &str) -> Vec<String> {
         };
         let count = |field: &str| answer[field].as_u64().unwrap();
         let carried = count("carried_verbatim") + count("printed_differently");
+        let computed = count("computed_differently");
+        if stated != (computed > 0) {
+            failures.push(format!(
+                "{case}: {computed} power(s) reported as the target's own arithmetic"
+            ));
+            continue;
+        }
         let notes = answer["notes"].as_array().unwrap();
         if may_stop && carried > 0 {
             continue;

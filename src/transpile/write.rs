@@ -2,6 +2,7 @@
 
 use super::float_text;
 use super::ir::*;
+use super::snippets;
 use crate::lang::Language;
 use anyhow::{bail, Result};
 use std::collections::BTreeMap;
@@ -1467,8 +1468,72 @@ fn may_be_a_number(e: &Expr) -> bool {
     }
 }
 
+fn listed(out: &mut Out, inner: &Type, rendered: &str) -> Option<String> {
+    let (between, yes, no, texts) = out.float_style?.listing()?;
+    let float = float_text::name(out.language)?;
+    let script = matches!(out.language, Language::TypeScript | Language::Tsx);
+    let item = match (out.language, inner) {
+        (Language::Python, Type::Float) => format!("str({float}(float(item)))"),
+        (Language::Rust, Type::Float) => format!("{float}(*item)"),
+        (_, Type::Float) => format!("{float}(item)"),
+        (Language::Python, Type::Int) => "str(item)".to_string(),
+        (Language::Go, Type::Int) => "fmt.Sprint(item)".to_string(),
+        (Language::Rust, Type::Int) => "item.to_string()".to_string(),
+        (_, Type::Int) if script => "String(item)".to_string(),
+        (Language::Python, Type::Bool) => format!("(\"{yes}\" if item else \"{no}\")"),
+        (Language::Go, Type::Bool) => {
+            format!("map[bool]string{{true: \"{yes}\", false: \"{no}\"}}[item]")
+        }
+        (Language::Rust, Type::Bool) => {
+            format!("(if *item {{ \"{yes}\" }} else {{ \"{no}\" }}).to_string()")
+        }
+        (_, Type::Bool) if script => format!("(item ? \"{yes}\" : \"{no}\")"),
+        (Language::Rust, Type::String) if texts => "item.to_string()".to_string(),
+        (_, Type::String) if texts => "item".to_string(),
+        _ => return None,
+    };
+    let text = snippets::list(out.language, rendered, &item, between)?;
+    out.float_shown |= *inner == Type::Float;
+    if out.language == Language::Go {
+        out.go_imports.extend(["fmt", "strings"]);
+        if *inner == Type::Float {
+            out.go_imports.extend(["math", "strconv"]);
+        }
+    }
+    Some(text)
+}
+
+fn holds_many(ty: &Option<Type>) -> bool {
+    matches!(
+        ty,
+        Some(Type::List(_) | Type::Set(_) | Type::Map(_, _) | Type::Tuple(_))
+    )
+}
+
+fn powered(out: &mut Out, name: &str, base: &str, power: &str) -> Option<String> {
+    out.fidelity.computed_differently += usize::from(out.language != Language::Python);
+    if out.language == Language::Zig {
+        out.zig_helpers.insert("power");
+    }
+    if name == snippets::WHOLE_POWER {
+        return snippets::whole_power(out.language, base, power);
+    }
+    if out.language == Language::Go {
+        out.go_imports.insert("math");
+    }
+    snippets::power(out.language, base, power)
+}
+
 fn shown(out: &mut Out, arg: &Expr, rendered: String) -> String {
     let ty = static_type(out, arg);
+    if holds_many(&ty) {
+        let text = match &ty {
+            Some(Type::List(inner)) => listed(out, inner, &rendered),
+            _ => None,
+        };
+        out.fidelity.printed_differently += usize::from(text.is_none());
+        return text.unwrap_or(rendered);
+    }
     let untyped = ty.is_none()
         && matches!(out.language, Language::Python | Language::Go)
         && may_be_a_number(arg);
@@ -5529,6 +5594,8 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
         // `+` with a string on either side is concatenation, and the whole of it is a string
         // however the other side is typed.
         Expr::Call { callee, args } => match (callee.as_ref(), args.len()) {
+            (Expr::Name(name), 2) if name == snippets::POWER => Some(Type::Float),
+            (Expr::Name(name), 2) if name == snippets::WHOLE_POWER => Some(Type::Int),
             (Expr::Name(name), 1) if name == "len" => Some(Type::Int),
             (Expr::Name(name), 1) if name == "str" => Some(Type::String),
             (Expr::Name(name), 1) if name == "int" => Some(Type::Int),
@@ -5657,7 +5724,7 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
             {
                 let floats = args.iter().any(|a| match static_type(out, a) {
-                    Some(ty) => ty == Type::Float,
+                    Some(ty) => ty == Type::Float || holds_many(&Some(ty)),
                     None => may_be_a_number(a),
                 });
                 if floats && out.float_style.is_some() {
@@ -5687,8 +5754,11 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
                     return format!("int({})", python_expr(out, &x.clone()));
                 }
             }
-            // The unsigned right shift, through the 64-bit unsigned view.
             if let (Expr::Name(name), [x, n]) = (callee.as_ref(), args.as_slice()) {
+                if name == snippets::POWER || name == snippets::WHOLE_POWER {
+                    let (base, power) = (python_expr(out, x), python_expr(out, n));
+                    return powered(out, name, &base, &power).unwrap_or_default();
+                }
                 if name == "ushr" {
                     return format!(
                         "((({}) & 0xFFFFFFFFFFFFFFFF) >> ({}))",
@@ -12729,6 +12799,10 @@ fn rust_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         return None;
     }
     Some(match (receiver, name, args) {
+        (None, snippets::POWER | snippets::WHOLE_POWER, [x, n]) => {
+            let (base, power) = (rust_expr(out, x), rust_expr(out, n));
+            powered(out, name, &base, &power)?
+        }
         // The unsigned right shift, spelled through the unsigned view.
         (None, "ushr", [x, n]) => format!(
             "((({}) as u64) >> ({})) as i64",
@@ -12746,12 +12820,19 @@ fn rust_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             rust_expr(out, to)
         ),
         (None, "print", _) => {
-            let holes = vec!["{}"; args.len()].join(" ");
             let mut values = String::new();
+            let mut holes = Vec::new();
             for arg in args {
                 let rendered = rust_expr(out, arg);
-                values.push_str(&format!(", {}", shown(out, arg, rendered)));
+                let text = shown(out, arg, rendered.clone());
+                let plain = text != rendered || !holds_many(&static_type(out, arg));
+                holes.push(match plain {
+                    true => "{}",
+                    false => "{:?}",
+                });
+                values.push_str(&format!(", {text}"));
             }
+            let holes = holes.join(" ");
             format!("println!(\"{holes}\"{values})")
         }
         // A length is a `usize` here and an ordinary integer everywhere else.
@@ -12827,6 +12908,10 @@ fn ts_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         return None;
     }
     Some(match (receiver, name, args) {
+        (None, snippets::POWER | snippets::WHOLE_POWER, [x, n]) => {
+            let (base, power) = (ts_expr(out, x), ts_expr(out, n));
+            powered(out, name, &base, &power)?
+        }
         // The unsigned right shift; the operator here is 32-bit.
         (None, "ushr", [x, n]) => format!("({}) >>> ({})", ts_expr(out, x), ts_expr(out, n)),
         (None, "slice", [of, from, to]) => format!(
@@ -12892,6 +12977,10 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         return None;
     }
     Some(match (receiver, name, args) {
+        (None, snippets::POWER | snippets::WHOLE_POWER, [x, n]) => {
+            let (base, power) = (go_expr(out, x), go_expr(out, n));
+            powered(out, name, &base, &power)?
+        }
         // The unsigned right shift, spelled through the unsigned view.
         (None, "ushr", [x, n]) => format!(
             "int64(uint64({}) >> uint({}))",
@@ -12982,6 +13071,10 @@ fn java_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         return None;
     }
     Some(match (receiver, name, args) {
+        (None, snippets::POWER | snippets::WHOLE_POWER, [x, n]) => {
+            let (base, power) = (java_expr(out, x), java_expr(out, n));
+            powered(out, name, &base, &power)?
+        }
         // `xs.sort()` sorts in place by natural order.
         (Some(of), "sort", []) => {
             format!(
@@ -13062,6 +13155,16 @@ fn zig_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         return None;
     }
     Some(match (receiver, name, args) {
+        (None, snippets::POWER | snippets::WHOLE_POWER, [x, n]) => {
+            let mut side = |e: &Expr| match (name, static_type(out, e), e) {
+                (snippets::POWER, Some(Type::Int), Expr::Name(_)) => {
+                    format!("@as(f64, @floatFromInt({}))", zig_expr(out, e))
+                }
+                _ => zig_expr(out, e),
+            };
+            let (base, power) = (side(x), side(n));
+            powered(out, name, &base, &power)?
+        }
         // The unsigned right shift, spelled through the unsigned view.
         (None, "ushr", [x, n]) => format!(
             "@as(i64, @bitCast(@as(u64, @bitCast({})) >> @as(u6, @intCast({}))))",

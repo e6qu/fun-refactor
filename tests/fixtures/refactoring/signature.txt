@@ -133,13 +133,74 @@ func <|sub|>(a int, b int) int {
 func main() {
 	fmt.Println(sub(5, 2), sub(1, 7))
 }
-##### refuse | go: swap parameters that share a type | move:0:1
+##### keep | go: swap parameters that share a type | move:0:1
 package main
 
 import "fmt"
 
 func <|sub|>(a, b int) int {
 	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2))
+}
+##### keep | go: drop one of the parameters that share a type | remove:1
+package main
+
+import "fmt"
+
+func <|first|>(a, b int, label string) int {
+	fmt.Println(label)
+	return a
+}
+
+func main() {
+	fmt.Println(first(1, 2, "x"), first(3, 4, "y"))
+}
+##### keep | go: add between parameters that share a type | add:1:label string:"x"
+package main
+
+import "fmt"
+
+func <|sub|>(a, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2), sub(1, 7))
+}
+##### keep | go: move across parameters that share a type | move:0:2
+package main
+
+import "fmt"
+
+func <|show|>(a, b int, label string) string {
+	return fmt.Sprint(label, a-b)
+}
+
+func main() {
+	fmt.Println(show(5, 2, "x"), show(1, 7, "y"))
+}
+##### refuse | go: drop a shared-type parameter the body reads | remove:1
+package main
+
+import "fmt"
+
+func <|sub|>(a, b int) int {
+	return a - b
+}
+
+func main() {
+	fmt.Println(sub(5, 2))
+}
+##### refuse | go: swap shared-type parameters beside a rest parameter | move:0:1
+package main
+
+import "fmt"
+
+func <|sub|>(a, b int, rest ...int) int {
+	return a - b + len(rest)
 }
 
 func main() {

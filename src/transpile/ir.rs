@@ -754,10 +754,12 @@ pub struct Fidelity {
     /// Signatures whose *types* carried but whose calling convention did not: a keyword-only
     /// marker, `*args` or `**kwargs` with no counterpart in the target.
     pub signatures_with_changed_calls: usize,
-    /// Printed floats this target writes its own way, with no helper for the source's.
+    /// Printed floats this target writes its own way.
     pub printed_floats: usize,
-    /// Those floats, where the target's way differs from the source's.
+    /// Printed floats and lists whose form here differs from the source's.
     pub printed_differently: usize,
+    /// Powers left to the target's own arithmetic, which can round another way.
+    pub computed_differently: usize,
     /// One line per thing that did not translate, with where it was.
     pub notes: Vec<String>,
 }
@@ -765,7 +767,8 @@ pub struct Fidelity {
 impl Fidelity {
     /// Did everything cross with a defined lowering?
     pub fn is_complete(&self) -> bool {
-        self.translated() > 0 && self.carried_verbatim == 0 && self.printed_differently == 0
+        let differs = self.printed_differently + self.computed_differently;
+        self.translated() > 0 && self.carried_verbatim == 0 && differs == 0
     }
 
     /// How many declarations came across at all.

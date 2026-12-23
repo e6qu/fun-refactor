@@ -135,7 +135,7 @@ impl Capability {
                 },
                 C::Translate => IndependentCheck {
                     target: "tests/translation_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go and Java programs run beside their Python, TypeScript, Go and Rust translations. Equal output is required unless the report states what it left out. Floats inside printed containers, float powers and other forms stay open.",
+                    scope: "Selected Python, TypeScript, Go and Java programs run beside their Python, TypeScript, Go and Rust translations. Equal output is required unless the report states what it left out. The report must count a power the target computes its own way. Printed sets and maps and other forms stay open.",
                 },
                 C::CallGraph | C::EntryPoints | C::DeadCode => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
