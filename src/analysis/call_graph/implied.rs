@@ -1,0 +1,385 @@
+use super::{is_plain_name, named_children, text, Family, FunctionValueBinding};
+use crate::index::Index;
+use crate::model::{Symbol, SymbolId, SymbolKind};
+use std::collections::HashMap;
+use std::path::Path;
+use tree_sitter::Node;
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Passed {
+    pub(super) callee_offset: usize,
+    pub(super) position: usize,
+    pub(super) value_offset: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Implied {
+    pub(super) offset: usize,
+    pub(super) owner: String,
+    pub(super) method: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Wrapped {
+    pub(super) name_offset: usize,
+    pub(super) wrapper_offset: usize,
+}
+
+fn leaf<'t>(node: Node<'t>, source: &str) -> Option<Node<'t>> {
+    let mut node = node;
+    while node.child_count() == 1 {
+        node = node.child(0)?;
+    }
+    (node.child_count() == 0 && is_plain_name(text(node, source))).then_some(node)
+}
+
+fn field<'t>(node: Node<'t>, names: &[&str]) -> Option<Node<'t>> {
+    names.iter().find_map(|name| node.child_by_field_name(name))
+}
+
+pub(super) fn collect_table(node: Node, source: &str, out: &mut Vec<FunctionValueBinding>) {
+    const HOLDERS: [&str; 8] = [
+        "assignment",
+        "variable_declarator",
+        "var_spec",
+        "short_var_declaration",
+        "let_declaration",
+        "const_item",
+        "static_item",
+        "const_spec",
+    ];
+    const TABLES: [&str; 7] = [
+        "dictionary",
+        "list",
+        "tuple",
+        "object",
+        "array",
+        "literal_value",
+        "array_expression",
+    ];
+    if !HOLDERS.contains(&node.kind()) {
+        return;
+    }
+    let name = field(node, &["name", "left", "pattern"]).and_then(|name| leaf(name, source));
+    let (Some(name), Some(mut table)) = (name, field(node, &["value", "right"])) else {
+        return;
+    };
+    if table.kind() == "expression_list" && table.named_child_count() == 1 {
+        table = table.named_child(0).expect("one child");
+    }
+    if table.kind() == "composite_literal" {
+        match table.child_by_field_name("body") {
+            Some(body) => table = body,
+            None => return,
+        }
+    }
+    if !TABLES.contains(&table.kind()) {
+        return;
+    }
+    for element in named_children(table) {
+        let value = match element.kind() {
+            "pair" => element.child_by_field_name("value"),
+            "keyed_element" => named_children(element).into_iter().last(),
+            _ => Some(element),
+        };
+        if let Some(value) = value.and_then(|value| leaf(value, source)) {
+            out.push(FunctionValueBinding {
+                name: text(name, source).to_string(),
+                name_offset: name.start_byte(),
+                value_offset: value.start_byte(),
+                owner: None,
+            });
+        }
+    }
+}
+
+fn called_name<'t>(function: Node<'t>, source: &str) -> Option<Node<'t>> {
+    if let Some(name) = leaf(function, source) {
+        return Some(name);
+    }
+    let last = named_children(function).into_iter().last()?;
+    (last.child_count() == 0 && is_plain_name(text(last, source))).then_some(last)
+}
+
+pub(super) fn collect_passed(
+    node: Node,
+    source: &str,
+    passed: &mut Vec<Passed>,
+    wrapped: &mut Vec<Wrapped>,
+) {
+    if node.kind() == "decorated_definition" {
+        let name = node
+            .child_by_field_name("definition")
+            .and_then(|definition| definition.child_by_field_name("name"));
+        let Some(name) = name else {
+            return;
+        };
+        let decorators = named_children(node)
+            .into_iter()
+            .filter(|child| child.kind() == "decorator");
+        for wrapper in decorators.filter_map(|decorator| leaf(decorator.named_child(0)?, source)) {
+            passed.push(Passed {
+                callee_offset: wrapper.start_byte(),
+                position: 0,
+                value_offset: name.start_byte(),
+            });
+            wrapped.push(Wrapped {
+                name_offset: name.start_byte(),
+                wrapper_offset: wrapper.start_byte(),
+            });
+        }
+        return;
+    }
+    if !matches!(
+        node.kind(),
+        "call" | "call_expression" | "method_invocation"
+    ) {
+        return;
+    }
+    let callee = match field(node, &["function"]) {
+        Some(function) => called_name(function, source),
+        None => node.child_by_field_name("name"),
+    };
+    let (Some(callee), Some(arguments)) = (callee, node.child_by_field_name("arguments")) else {
+        return;
+    };
+    let arguments = named_children(arguments)
+        .into_iter()
+        .filter(|argument| !argument.kind().contains("comment"));
+    for (position, argument) in arguments.enumerate() {
+        if let Some(value) = leaf(argument, source) {
+            passed.push(Passed {
+                callee_offset: callee.start_byte(),
+                position,
+                value_offset: value.start_byte(),
+            });
+        }
+    }
+}
+
+fn made(node: Node, family: Family, source: &str) -> Option<String> {
+    let mut node = node;
+    while node.kind() == "parenthesized_expression" && node.named_child_count() == 1 {
+        node = node.named_child(0)?;
+    }
+    let name = match (family, node.kind()) {
+        (Family::Python | Family::Rust, "call" | "call_expression") => {
+            leaf(node.child_by_field_name("function")?, source)?
+        }
+        (Family::Rust, "struct_expression") => leaf(node.child_by_field_name("name")?, source)?,
+        (Family::Rust, "identifier") => node,
+        (Family::Java, "object_creation_expression") => {
+            leaf(node.child_by_field_name("type")?, source)?
+        }
+        _ => return None,
+    };
+    let name = text(name, source);
+    name.starts_with(|first: char| first.is_uppercase())
+        .then(|| name.to_string())
+}
+
+fn python_operator(operator: &str) -> Option<&'static str> {
+    Some(match operator {
+        "+" => "__add__",
+        "-" => "__sub__",
+        "*" => "__mul__",
+        "/" => "__truediv__",
+        "//" => "__floordiv__",
+        "%" => "__mod__",
+        "**" => "__pow__",
+        "@" => "__matmul__",
+        "&" => "__and__",
+        "|" => "__or__",
+        "^" => "__xor__",
+        "<<" => "__lshift__",
+        ">>" => "__rshift__",
+        "==" => "__eq__",
+        "!=" => "__ne__",
+        "<" => "__lt__",
+        "<=" => "__le__",
+        ">" => "__gt__",
+        ">=" => "__ge__",
+        _ => return None,
+    })
+}
+
+fn python_builtin(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "len" => "__len__",
+        "str" => "__str__",
+        "repr" => "__repr__",
+        "iter" => "__iter__",
+        "next" => "__next__",
+        "bool" => "__bool__",
+        "hash" => "__hash__",
+        "abs" => "__abs__",
+        "int" => "__int__",
+        "float" => "__float__",
+        _ => return None,
+    })
+}
+
+fn rust_operator(operator: &str) -> Option<&'static str> {
+    Some(match operator {
+        "+" => "add",
+        "-" => "sub",
+        "*" => "mul",
+        "/" => "div",
+        "%" => "rem",
+        "==" | "!=" => "eq",
+        "<" | "<=" | ">" | ">=" => "partial_cmp",
+        _ => return None,
+    })
+}
+
+fn operator<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+    let named = node.child_by_field_name("operator");
+    let between = || (0..node.child_count()).filter_map(|at| node.child(at));
+    let found = named.or_else(|| between().find(|child| !child.is_named()))?;
+    Some(text(found, source).trim())
+}
+
+pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mut Vec<Implied>) {
+    let mut push = |at: Node, owner: Option<String>, method: Option<&'static str>| {
+        if let (Some(owner), Some(method)) = (owner, method) {
+            out.push(Implied {
+                offset: at.start_byte(),
+                owner,
+                method,
+            });
+        }
+    };
+    let left = field(node, &["left"]);
+    let made_left = || left.and_then(|left| made(left, family, source));
+    match (family, node.kind()) {
+        (Family::Python, "call") => {
+            let Some(function) = node.child_by_field_name("function") else {
+                return;
+            };
+            push(function, made(node, family, source), Some("__init__"));
+            let first = node
+                .child_by_field_name("arguments")
+                .and_then(|arguments| arguments.named_child(0));
+            let owner = first.and_then(|first| made(first, family, source));
+            push(function, owner, python_builtin(text(function, source)));
+        }
+        (Family::Python, "binary_operator" | "comparison_operator") => {
+            let method = operator(node, source).and_then(python_operator);
+            let first = left.or_else(|| node.named_child(0));
+            push(
+                node,
+                first.and_then(|first| made(first, family, source)),
+                method,
+            );
+        }
+        (Family::Python, "with_item") => {
+            let Some(mut value) = node.child_by_field_name("value") else {
+                return;
+            };
+            if value.kind() == "as_pattern" {
+                value = value.named_child(0).unwrap_or(value);
+            }
+            let owner = made(value, family, source);
+            push(value, owner.clone(), Some("__enter__"));
+            push(value, owner, Some("__exit__"));
+        }
+        (Family::Rust, "binary_expression") => {
+            let method = operator(node, source).and_then(rust_operator);
+            push(node, made_left(), method);
+        }
+        (Family::Rust, "call_expression") => {
+            let Some(function) = node.child_by_field_name("function") else {
+                return;
+            };
+            let shows = function.kind() == "field_expression"
+                && field(function, &["field"]).map(|name| text(name, source)) == Some("to_string");
+            let owner = field(function, &["value"]).and_then(|value| made(value, family, source));
+            push(function, owner, shows.then_some("fmt"));
+        }
+        (Family::Rust, "let_declaration") => {
+            let owner = field(node, &["value"]).and_then(|value| made(value, family, source));
+            push(node, owner, Some("drop"));
+        }
+        (Family::Java, "binary_expression") => {
+            let joins = operator(node, source) == Some("+");
+            let sides = [left, field(node, &["right"])];
+            let text_side = sides
+                .iter()
+                .flatten()
+                .any(|side| side.kind() == "string_literal");
+            let owner = sides
+                .iter()
+                .flatten()
+                .find_map(|side| made(*side, family, source));
+            push(node, owner, (joins && text_side).then_some("toString"));
+        }
+        _ => {}
+    }
+}
+
+pub(super) struct Places {
+    spans: Vec<(usize, usize, SymbolId)>,
+}
+
+impl Places {
+    pub(super) fn of(index: &Index, path: &Path) -> Self {
+        let mut spans = Vec::new();
+        if let Some(info) = index.file(path) {
+            let references = info.references.iter().map(|at| &index.references[*at]);
+            for reference in references {
+                if let Some(target) = reference.target {
+                    spans.push((reference.span.start, reference.span.end, target));
+                }
+            }
+            for symbol in info.symbols.iter().filter_map(|id| index.symbol(*id)) {
+                spans.push((symbol.name_span.start, symbol.name_span.end, symbol.id));
+            }
+        }
+        spans.sort_by_key(|span| span.0);
+        Places { spans }
+    }
+
+    pub(super) fn at<'i>(&self, index: &'i Index, offset: usize) -> Option<&'i Symbol> {
+        let upto = self.spans.partition_point(|span| span.0 <= offset);
+        let mut near = self.spans[..upto].iter().rev().take(8);
+        let found = near.find(|span| offset < span.1)?;
+        index.symbol(found.2)
+    }
+}
+
+pub(super) fn parameters(index: &Index, path: &Path) -> HashMap<SymbolId, Vec<SymbolId>> {
+    let mut owned: HashMap<SymbolId, Vec<SymbolId>> = HashMap::new();
+    let Some(info) = index.file(path) else {
+        return owned;
+    };
+    let symbols: Vec<&Symbol> = info
+        .symbols
+        .iter()
+        .filter_map(|id| index.symbol(*id))
+        .collect();
+    let mut callables: Vec<&Symbol> = symbols
+        .iter()
+        .copied()
+        .filter(|symbol| symbol.kind.is_callable())
+        .collect();
+    callables.sort_by_key(|symbol| symbol.full_span.start);
+    let mut named: Vec<&Symbol> = symbols
+        .iter()
+        .copied()
+        .filter(|symbol| symbol.kind == SymbolKind::Parameter)
+        .filter(|symbol| !matches!(symbol.name.as_str(), "self" | "cls" | "this"))
+        .collect();
+    named.sort_by_key(|symbol| symbol.name_span.start);
+    for parameter in named {
+        let at = parameter.name_span.start;
+        let upto = callables.partition_point(|callable| callable.full_span.start <= at);
+        let owner = callables[..upto]
+            .iter()
+            .rev()
+            .find(|callable| callable.full_span.contains_offset(at));
+        if let Some(owner) = owner {
+            owned.entry(owner.id).or_default().push(parameter.id);
+        }
+    }
+    owned
+}
