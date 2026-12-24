@@ -3558,35 +3558,63 @@ mod python {
         }
     }
 
-    fn whole_power(cx: &Cx, node: Node<'_>) -> Option<Expr> {
+    fn number_kind(cx: &Cx, function: Node<'_>, node: Node<'_>) -> Option<Type> {
+        match node.kind() {
+            "integer" => return Some(Type::Int),
+            "float" => return Some(Type::Float),
+            "identifier" => {}
+            _ => return None,
+        }
+        let name = cx.text(node);
+        let body = cx
+            .field(function, "body")
+            .map(|b| cx.text(b))
+            .unwrap_or_default();
+        if assigned_in(&body, &name) {
+            return None;
+        }
+        let parameters = cx.field(function, "parameters")?;
+        cx.children(parameters).iter().find_map(|p| {
+            let named = p.kind() == "typed_parameter"
+                && p.named_child(0).map(|n| cx.text(n)).as_deref() == Some(name.as_str());
+            match (named, cx.field_text(*p, "type").as_deref()) {
+                (true, Some("int")) => Some(Type::Int),
+                (true, Some("float")) => Some(Type::Float),
+                _ => None,
+            }
+        })
+    }
+
+    fn power(cx: &Cx, node: Node<'_>) -> Option<Expr> {
         let (base, power) = (cx.field(node, "left")?, cx.field(node, "right")?);
-        let times: usize = cx.text(power).parse().ok()?;
-        let name = cx.text(base);
         let mut scope = node.parent();
         while let Some(outer) = scope.filter(|s| s.kind() != "function_definition") {
             scope = outer.parent();
         }
         let function = scope?;
-        let parameters = cx.field(function, "parameters")?;
-        let whole = cx.children(parameters).iter().any(|p| {
-            p.kind() == "typed_parameter"
-                && p.named_child(0).map(|n| cx.text(n)).as_deref() == Some(name.as_str())
-                && cx.field_text(*p, "type").as_deref() == Some("int")
-        });
-        let body = cx
-            .field(function, "body")
-            .map(|b| cx.text(b))
-            .unwrap_or_default();
-        let settled = base.kind() == "identifier" && whole && !assigned_in(&body, &name);
-        if !settled || power.kind() != "integer" || !(1..=16).contains(&times) {
-            return None;
+        let kinds = (
+            number_kind(cx, function, base)?,
+            number_kind(cx, function, power)?,
+        );
+        let whole = kinds == (Type::Int, Type::Int);
+        let times = cx.text(power).parse::<usize>().ok();
+        let times = times.filter(|times| whole && (1..=16).contains(times));
+        if let (Some(times), "identifier") = (times, base.kind()) {
+            let factor = || Expr::Name(cx.text(base));
+            return Some((1..times).fold(factor(), |product, _| Expr::Binary {
+                op: BinaryOp::Mul,
+                left: Box::new(product),
+                right: Box::new(factor()),
+            }));
         }
-        let factor = || Expr::Name(name.clone());
-        Some((1..times).fold(factor(), |product, _| Expr::Binary {
-            op: BinaryOp::Mul,
-            left: Box::new(product),
-            right: Box::new(factor()),
-        }))
+        let callee = match whole {
+            true => crate::transpile::snippets::WHOLE_POWER,
+            false => crate::transpile::snippets::POWER,
+        };
+        Some(Expr::Call {
+            callee: Box::new(Expr::Name(callee.to_string())),
+            args: vec![expr(cx, base), expr(cx, power)],
+        })
     }
 
     fn ranged(cx: &Cx, node: Node<'_>, body: Vec<Stmt>) -> Result<Stmt, Vec<Stmt>> {
@@ -3972,7 +4000,7 @@ mod python {
                         },
                     };
                 }
-                if let Some(product) = whole_power(cx, node).filter(|_| operator.trim() == "**") {
+                if let Some(product) = power(cx, node).filter(|_| operator.trim() == "**") {
                     return product;
                 }
                 let op = super::binary_op(&operator).map(|op| match op {

@@ -3092,6 +3092,7 @@ fn present_translation(
         "signatures_with_foreign_types": fidelity.signatures_with_foreign_types,
         "carried_verbatim": fidelity.carried_verbatim,
         "printed_differently": fidelity.printed_differently,
+        "computed_differently": fidelity.computed_differently,
         "notes": fidelity.notes,
         "files_changed": outcomes.len(),
         "applied": write,

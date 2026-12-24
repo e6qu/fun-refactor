@@ -625,7 +625,7 @@ Calls, property access, indexing and other expressions with unchecked evaluation
 Retained arguments keep their order and source bytes. Shell substitutions with effects also refuse.
 Python keyword arguments follow their parameter names. A partially omitted moved range refuses rather than changing default bindings.
 An index never counts `self`. A method call counts when the receiver's type is known.
-Go parameters that share one type, as in `a, b int`, refuse.
+Go parameters that share one type, as in `a, b int`, come out with one type each.
 See [refactoring coverage](docs/refactoring-coverage.md) for checks and remaining limits.
 
 ### `fr move`
@@ -1060,12 +1060,17 @@ Two different promises share this command.
   this goes through is documented in [IR.md](IR.md).
 
 A Python `range` loop with plain bounds becomes a counted loop. So does a TypeScript loop that steps by one.
-A power of an `int` parameter by a literal from 1 to 16 becomes multiplication. Other powers stay untranslated.
+A power of an `int` parameter by a literal from 1 to 16 becomes multiplication.
+A Python power of numbers or typed number parameters otherwise uses the target's own power arithmetic.
+The report counts each such power in `computed_differently` and does not call that result complete.
+A float power can differ in its last digit, and a negative whole power does not carry. Other powers stay untranslated.
 Languages write a printed float differently: Python prints `3.0` where Go prints `3`.
 A translation prints such a float through a helper that keeps the source's form.
 That holds from Python, TypeScript, Go and Java into Python, TypeScript, Go and Rust.
 Elsewhere the report counts the print in `printed_differently` and does not call that result complete.
-A float inside a printed list keeps the target's form. TypeScript and Rust targets reformat only arguments of a known type.
+A printed list of numbers or truth values from Python or Go keeps the source's form too. So does a Go list of text.
+The report counts any other printed list, set, map or tuple in `printed_differently`.
+TypeScript and Rust targets reformat only arguments of a known type.
 
 `--out` chooses the destination and `--force` overwrites. The original always
 stays: nobody can read a deleted input back out of the diff.

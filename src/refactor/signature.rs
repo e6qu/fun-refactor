@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
+mod grouped;
 mod python;
 mod safety;
 
@@ -355,11 +356,20 @@ pub fn change(index: &Index, symbol: SymbolId, change: Change) -> Result<Signatu
                     } else {
                         None
                     };
-                let param_spans = python.as_ref().map_or_else(
-                    || without_receiver(m.language, m.kind, &source, list_items(params)),
-                    |signature| signature.spans(),
-                );
-                safety::parameters(params, &source, m.language, &param_spans, &change)?;
+                let shared = match m.language {
+                    Language::Go => grouped::named(params, &source),
+                    _ => None,
+                };
+                let param_spans = match (&shared, &python) {
+                    (Some(named), _) => named.iter().map(|p| p.name).collect(),
+                    (None, Some(signature)) => signature.spans(),
+                    (None, None) => {
+                        without_receiver(m.language, m.kind, &source, list_items(params))
+                    }
+                };
+                if shared.is_none() {
+                    safety::parameters(params, &source, m.language, &param_spans, &change)?;
+                }
                 still_read(index, m, &param_spans, &change)?;
                 already_declared(&source, &param_spans, &change, m.language)?;
                 if let Change::Add { declaration, .. } = &change {
@@ -394,6 +404,19 @@ pub fn change(index: &Index, symbol: SymbolId, change: Change) -> Result<Signatu
                         &change,
                     )?;
                     python_signature = Some(signature);
+                } else if let Some(named) = &shared {
+                    let text =
+                        grouped::rewritten(named, &change).ok_or_else(|| Refusal::Declined {
+                            detail: format!(
+                                "this change names a position outside the declaration's {} \
+                                 parameter(s), counted from 0",
+                                named.len()
+                            ),
+                        })?;
+                    edits.add(
+                        m.file.to_path_buf(),
+                        Edit::new(Span::from(params), text, "write each parameter's type"),
+                    );
                 } else {
                     apply_change(
                         &mut edits,

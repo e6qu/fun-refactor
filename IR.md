@@ -301,7 +301,8 @@ stops being one.
 | `carried_verbatim` | Statements and expressions with no counterpart |
 | `imports_listed` | Imports listed rather than translated |
 | `printed_floats` | Printed floats the target writes its own way. Where a helper keeps the source's form, the float is not counted |
-| `printed_differently` | Those floats, where the target's form differs from the source's: `3.0` against `3` |
+| `printed_differently` | Printed floats and lists whose form in the target differs from the source's: `3.0` against `3` |
+| `computed_differently` | Powers left to the target's own arithmetic. A float result can differ in its last digit |
 | `notes` | One line per thing that did not translate, with where it was |
 
 `is_complete()` asks two questions: did anything cross at all, and did anything
