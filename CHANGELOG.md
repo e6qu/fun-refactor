@@ -4,6 +4,14 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.118.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.117.0...fun-refactor-v0.118.0) (2026-12-24)
+
+
+### Features
+
+* follow calls through arguments, tables, decorators and operator methods ([#706](https://github.com/e6qu/fun-refactor/issues/706)) ([874d25c](https://github.com/e6qu/fun-refactor/commit/874d25c9a6c926e1145ff07bcc953508b6663db8))
+* print lists in the source's form, translate more powers and change Go shared-type parameters ([#704](https://github.com/e6qu/fun-refactor/issues/704)) ([37b240a](https://github.com/e6qu/fun-refactor/commit/37b240a297c62e3fbd378899bc2b56669c032960))
+
 ## [0.117.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.116.0...fun-refactor-v0.117.0) (2026-12-22)
 
 
