@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
 #[cfg(any(feature = "cli", feature = "wasm"))]
+mod implied;
 mod report;
 
 /// A call edge between two functions.
@@ -38,6 +39,7 @@ pub enum EdgeOrigin {
     /// elsewhere, `(h.run)()`.
     FunctionValue,
     FunctionReference,
+    Implied,
 }
 
 impl EdgeOrigin {
@@ -47,6 +49,7 @@ impl EdgeOrigin {
             EdgeOrigin::Hierarchy(basis) => basis.as_str(),
             EdgeOrigin::FunctionValue => "function-value",
             EdgeOrigin::FunctionReference => "function-reference",
+            EdgeOrigin::Implied => "implied",
         }
     }
 
@@ -163,7 +166,7 @@ impl CallGraph {
     #[cfg(feature = "cli")]
     pub fn build_cached(index: &Index, cache: &crate::cache::Cache) -> Self {
         crate::capabilities::record_workspace(crate::capabilities::Capability::CallGraph, index);
-        if let Some(key) = index.workspace_cache_key("call-graph-v2") {
+        if let Some(key) = index.workspace_cache_key("call-graph-v3") {
             if let Some(snapshot) = cache.get_analysis::<CallGraphSnapshot>(&key) {
                 if let Some(graph) = Self::from_snapshot(index, snapshot) {
                     return graph;
@@ -345,6 +348,7 @@ impl CallGraph {
 
         cg.add_function_value_edges(index, hierarchy, &mut edges);
         cg.add_function_reference_edges(index, &mut edges);
+        cg.add_implied_edges(index, hierarchy, &mut edges);
         cg.add_dispatch_edges(index, hierarchy, &mut seen_sites, &mut edges);
         cg
     }
@@ -383,7 +387,8 @@ impl CallGraph {
         hierarchy: &Hierarchy,
         edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
     ) {
-        if hierarchy.function_values.is_empty() && hierarchy.function_returns.is_empty() {
+        let bound = hierarchy.function_values.is_empty() && hierarchy.passed.is_empty();
+        if bound && hierarchy.function_returns.is_empty() {
             return;
         }
 
@@ -416,6 +421,33 @@ impl CallGraph {
                         .next()
                 {
                     aliases.extend(bound.into_iter().map(|bound| (bound, source.clone())));
+                }
+            }
+        }
+        let mut owned: HashMap<PathBuf, HashMap<SymbolId, Vec<SymbolId>>> = HashMap::new();
+        for (path, passed) in &hierarchy.passed {
+            let places = implied::Places::of(index, path);
+            for passed in passed {
+                let callee = places.at(index, passed.callee_offset);
+                let Some(function) = callee.filter(|symbol| symbol.kind.is_callable()) else {
+                    continue;
+                };
+                let parameters = owned
+                    .entry(function.file.clone())
+                    .or_insert_with(|| implied::parameters(index, &function.file));
+                let parameter = parameters
+                    .get(&function.id)
+                    .and_then(|named| named.get(passed.position));
+                let Some(parameter) = parameter else {
+                    continue;
+                };
+                let bound = FunctionValueSlot::Symbol(*parameter);
+                match places.at(index, passed.value_offset) {
+                    Some(value) if value.kind.is_callable() => {
+                        values.entry(bound).or_default().insert(value.id);
+                    }
+                    Some(value) => aliases.push((bound, FunctionValueSlot::Symbol(value.id))),
+                    None => {}
                 }
             }
         }
@@ -453,6 +485,47 @@ impl CallGraph {
                 if let Some(callees) = callees {
                     returns.entry(factory).or_default().extend(callees);
                 }
+            }
+        }
+
+        let mut wrappers: HashMap<SymbolId, BTreeSet<SymbolId>> = HashMap::new();
+        for (path, wrapped) in &hierarchy.wrapped {
+            for wrapped in wrapped {
+                let function = index.definition_at(path, wrapped.name_offset);
+                let made = index
+                    .definition_at(path, wrapped.wrapper_offset)
+                    .and_then(|wrapper| returns.get(&wrapper.id));
+                if let (Some(function), Some(made)) = (function, made) {
+                    wrappers.entry(function.id).or_default().extend(made);
+                }
+            }
+        }
+        let calls = index
+            .references
+            .iter()
+            .filter(|reference| !wrappers.is_empty() && reference.kind == ReferenceKind::Call);
+        for reference in calls {
+            let at = reference.span.start;
+            let made = reference.target.and_then(|target| wrappers.get(&target));
+            let caller = enclosing_callable(index, &reference.file, at);
+            let (Some(made), Some(caller)) = (made, caller) else {
+                continue;
+            };
+            for callee in made {
+                if !edges.insert((caller, *callee, at)) {
+                    continue;
+                }
+                let (from, to) = (self.node_for(caller), self.node_for(*callee));
+                self.graph.add_edge(
+                    from,
+                    to,
+                    CallEdge {
+                        offset: at,
+                        file: reference.file.clone(),
+                        confidence: Confidence::FieldBased,
+                        origin: EdgeOrigin::FunctionValue,
+                    },
+                );
             }
         }
 
@@ -507,6 +580,59 @@ impl CallGraph {
                             file: path.clone(),
                             confidence: Confidence::FieldBased,
                             origin: EdgeOrigin::FunctionValue,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    fn add_implied_edges(
+        &mut self,
+        index: &Index,
+        hierarchy: &Hierarchy,
+        edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
+    ) {
+        if hierarchy.implied.is_empty() {
+            return;
+        }
+        let owned = methods_by_owner(index);
+        let methods: HashMap<(Family, &str, &str), &Vec<SymbolId>> = owned
+            .iter()
+            .map(|((family, owner, name), ids)| ((*family, owner.as_str(), name.as_str()), ids))
+            .collect();
+        for (path, implied) in &hierarchy.implied {
+            let Some(family) = index.file(path).and_then(|info| Family::of(info.language)) else {
+                continue;
+            };
+            for call in implied {
+                let Some(callees) = methods.get(&(family, call.owner.as_str(), call.method)) else {
+                    continue;
+                };
+                let caller = enclosing_callable(index, path, call.offset);
+                for callee in callees.iter().copied() {
+                    let Some(caller) = caller else {
+                        self.file_scope.push(FileScopeCall {
+                            callee,
+                            callee_name: call.method.to_string(),
+                            file: path.clone(),
+                            offset: call.offset,
+                            confidence: Confidence::FieldBased,
+                        });
+                        continue;
+                    };
+                    if !edges.insert((caller, callee, call.offset)) {
+                        continue;
+                    }
+                    let (from, to) = (self.node_for(caller), self.node_for(callee));
+                    self.graph.add_edge(
+                        from,
+                        to,
+                        CallEdge {
+                            offset: call.offset,
+                            file: path.clone(),
+                            confidence: Confidence::FieldBased,
+                            origin: EdgeOrigin::Implied,
                         },
                     );
                 }
@@ -892,7 +1018,8 @@ impl CallGraph {
                 EdgeOrigin::Hierarchy(basis) => Some((self.graph[e.source()], basis)),
                 EdgeOrigin::Resolved
                 | EdgeOrigin::FunctionValue
-                | EdgeOrigin::FunctionReference => None,
+                | EdgeOrigin::FunctionReference
+                | EdgeOrigin::Implied => None,
             })
             .collect();
         out.sort();
@@ -986,6 +1113,7 @@ impl CallGraph {
                 EdgeOrigin::Hierarchy(basis) => format!(", label=\"{}\"", basis.as_str()),
                 EdgeOrigin::FunctionValue => ", label=\"function-value\"".to_string(),
                 EdgeOrigin::FunctionReference => ", label=\"function-reference\"".to_string(),
+                EdgeOrigin::Implied => ", label=\"implied\"".to_string(),
             };
             out.push_str(&format!(
                 "  n{} -> n{} [style={}{}];\n",
@@ -1200,6 +1328,9 @@ pub struct Hierarchy {
     function_returns: BTreeMap<PathBuf, Vec<FunctionValueReturn>>,
     /// Every call site: the last name of the callee expression, and its offset.
     calls: BTreeMap<PathBuf, Vec<FunctionValueCall>>,
+    passed: BTreeMap<PathBuf, Vec<implied::Passed>>,
+    wrapped: BTreeMap<PathBuf, Vec<implied::Wrapped>>,
+    implied: BTreeMap<PathBuf, Vec<implied::Implied>>,
     /// Files that failed to read or parse.
     pub gaps: Vec<(PathBuf, String)>,
     /// What this file calls the names it imported under another spelling, local to
@@ -1514,8 +1645,12 @@ impl Hierarchy {
         let mut bindings: Vec<FunctionValueBinding> = Vec::new();
         let mut returns: Vec<FunctionValueReturn> = Vec::new();
         let mut calls: Vec<FunctionValueCall> = Vec::new();
+        let (mut passed, mut wrapped, mut implied) = (Vec::new(), Vec::new(), Vec::new());
         let mut visit = |node: Node| {
             if node.child_count() > 1 {
+                implied::collect_table(node, source, &mut bindings);
+                implied::collect_passed(node, source, &mut passed, &mut wrapped);
+                implied::collect_implied(node, family, source, &mut implied);
                 collect_function_value(node, family, source, &mut bindings);
                 collect_called_name(node, source, &mut calls);
                 collect_function_value_return(node, source, &mut returns);
@@ -1551,6 +1686,15 @@ impl Hierarchy {
             calls.dedup();
             hierarchy.calls.insert(path.to_path_buf(), calls);
         }
+        if !passed.is_empty() {
+            hierarchy.passed.insert(path.to_path_buf(), passed);
+        }
+        if !wrapped.is_empty() {
+            hierarchy.wrapped.insert(path.to_path_buf(), wrapped);
+        }
+        if !implied.is_empty() {
+            hierarchy.implied.insert(path.to_path_buf(), implied);
+        }
         hierarchy
     }
 
@@ -1580,6 +1724,9 @@ impl Hierarchy {
         self.function_values.extend(other.function_values);
         self.function_returns.extend(other.function_returns);
         self.calls.extend(other.calls);
+        self.passed.extend(other.passed);
+        self.wrapped.extend(other.wrapped);
+        self.implied.extend(other.implied);
         self.gaps.extend(other.gaps);
     }
 
@@ -2241,7 +2388,15 @@ fn collect_called_name(node: Node, source: &str, out: &mut Vec<FunctionValueCall
     let Some(function) = node.child_by_field_name("function") else {
         return;
     };
-    let invokes_result = call_expression(function);
+    let indexed = matches!(
+        function.kind(),
+        "subscript" | "subscript_expression" | "index_expression"
+    );
+    let function = match (indexed, function.named_child(0)) {
+        (true, Some(table)) => table,
+        _ => function,
+    };
+    let invokes_result = !indexed && call_expression(function);
     // The name is the last one in the expression.
     let mut node = function;
     loop {

@@ -41,6 +41,7 @@ The table below connects the analysis features to their implementation checks.
 
 The [behavior tests](../tests/analysis_behavior.rs) run Python, TypeScript, Go, Rust and Java programs and record each call as it happens.
 The graph must hold every recorded call as an edge or mark it open.
+Only calls through a name built from text at run time remain marked open there.
 Neither the unused list nor the unreachable list may name a function that ran.
 Renaming a function at every listed reference must leave the program's calls unchanged, and every caller that ran must appear in the impact.
 A value trace must reach each printed value that changes with the input, or state where it stopped.

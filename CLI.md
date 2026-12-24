@@ -327,6 +327,14 @@ fr graph [--dot]
 `--dot` writes Graphviz. The JSON carries every node, every edge, and counts by
 confidence and by origin.
 
+A call through a parameter reaches each function some caller passes in that position.
+A call through `table[key]()` reaches each function the table's literal holds.
+A call to a decorated Python function also reaches the wrapper its decorator returns.
+An `implied` edge covers a method the language calls without naming it.
+Examples are Python `__init__`, `__len__`, operators and `with`, Rust operators, `to_string` and `drop`, and Java `toString` in joined text.
+The graph adds one only where the site writes the type, as in `len(Box())`.
+A name built from text at run time stays open.
+
 ### `fr entrypoints`
 
 Find likely places where a request, command or test enters the project.
