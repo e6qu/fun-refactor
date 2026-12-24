@@ -272,16 +272,21 @@ pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mu
                 method,
             );
         }
-        (Family::Python, "with_item") => {
-            let Some(mut value) = node.child_by_field_name("value") else {
-                return;
-            };
-            if value.kind() == "as_pattern" {
-                value = value.named_child(0).unwrap_or(value);
+        (Family::Python, "with_statement") => {
+            let clauses = named_children(node)
+                .into_iter()
+                .filter(|child| child.kind() == "with_clause");
+            for item in clauses.flat_map(named_children) {
+                let Some(mut value) = item.child_by_field_name("value") else {
+                    continue;
+                };
+                if value.kind() == "as_pattern" {
+                    value = value.named_child(0).unwrap_or(value);
+                }
+                let owner = made(value, family, source);
+                push(value, owner.clone(), Some("__enter__"));
+                push(value, owner, Some("__exit__"));
             }
-            let owner = made(value, family, source);
-            push(value, owner.clone(), Some("__enter__"));
-            push(value, owner, Some("__exit__"));
         }
         (Family::Rust, "binary_expression") => {
             let method = operator(node, source).and_then(rust_operator);
