@@ -31,7 +31,8 @@ Its reports retain uncertainty when those facts do not settle the target.
 
 | Report label | What it means for your task |
 | --- | --- |
-| `function-value` | Source code assigns a particular callable value to the name |
+| `function-value` | Source code assigns a particular callable value to the name, passes it as an argument, keeps it in a table or wraps it with a decorator |
+| `implied` | The type written at the site has the method the language calls there: a constructor, an operator, `with`, text conversion or cleanup |
 | `receiver-type` | Source evidence narrows the object before the method call |
 | `field-based` | Several functions can occupy the named field; the program still chooses at runtime |
 | `method-name` | The report found matching method names without a declared type relationship |
