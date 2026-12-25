@@ -93,6 +93,281 @@ async def things():
 
 
 router.include_router(inner, prefix="/deep")
+##### py: a model with inherited, optional, renamed and nested fields
+from typing import Optional
+
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+
+
+class Owner(BaseModel):
+    name: str
+    age: int = 0
+
+
+class Base(BaseModel):
+    id: int
+
+
+class Item(Base):
+    name: str
+    note: Optional[str] = None
+    tags: list[str] = []
+    price: float = Field(gt=0)
+    label: str = Field("x", alias="tag")
+    owner: Owner
+    others: list[Owner] = []
+    sizes: dict[str, int] = {}
+    spare: Owner | None = None
+
+
+@app.post("/items")
+async def add(item: Item):
+    return 1
+
+
+@app.patch("/items")
+async def change(item: Optional[Item] = None):
+    return 1
+##### py: two models, a model under its name, a list and a plain value as the body
+from fastapi import Body, FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    name: str
+
+
+class User(BaseModel):
+    login: str
+
+
+@app.put("/both/{item_id}")
+async def both(item_id: int, item: Item, user: User, note: str = Body("n")):
+    return 1
+
+
+@app.put("/named")
+async def named(item: Item = Body(embed=True)):
+    return 1
+
+
+@app.put("/many")
+async def many(items: list[Item], verbose: bool = False):
+    return 1
+
+
+@app.put("/count")
+async def count(count: int = Body()):
+    return 1
+
+
+@app.put("/sizes")
+async def sizes(sizes: dict[str, int]):
+    return 1
+##### py: optional, list, header and cookie parameters
+from enum import Enum
+from typing import Annotated, Optional
+
+from fastapi import Cookie, FastAPI, Header, Query
+
+app = FastAPI()
+
+
+class Color(str, Enum):
+    red = "red"
+    blue = "blue"
+
+
+@app.get("/search")
+async def search(
+    q: Optional[str] = None,
+    page: Optional[int] = Query(1),
+    tags: list[str] = Query([]),
+    exact: str = Query(...),
+    renamed: int = Query(0, alias="as"),
+    color: Color = Color.red,
+    x_token: str = Header(),
+    user_agent: Optional[str] = Header(None),
+    raw_name: str = Header("r", convert_underscores=False),
+    session: Optional[str] = Cookie(None),
+):
+    return 1
+
+
+@app.get("/marked/{item_id}")
+async def marked(
+    item_id: Annotated[int, "an id"],
+    needed: Annotated[float, Query()],
+    key: Annotated[str, Header()],
+    q: Annotated[Optional[str], Query(max_length=9)] = None,
+):
+    return 1
+##### py: what a dependency reads, through a class, a chain and another file
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Header
+from pydantic import BaseModel
+
+import shared
+from shared import known
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    name: str
+
+
+class Paging:
+    def __init__(self, skip: int = 0, limit: int = 10):
+        self.skip = skip
+        self.limit = limit
+
+
+def token(x_token: str = Header()):
+    return x_token
+
+
+def user(name: str, found: str = Depends(token)):
+    return name
+
+
+def sent(item: Item):
+    return item
+
+
+@app.get("/list")
+async def listed(paging: Paging = Depends(), who: str = Depends(user)):
+    return 1
+
+
+@app.get("/mine")
+async def mine(paging: Annotated[Paging, Depends()], who: Annotated[str, Depends(user)]):
+    return 1
+
+
+@app.get("/far/{place}")
+async def far(here: str = Depends(shared.place_of), again: str = Depends(known)):
+    return 1
+
+
+@app.post("/kept")
+async def kept(item: Item = Depends(sent), limit: int = 3):
+    return 1
+=== shared.py
+from fastapi import Cookie
+
+
+def place_of(place: int, zoom: float = 1.0):
+    return place
+
+
+def known(seen: str = Cookie("no")):
+    return seen
+##### py: dependencies on the route, the router, the mount and the app
+from fastapi import APIRouter, Depends, FastAPI, Header
+
+
+def key(x_key: str = Header()):
+    return x_key
+
+
+def trace(trace_id: str = "t"):
+    return trace_id
+
+
+def tenant(tenant: str):
+    return tenant
+
+
+def audit(audit: bool = False):
+    return audit
+
+
+app = FastAPI(dependencies=[Depends(audit)])
+router = APIRouter(prefix="/v1", dependencies=[Depends(key)])
+
+
+@router.get("/things", dependencies=[Depends(trace)])
+async def things(limit: int = 3):
+    return []
+
+
+@app.get("/top")
+async def top():
+    return 1
+
+
+app.include_router(router, prefix="/in", dependencies=[Depends(tenant)])
+##### py: prefixes and paths built from text constants
+from fastapi import APIRouter, FastAPI
+
+from settings import ROOT
+import settings
+
+VERSION = 2
+ITEMS = "/items"
+app = FastAPI()
+router = APIRouter(prefix=f"/v{VERSION}")
+other = APIRouter(prefix=settings.ROOT + "/other")
+
+
+@router.get(ITEMS)
+async def items():
+    return []
+
+
+@router.get(ITEMS + "/{item_id}")
+async def item(item_id: int):
+    return item_id
+
+
+@other.get("/x" "/y")
+async def xy():
+    return 1
+
+
+app.include_router(router, prefix=ROOT + "/svc")
+app.include_router(other)
+=== settings.py
+ROOT = "/api"
+##### py: one handler for several methods
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.api_route("/both", methods=["GET", "POST"])
+async def both(q: str = "x"):
+    return 1
+
+
+@app.api_route("/one")
+async def one():
+    return 1
+##### py: a prefix a function returns | limit
+from fastapi import APIRouter, FastAPI
+
+
+def made():
+    return "/made"
+
+
+app = FastAPI()
+router = APIRouter(prefix=made())
+
+
+@router.get("/x")
+async def x():
+    return 1
+
+
+app.include_router(router)
 ##### ts: methods exported by a route file | probe: /api/items /api/items/7 /api/none
 === app/api/items/route.ts
 export async function GET() {

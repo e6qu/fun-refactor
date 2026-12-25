@@ -471,238 +471,6 @@ fn sole_declarator_statement(parsed: &crate::parse::Parsed, symbol: Span) -> Opt
     (siblings == 1).then(|| Span::from(parent))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::edit::apply_to_string;
-    use crate::scan::{scan, ScanOptions};
-    use std::path::Path;
-
-    use crate::testing::workspace;
-
-    fn apply(plan: &InlinePlan, path: &Path) -> String {
-        let original = crate::vfs::read_to_string(path).unwrap();
-        apply_to_string(&original, plan.edits.edits_for(path).unwrap()).unwrap()
-    }
-
-    fn var_at(index: &Index, path: &Path, needle_offset: usize) -> SymbolId {
-        index
-            .definition_at(path, needle_offset)
-            .expect("a definition at that offset")
-            .id
-    }
-
-    #[test]
-    fn inlines_a_single_use_and_removes_the_binding() {
-        let src = "fn f() {\n    let x = compute();\n    use_it(x);\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        assert_eq!(plan.use_sites, 1);
-        assert_eq!(apply(&plan, &path), "fn f() {\n    use_it(compute());\n}\n");
-    }
-
-    #[test]
-    fn inlines_every_use() {
-        let src = "fn f() {\n    let n = a + b;\n    p(n);\n    q(n);\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let n").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        assert_eq!(plan.use_sites, 2);
-        // Both uses sit alone inside an argument list, whose own parentheses and
-        // commas already hold the expression, so no extra pair appears.
-        assert_eq!(
-            apply(&plan, &path),
-            "fn f() {\n    p(a + b);\n    q(a + b);\n}\n"
-        );
-    }
-
-    #[test]
-    fn a_declaration_value_needs_no_brackets() {
-        let src = "fn f(w: usize, h: usize) -> usize {\n    let base = w * 2 + h * 3;\n    \
-                   let scaled = base;\n    scaled\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let base").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        // The declaration's `=` and `;` hold the whole value; a pair here is noise.
-        assert!(
-            apply(&plan, &path).contains("let scaled = w * 2 + h * 3;"),
-            "got:\n{}",
-            apply(&plan, &path)
-        );
-    }
-
-    #[test]
-    fn a_use_under_a_tighter_operator_keeps_its_brackets() {
-        let src = "fn f(w: usize, h: usize) -> usize {\n    let sum = w + h;\n    sum * 2\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let sum").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        // Without the pair the `*` pulls `h` in and the arithmetic changes.
-        assert!(
-            apply(&plan, &path).contains("(w + h) * 2"),
-            "got:\n{}",
-            apply(&plan, &path)
-        );
-    }
-
-    #[test]
-    fn parenthesises_only_where_the_use_site_needs_it() {
-        let src = "fn f() {\n    let n = a + b;\n    p(n);\n    let m = n * 2;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let n").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        // The argument list protects the first use.
-        assert_eq!(
-            apply(&plan, &path),
-            "fn f() {\n    p(a + b);\n    let m = (a + b) * 2;\n}\n"
-        );
-    }
-
-    #[test]
-    fn surrounding_code_is_untouched() {
-        let src = "fn f() {\n    // keep me\n    let x = 1;\n    g(x);\n    // and me\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
-
-        let out = apply(&variable(&index, id).unwrap(), &path);
-        assert!(out.contains("// keep me"), "got:\n{out}");
-        assert!(out.contains("// and me"), "got:\n{out}");
-        assert!(out.contains("g(1);"), "got:\n{out}");
-    }
-
-    #[test]
-    fn refuses_to_inline_a_rust_struct_shorthand() {
-        let src =
-            "struct Point { x: i32 }\nfn f() {\n    let x = 3;\n    let p = Point { x };\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
-
-        let err = variable(&index, id).unwrap_err().to_string();
-        assert!(err.contains("shorthand"), "got: {err}");
-    }
-
-    #[test]
-    fn refuses_to_inline_a_typescript_object_shorthand() {
-        let src = "function f() {\n    const x = 3;\n    const point = { x };\n}\n";
-        let (tmp, index) = workspace(&[("a.ts", src)]);
-        let path = tmp.path().join("a.ts");
-        let id = var_at(&index, &path, src.find("const x").unwrap() + 6);
-
-        let err = variable(&index, id).unwrap_err().to_string();
-        assert!(err.contains("object shorthand"), "got: {err}");
-    }
-
-    #[test]
-    fn refuses_when_the_variable_is_reassigned() {
-        let src = "fn f() {\n    let mut x = 1;\n    x = 2;\n    g(x);\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let mut x").unwrap() + 8);
-
-        let err = variable(&index, id).unwrap_err().to_string();
-        assert!(err.contains("takes a second assignment"), "got: {err}");
-    }
-
-    #[test]
-    fn refuses_a_binding_with_no_uses() {
-        let src = "fn f() {\n    let unused = 1;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let unused").unwrap() + 4);
-
-        let err = variable(&index, id).unwrap_err().to_string();
-        assert!(err.contains("no uses"), "got: {err}");
-    }
-
-    #[test]
-    fn refuses_non_variables() {
-        let src = "fn helper() {}\nfn f() { helper(); }\n";
-        // Bind the temp dir so it outlives the index pointing into it.
-        let (_tmp, index) = workspace(&[("a.rs", src)]);
-        let id = index.find_symbols("helper", None)[0].id;
-
-        let err = variable(&index, id).unwrap_err().to_string();
-        assert!(err.contains("only a variable or a constant"), "got: {err}");
-    }
-
-    #[test]
-    fn the_result_still_parses() {
-        let src = "fn f() {\n    let x = a + b;\n    g(x);\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
-
-        let plan = variable(&index, id).unwrap();
-        let outcomes =
-            crate::edit::plan(&plan.edits, crate::edit::Validation::ReparseStrict).unwrap();
-        assert_eq!(outcomes.len(), 1);
-    }
-
-    #[test]
-    fn extract_then_inline_returns_the_original_expression() {
-        // The two refactorings are inverses; round-tripping must restore the file.
-        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("price * quantity").unwrap();
-        let extracted = super::super::extract::variable(
-            &index,
-            &path,
-            Span::new(start, start + "price * quantity".len()),
-            "subtotal",
-            false,
-        )
-        .unwrap();
-        let after_extract =
-            apply_to_string(src, extracted.edits.edits_for(&path).unwrap()).unwrap();
-        crate::vfs::write(&path, &after_extract).unwrap();
-
-        let scanned = scan(tmp.path(), &ScanOptions::default()).unwrap();
-        let index2 = Index::build_from_scan(&scanned).unwrap();
-        let id = var_at(
-            &index2,
-            &path,
-            after_extract.find("let subtotal").unwrap() + 4,
-        );
-
-        let inlined = variable(&index2, id).unwrap();
-        let after_inline =
-            apply_to_string(&after_extract, inlined.edits.edits_for(&path).unwrap()).unwrap();
-
-        // Not byte-for-byte: what comes back is the original with the substituted expression in
-        // parentheses.
-        assert_eq!(
-            after_inline,
-            "fn f() {\n    let total = (price * quantity) + 10;\n}\n"
-        );
-    }
-
-    #[test]
-    fn works_for_python() {
-        let src = "def f():\n    x = a + b\n    g(x)\n";
-        let (tmp, index) = workspace(&[("a.py", src)]);
-        let path = tmp.path().join("a.py");
-        let id = var_at(&index, &path, src.find("x = a + b").unwrap());
-
-        let plan = variable(&index, id).unwrap();
-        assert_eq!(apply(&plan, &path), "def f():\n    g(a + b)\n");
-    }
-}
-
 /// An inlined call worked out but not applied.
 #[derive(Debug)]
 pub struct InlineCallPlan {
@@ -2776,4 +2544,236 @@ fn xml_child_name(node: Node<'_>, source: &str) -> Option<String> {
         .find(|c| c.kind() == "Name")
         .map(|c| Span::from(c).text(source).to_string());
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::apply_to_string;
+    use crate::scan::{scan, ScanOptions};
+    use std::path::Path;
+
+    use crate::testing::workspace;
+
+    fn apply(plan: &InlinePlan, path: &Path) -> String {
+        let original = crate::vfs::read_to_string(path).unwrap();
+        apply_to_string(&original, plan.edits.edits_for(path).unwrap()).unwrap()
+    }
+
+    fn var_at(index: &Index, path: &Path, needle_offset: usize) -> SymbolId {
+        index
+            .definition_at(path, needle_offset)
+            .expect("a definition at that offset")
+            .id
+    }
+
+    #[test]
+    fn inlines_a_single_use_and_removes_the_binding() {
+        let src = "fn f() {\n    let x = compute();\n    use_it(x);\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        assert_eq!(plan.use_sites, 1);
+        assert_eq!(apply(&plan, &path), "fn f() {\n    use_it(compute());\n}\n");
+    }
+
+    #[test]
+    fn inlines_every_use() {
+        let src = "fn f() {\n    let n = a + b;\n    p(n);\n    q(n);\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let n").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        assert_eq!(plan.use_sites, 2);
+        // Both uses sit alone inside an argument list, whose own parentheses and
+        // commas already hold the expression, so no extra pair appears.
+        assert_eq!(
+            apply(&plan, &path),
+            "fn f() {\n    p(a + b);\n    q(a + b);\n}\n"
+        );
+    }
+
+    #[test]
+    fn a_declaration_value_needs_no_brackets() {
+        let src = "fn f(w: usize, h: usize) -> usize {\n    let base = w * 2 + h * 3;\n    \
+                   let scaled = base;\n    scaled\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let base").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        // The declaration's `=` and `;` hold the whole value; a pair here is noise.
+        assert!(
+            apply(&plan, &path).contains("let scaled = w * 2 + h * 3;"),
+            "got:\n{}",
+            apply(&plan, &path)
+        );
+    }
+
+    #[test]
+    fn a_use_under_a_tighter_operator_keeps_its_brackets() {
+        let src = "fn f(w: usize, h: usize) -> usize {\n    let sum = w + h;\n    sum * 2\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let sum").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        // Without the pair the `*` pulls `h` in and the arithmetic changes.
+        assert!(
+            apply(&plan, &path).contains("(w + h) * 2"),
+            "got:\n{}",
+            apply(&plan, &path)
+        );
+    }
+
+    #[test]
+    fn parenthesises_only_where_the_use_site_needs_it() {
+        let src = "fn f() {\n    let n = a + b;\n    p(n);\n    let m = n * 2;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let n").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        // The argument list protects the first use.
+        assert_eq!(
+            apply(&plan, &path),
+            "fn f() {\n    p(a + b);\n    let m = (a + b) * 2;\n}\n"
+        );
+    }
+
+    #[test]
+    fn surrounding_code_is_untouched() {
+        let src = "fn f() {\n    // keep me\n    let x = 1;\n    g(x);\n    // and me\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
+
+        let out = apply(&variable(&index, id).unwrap(), &path);
+        assert!(out.contains("// keep me"), "got:\n{out}");
+        assert!(out.contains("// and me"), "got:\n{out}");
+        assert!(out.contains("g(1);"), "got:\n{out}");
+    }
+
+    #[test]
+    fn refuses_to_inline_a_rust_struct_shorthand() {
+        let src =
+            "struct Point { x: i32 }\nfn f() {\n    let x = 3;\n    let p = Point { x };\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
+
+        let err = variable(&index, id).unwrap_err().to_string();
+        assert!(err.contains("shorthand"), "got: {err}");
+    }
+
+    #[test]
+    fn refuses_to_inline_a_typescript_object_shorthand() {
+        let src = "function f() {\n    const x = 3;\n    const point = { x };\n}\n";
+        let (tmp, index) = workspace(&[("a.ts", src)]);
+        let path = tmp.path().join("a.ts");
+        let id = var_at(&index, &path, src.find("const x").unwrap() + 6);
+
+        let err = variable(&index, id).unwrap_err().to_string();
+        assert!(err.contains("object shorthand"), "got: {err}");
+    }
+
+    #[test]
+    fn refuses_when_the_variable_is_reassigned() {
+        let src = "fn f() {\n    let mut x = 1;\n    x = 2;\n    g(x);\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let mut x").unwrap() + 8);
+
+        let err = variable(&index, id).unwrap_err().to_string();
+        assert!(err.contains("takes a second assignment"), "got: {err}");
+    }
+
+    #[test]
+    fn refuses_a_binding_with_no_uses() {
+        let src = "fn f() {\n    let unused = 1;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let unused").unwrap() + 4);
+
+        let err = variable(&index, id).unwrap_err().to_string();
+        assert!(err.contains("no uses"), "got: {err}");
+    }
+
+    #[test]
+    fn refuses_non_variables() {
+        let src = "fn helper() {}\nfn f() { helper(); }\n";
+        // Bind the temp dir so it outlives the index pointing into it.
+        let (_tmp, index) = workspace(&[("a.rs", src)]);
+        let id = index.find_symbols("helper", None)[0].id;
+
+        let err = variable(&index, id).unwrap_err().to_string();
+        assert!(err.contains("only a variable or a constant"), "got: {err}");
+    }
+
+    #[test]
+    fn the_result_still_parses() {
+        let src = "fn f() {\n    let x = a + b;\n    g(x);\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+        let id = var_at(&index, &path, src.find("let x").unwrap() + 4);
+
+        let plan = variable(&index, id).unwrap();
+        let outcomes =
+            crate::edit::plan(&plan.edits, crate::edit::Validation::ReparseStrict).unwrap();
+        assert_eq!(outcomes.len(), 1);
+    }
+
+    #[test]
+    fn extract_then_inline_returns_the_original_expression() {
+        // The two refactorings are inverses; round-tripping must restore the file.
+        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("price * quantity").unwrap();
+        let extracted = super::super::extract::variable(
+            &index,
+            &path,
+            Span::new(start, start + "price * quantity".len()),
+            "subtotal",
+            false,
+        )
+        .unwrap();
+        let after_extract =
+            apply_to_string(src, extracted.edits.edits_for(&path).unwrap()).unwrap();
+        crate::vfs::write(&path, &after_extract).unwrap();
+
+        let scanned = scan(tmp.path(), &ScanOptions::default()).unwrap();
+        let index2 = Index::build_from_scan(&scanned).unwrap();
+        let id = var_at(
+            &index2,
+            &path,
+            after_extract.find("let subtotal").unwrap() + 4,
+        );
+
+        let inlined = variable(&index2, id).unwrap();
+        let after_inline =
+            apply_to_string(&after_extract, inlined.edits.edits_for(&path).unwrap()).unwrap();
+
+        // Not byte-for-byte: what comes back is the original with the substituted expression in
+        // parentheses.
+        assert_eq!(
+            after_inline,
+            "fn f() {\n    let total = (price * quantity) + 10;\n}\n"
+        );
+    }
+
+    #[test]
+    fn works_for_python() {
+        let src = "def f():\n    x = a + b\n    g(x)\n";
+        let (tmp, index) = workspace(&[("a.py", src)]);
+        let path = tmp.path().join("a.py");
+        let id = var_at(&index, &path, src.find("x = a + b").unwrap());
+
+        let plan = variable(&index, id).unwrap();
+        assert_eq!(apply(&plan, &path), "def f():\n    g(a + b)\n");
+    }
 }

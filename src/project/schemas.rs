@@ -107,7 +107,7 @@ fn type_names(
         }
         "none" | "predefined_type" | "null" | "primitive_type" | "unit_type" | "lifetime"
         | "mutable_specifier" => true,
-        "literal_type" => children(node).as_slice().iter().all(|n| n.kind() == "null"),
+        "literal_type" => children(node).iter().all(|n| n.kind() == "null"),
         "type" | "type_annotation" | "generic_type" | "type_parameter" | "type_arguments"
         | "union_type" | "intersection_type" | "array_type" | "tuple_type"
         | "parenthesized_type" | "reference_type" | "pointer_type" | "slice_type" => {

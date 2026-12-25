@@ -423,7 +423,38 @@ fn a_program_is_linked_to_the_settings_it_reads() {
     );
 }
 
-type Operations = BTreeMap<(String, String), BTreeSet<(String, String, bool)>>;
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Offered {
+    parameters: BTreeSet<(String, String, bool, String)>,
+    body: Option<Sent>,
+}
+
+type Field = (String, bool, String);
+type Sent = (bool, String, BTreeSet<Field>);
+
+type Operations = BTreeMap<(String, String), Offered>;
+
+fn named_schema<'a>(document: &'a Value, schema: &'a Value) -> (&'a Value, Option<&'a str>) {
+    let name = schema["$ref"]
+        .as_str()
+        .and_then(|path| path.rsplit('/').next());
+    match name {
+        Some(name) => (&document["components"]["schemas"][name], Some(name)),
+        None => (schema, None),
+    }
+}
+
+fn kind_of(document: &Value, schema: &Value) -> String {
+    let (_, name) = named_schema(document, schema);
+    let choices = schema["anyOf"].as_array().into_iter().flatten();
+    let mut chosen = choices.filter(|choice| choice["type"] != "null");
+    match (name, schema["type"].as_str(), chosen.next()) {
+        (Some(name), _, _) => name.to_owned(),
+        (None, Some(stated), _) => stated.to_owned(),
+        (None, None, Some(choice)) => kind_of(document, choice),
+        (None, None, None) => String::new(),
+    }
+}
 
 fn operations(document: &Value) -> Operations {
     let mut found = Operations::new();
@@ -440,13 +471,68 @@ fn operations(document: &Value) -> Operations {
                         text(&one["name"]),
                         text(&one["in"]),
                         one["required"] == true,
+                        kind_of(document, &one["schema"]),
                     )
                 })
                 .collect();
-            found.insert((path.clone(), method.clone()), parameters);
+            let sent = &operation["requestBody"];
+            let body = sent["content"].as_object().and_then(|content| {
+                let (form, carried) = content.iter().next()?;
+                let (schema, name) = named_schema(document, &carried["schema"]);
+                let needed: Vec<&str> = schema["required"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect();
+                let fields = schema["properties"].as_object().into_iter().flatten();
+                let fields = fields.map(|(field, inner)| {
+                    let needs = needed.contains(&field.as_str());
+                    (field.clone(), needs, kind_of(document, inner))
+                });
+                let whole = match name.is_some() || schema["type"] == "object" {
+                    true => format!("{form} object"),
+                    false => format!("{form} {}", kind_of(document, schema)),
+                };
+                Some((sent["required"] == true, whole, fields.collect()))
+            });
+            let offered = Offered { parameters, body };
+            found.insert((path.clone(), method.clone()), offered);
         }
     }
     found
+}
+
+fn where_stated(real: &Offered, found: &Offered) -> Offered {
+    let silent = |name: &str, place: &str| {
+        let mut all = found.parameters.iter();
+        all.any(|one| one.0 == name && one.1 == place && one.3.is_empty())
+    };
+    let parameters = real.parameters.iter().cloned().map(|mut one| {
+        if silent(&one.0, &one.1) {
+            one.3.clear();
+        }
+        one
+    });
+    let quiet = |field: &str| {
+        let fields = found.body.iter().flat_map(|body| body.2.iter());
+        fields
+            .filter(|one| one.0 == field)
+            .any(|one| one.2.is_empty())
+    };
+    let body = real.body.clone().map(|(required, whole, fields)| {
+        let fields = fields.into_iter().map(|mut one| {
+            if quiet(&one.0) {
+                one.2.clear();
+            }
+            one
+        });
+        (required, whole, fields.collect())
+    });
+    Offered {
+        parameters: parameters.collect(),
+        body,
+    }
 }
 
 fn serves(operations: &Operations, method: &str, url: &str) -> bool {
@@ -545,8 +631,12 @@ fn wrong_routes(entry: &str) -> Vec<String> {
             let text = attempt(&mut python).unwrap_or_else(|problem| panic!("{name}: {problem}"));
             let real = operations(&serde_json::from_str(&text).unwrap());
             let all: BTreeSet<_> = real.keys().chain(found.keys()).collect();
+            let same = |key: &(String, String)| match (real.get(key), found.get(key)) {
+                (Some(real), Some(found)) => where_stated(real, found) == *found,
+                _ => false,
+            };
             all.into_iter()
-                .filter(|key| real.get(*key) != found.get(*key))
+                .filter(|key| !same(key))
                 .map(|key| {
                     format!(
                         "{key:?}: FastAPI {:?}, fr {:?}",

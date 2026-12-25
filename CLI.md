@@ -1155,10 +1155,13 @@ directory, a FastAPI router, and Express, Flask, axum, gin and Spring beside
 them. Paths, methods and path parameters are exact. Anything the source left
 undeclared stays undeclared here, rather than invented.
 
-For FastAPI, the document also lists query parameters from each handler's signature.
-It applies every prefix written as text on `APIRouter(prefix=…)` and `include_router(…, prefix=…)`,
-through nested routers too. A computed prefix gets a note, and its routes appear without it.
-Dependencies and routes added at run time are outside this view.
+For FastAPI, the document also lists the query, header and cookie parameters of each handler.
+It adds what each dependency reads: `Depends(…)` in a signature, and `dependencies=[…]` on a route,
+a router, a mount or the app. A model parameter becomes the request body, with its fields.
+It applies every prefix on `APIRouter(prefix=…)` and `include_router(…, prefix=…)`, through nested
+routers too. A prefix or path may be text, or text built from constants with `+` or an f-string.
+A prefix that a call returns gets a note, and its routes appear without it.
+Form fields, uploaded files and routes added at run time are outside this view.
 
 ## Housekeeping
 

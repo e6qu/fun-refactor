@@ -354,215 +354,6 @@ pub fn suggest_name(expression: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::edit::apply_to_string;
-
-    use crate::testing::workspace;
-
-    fn apply(plan: &ExtractPlan, path: &Path) -> String {
-        let original = crate::vfs::read_to_string(path).unwrap();
-        apply_to_string(&original, plan.edits.edits_for(path).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn extracts_a_subexpression_into_a_binding() {
-        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("price * quantity").unwrap();
-        let span = Span::new(start, start + "price * quantity".len());
-        let plan = variable(&index, &path, span, "subtotal", false).unwrap();
-
-        assert_eq!(
-            apply(&plan, &path),
-            "fn f() {\n    let subtotal = price * quantity;\n    let total = subtotal + 10;\n}\n"
-        );
-    }
-
-    #[test]
-    fn inserts_at_the_statements_own_indentation() {
-        let src = "fn f() {\n    if x {\n        let y = a + b;\n    }\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("a + b").unwrap();
-        let plan = variable(&index, &path, Span::new(start, start + 5), "sum", false).unwrap();
-
-        let out = apply(&plan, &path);
-        assert!(
-            out.contains("        let sum = a + b;\n        let y = sum;"),
-            "binding should match the inner indentation:\n{out}"
-        );
-    }
-
-    #[test]
-    fn preserves_the_expression_bytes_verbatim() {
-        // Odd internal spacing survives because this copies the original bytes.
-        let src = "fn f() {\n    let y = foo( 1,  2 );\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("foo( 1,  2 )").unwrap();
-        let plan = variable(
-            &index,
-            &path,
-            Span::new(start, start + "foo( 1,  2 )".len()),
-            "computed",
-            false,
-        )
-        .unwrap();
-
-        assert!(
-            apply(&plan, &path).contains("let computed = foo( 1,  2 );"),
-            "got:\n{}",
-            apply(&plan, &path)
-        );
-    }
-
-    #[test]
-    fn replaces_every_occurrence_when_asked() {
-        let src = "fn f() {\n    let a = x * 2;\n    let b = x * 2;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("x * 2").unwrap();
-        let plan = variable(&index, &path, Span::new(start, start + 5), "doubled", true).unwrap();
-
-        assert_eq!(plan.occurrences, 2);
-        let out = apply(&plan, &path);
-        assert_eq!(
-            out,
-            "fn f() {\n    let doubled = x * 2;\n    let a = doubled;\n    let b = doubled;\n}\n"
-        );
-        assert_eq!(out.matches("x * 2").count(), 1, "got:\n{out}");
-    }
-
-    #[test]
-    fn single_occurrence_mode_leaves_the_other_alone() {
-        let src = "fn f() {\n    let a = x * 2;\n    let b = x * 2;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("x * 2").unwrap();
-        let plan = variable(&index, &path, Span::new(start, start + 5), "doubled", false).unwrap();
-        assert_eq!(plan.occurrences, 1);
-        assert!(apply(&plan, &path).contains("let b = x * 2;"));
-    }
-
-    #[test]
-    fn refuses_to_extract_a_bare_name() {
-        let src = "fn f() {\n    let y = value;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("value").unwrap();
-        let err = variable(&index, &path, Span::new(start, start + 5), "alias", false)
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("already a name"), "got: {err}");
-    }
-
-    #[test]
-    fn refuses_a_name_already_in_use() {
-        let src = "fn f() {\n    let existing = 1;\n    let y = a + b;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("a + b").unwrap();
-        let err = variable(
-            &index,
-            &path,
-            Span::new(start, start + 5),
-            "existing",
-            false,
-        )
-        .unwrap_err();
-        assert!(
-            err.downcast_ref::<Refusal>()
-                .is_some_and(|r| matches!(r, Refusal::NameCollision { .. })),
-            "got: {err}"
-        );
-    }
-
-    #[test]
-    fn refuses_unsupported_languages() {
-        // HTML has no construct that names a value, so the matrix marks the cell n/a.
-        let (tmp, index) = workspace(&[("page.html", "<html><body>hi</body></html>\n")]);
-        let path = tmp.path().join("page.html");
-        let err = variable(&index, &path, Span::new(6, 12), "x", false).unwrap_err();
-        assert!(
-            err.downcast_ref::<Refusal>()
-                .is_some_and(|r| matches!(r, Refusal::Unsupported { .. })),
-            "got: {err}"
-        );
-    }
-
-    #[test]
-    fn works_for_python_without_a_keyword() {
-        let src = "def f():\n    total = price * qty + 1\n";
-        let (tmp, index) = workspace(&[("a.py", src)]);
-        let path = tmp.path().join("a.py");
-
-        let start = src.find("price * qty").unwrap();
-        let plan = variable(
-            &index,
-            &path,
-            Span::new(start, start + "price * qty".len()),
-            "subtotal",
-            false,
-        )
-        .unwrap();
-
-        assert_eq!(
-            apply(&plan, &path),
-            "def f():\n    subtotal = price * qty\n    total = subtotal + 1\n"
-        );
-    }
-
-    #[test]
-    fn works_for_typescript_with_const() {
-        let src = "function f() {\n  const y = a * b + 1;\n}\n";
-        let (tmp, index) = workspace(&[("a.ts", src)]);
-        let path = tmp.path().join("a.ts");
-
-        let start = src.find("a * b").unwrap();
-        let plan = variable(&index, &path, Span::new(start, start + 5), "product", false).unwrap();
-        assert!(apply(&plan, &path).contains("const product = a * b;"));
-    }
-
-    #[test]
-    fn the_result_still_parses() {
-        // An extraction must not break the file.
-        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
-        let (tmp, index) = workspace(&[("a.rs", src)]);
-        let path = tmp.path().join("a.rs");
-
-        let start = src.find("price * quantity").unwrap();
-        let plan = variable(
-            &index,
-            &path,
-            Span::new(start, start + "price * quantity".len()),
-            "subtotal",
-            false,
-        )
-        .unwrap();
-
-        let outcomes =
-            crate::edit::plan(&plan.edits, crate::edit::Validation::ReparseStrict).unwrap();
-        assert_eq!(outcomes.len(), 1);
-    }
-
-    #[test]
-    fn name_suggestions_are_usable_identifiers() {
-        assert_eq!(suggest_name("price"), "price");
-        assert_eq!(suggest_name("1 + 2"), "value_1");
-        assert!(!suggest_name("").is_empty());
-    }
-}
-
 /// A function extraction worked out but not applied.
 #[derive(Debug)]
 pub struct ExtractFunctionPlan {
@@ -4032,4 +3823,213 @@ fn xml_root_element<'a>(parsed: &'a Parsed) -> Option<Node<'a>> {
         .named_children(&mut cursor)
         .find(|c| c.kind() == "element");
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::apply_to_string;
+
+    use crate::testing::workspace;
+
+    fn apply(plan: &ExtractPlan, path: &Path) -> String {
+        let original = crate::vfs::read_to_string(path).unwrap();
+        apply_to_string(&original, plan.edits.edits_for(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn extracts_a_subexpression_into_a_binding() {
+        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("price * quantity").unwrap();
+        let span = Span::new(start, start + "price * quantity".len());
+        let plan = variable(&index, &path, span, "subtotal", false).unwrap();
+
+        assert_eq!(
+            apply(&plan, &path),
+            "fn f() {\n    let subtotal = price * quantity;\n    let total = subtotal + 10;\n}\n"
+        );
+    }
+
+    #[test]
+    fn inserts_at_the_statements_own_indentation() {
+        let src = "fn f() {\n    if x {\n        let y = a + b;\n    }\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("a + b").unwrap();
+        let plan = variable(&index, &path, Span::new(start, start + 5), "sum", false).unwrap();
+
+        let out = apply(&plan, &path);
+        assert!(
+            out.contains("        let sum = a + b;\n        let y = sum;"),
+            "binding should match the inner indentation:\n{out}"
+        );
+    }
+
+    #[test]
+    fn preserves_the_expression_bytes_verbatim() {
+        // Odd internal spacing survives because this copies the original bytes.
+        let src = "fn f() {\n    let y = foo( 1,  2 );\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("foo( 1,  2 )").unwrap();
+        let plan = variable(
+            &index,
+            &path,
+            Span::new(start, start + "foo( 1,  2 )".len()),
+            "computed",
+            false,
+        )
+        .unwrap();
+
+        assert!(
+            apply(&plan, &path).contains("let computed = foo( 1,  2 );"),
+            "got:\n{}",
+            apply(&plan, &path)
+        );
+    }
+
+    #[test]
+    fn replaces_every_occurrence_when_asked() {
+        let src = "fn f() {\n    let a = x * 2;\n    let b = x * 2;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("x * 2").unwrap();
+        let plan = variable(&index, &path, Span::new(start, start + 5), "doubled", true).unwrap();
+
+        assert_eq!(plan.occurrences, 2);
+        let out = apply(&plan, &path);
+        assert_eq!(
+            out,
+            "fn f() {\n    let doubled = x * 2;\n    let a = doubled;\n    let b = doubled;\n}\n"
+        );
+        assert_eq!(out.matches("x * 2").count(), 1, "got:\n{out}");
+    }
+
+    #[test]
+    fn single_occurrence_mode_leaves_the_other_alone() {
+        let src = "fn f() {\n    let a = x * 2;\n    let b = x * 2;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("x * 2").unwrap();
+        let plan = variable(&index, &path, Span::new(start, start + 5), "doubled", false).unwrap();
+        assert_eq!(plan.occurrences, 1);
+        assert!(apply(&plan, &path).contains("let b = x * 2;"));
+    }
+
+    #[test]
+    fn refuses_to_extract_a_bare_name() {
+        let src = "fn f() {\n    let y = value;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("value").unwrap();
+        let err = variable(&index, &path, Span::new(start, start + 5), "alias", false)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("already a name"), "got: {err}");
+    }
+
+    #[test]
+    fn refuses_a_name_already_in_use() {
+        let src = "fn f() {\n    let existing = 1;\n    let y = a + b;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("a + b").unwrap();
+        let err = variable(
+            &index,
+            &path,
+            Span::new(start, start + 5),
+            "existing",
+            false,
+        )
+        .unwrap_err();
+        assert!(
+            err.downcast_ref::<Refusal>()
+                .is_some_and(|r| matches!(r, Refusal::NameCollision { .. })),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn refuses_unsupported_languages() {
+        // HTML has no construct that names a value, so the matrix marks the cell n/a.
+        let (tmp, index) = workspace(&[("page.html", "<html><body>hi</body></html>\n")]);
+        let path = tmp.path().join("page.html");
+        let err = variable(&index, &path, Span::new(6, 12), "x", false).unwrap_err();
+        assert!(
+            err.downcast_ref::<Refusal>()
+                .is_some_and(|r| matches!(r, Refusal::Unsupported { .. })),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn works_for_python_without_a_keyword() {
+        let src = "def f():\n    total = price * qty + 1\n";
+        let (tmp, index) = workspace(&[("a.py", src)]);
+        let path = tmp.path().join("a.py");
+
+        let start = src.find("price * qty").unwrap();
+        let plan = variable(
+            &index,
+            &path,
+            Span::new(start, start + "price * qty".len()),
+            "subtotal",
+            false,
+        )
+        .unwrap();
+
+        assert_eq!(
+            apply(&plan, &path),
+            "def f():\n    subtotal = price * qty\n    total = subtotal + 1\n"
+        );
+    }
+
+    #[test]
+    fn works_for_typescript_with_const() {
+        let src = "function f() {\n  const y = a * b + 1;\n}\n";
+        let (tmp, index) = workspace(&[("a.ts", src)]);
+        let path = tmp.path().join("a.ts");
+
+        let start = src.find("a * b").unwrap();
+        let plan = variable(&index, &path, Span::new(start, start + 5), "product", false).unwrap();
+        assert!(apply(&plan, &path).contains("const product = a * b;"));
+    }
+
+    #[test]
+    fn the_result_still_parses() {
+        // An extraction must not break the file.
+        let src = "fn f() {\n    let total = price * quantity + 10;\n}\n";
+        let (tmp, index) = workspace(&[("a.rs", src)]);
+        let path = tmp.path().join("a.rs");
+
+        let start = src.find("price * quantity").unwrap();
+        let plan = variable(
+            &index,
+            &path,
+            Span::new(start, start + "price * quantity".len()),
+            "subtotal",
+            false,
+        )
+        .unwrap();
+
+        let outcomes =
+            crate::edit::plan(&plan.edits, crate::edit::Validation::ReparseStrict).unwrap();
+        assert_eq!(outcomes.len(), 1);
+    }
+
+    #[test]
+    fn name_suggestions_are_usable_identifiers() {
+        assert_eq!(suggest_name("price"), "price");
+        assert_eq!(suggest_name("1 + 2"), "value_1");
+        assert!(!suggest_name("").is_empty());
+    }
 }
