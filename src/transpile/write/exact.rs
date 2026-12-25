@@ -881,25 +881,26 @@ impl Audit<'_> {
                         true => &r,
                         false => &l,
                     };
-                    let fine = match (to, other) {
-                        (Language::Python, Some(Type::Int | Type::Float | Type::Bool)) => true,
-                        (Language::TypeScript, Some(Type::Int | Type::Bool)) => true,
-                        _ => false,
-                    };
+                    let fine = matches!(
+                        (to, other),
+                        (Language::Python, Some(Type::Int | Type::Float | Type::Bool))
+                            | (Language::TypeScript, Some(Type::Int | Type::Bool))
+                    );
                     if !fine {
                         self.flag("mixed-text", "");
                     }
                 }
             }
-            BinaryOp::Mul if self.from == Language::Python => {
-                if many(&l) || many(&r) || text(&l) || text(&r) {
-                    self.flag("repeat", "");
-                }
+            BinaryOp::Mul
+                if self.from == Language::Python
+                    && (many(&l) || many(&r) || text(&l) || text(&r)) =>
+            {
+                self.flag("repeat", "");
             }
-            BinaryOp::FloorDiv | BinaryOp::FloorRem if strict => {
-                if l == Some(Type::Float) || r == Some(Type::Float) {
-                    self.flag("floor", "");
-                }
+            BinaryOp::FloorDiv | BinaryOp::FloorRem
+                if strict && (l == Some(Type::Float) || r == Some(Type::Float)) =>
+            {
+                self.flag("floor", "");
             }
             _ => {}
         }
