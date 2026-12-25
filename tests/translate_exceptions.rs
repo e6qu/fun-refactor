@@ -15,7 +15,8 @@ fn a_typescript_error_reaches_python_as_a_raise_it_can_catch() {
     let (_tmp, root) = common::tree(&[("exc.ts", source)]);
     let plan = transpile::plan(&root.join("exc.ts"), Language::Python).expect("a draft");
     assert!(
-        plan.output.contains("raise Exception(f\"negative: {n}\")"),
+        plan.output
+            .contains("raise Exception(f\"negative: {str(_fr_show_float(n))}\")"),
         "Error is the general Exception, and the number is said as text.\n{}",
         plan.output
     );

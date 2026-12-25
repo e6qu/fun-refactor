@@ -3905,6 +3905,9 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
                 });
                 return format!("todo!(/* {MARKER}: {} */)", source.replace("*/", "* /"));
             }
+            if let Some(text) = exact::method_call(out, callee, args, rust_expr) {
+                return text;
+            }
             if let Some(mapped) = rust_builtin(out, callee, args) {
                 return mapped;
             }
@@ -5764,6 +5767,9 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             )
         }
         Expr::Call { callee, args } => {
+            if let Some(text) = exact::method_call(out, callee, args, python_expr) {
+                return text;
+            }
             if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
             {
                 let floats = args.iter().any(|a| match static_type(out, a) {
@@ -7811,6 +7817,9 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
                 });
                 return format!("any(nil) /* {MARKER}: {} */", source.replace("*/", "* /"));
             }
+            if let Some(text) = exact::method_call(out, callee, args, go_expr) {
+                return text;
+            }
             if let Some(mapped) = go_builtin(out, callee, args) {
                 return mapped;
             }
@@ -9176,6 +9185,9 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
             ts_expr(out, index)
         ),
         Expr::Call { callee, args } => {
+            if let Some(text) = exact::method_call(out, callee, args, ts_expr) {
+                return text;
+            }
             if let Some(mapped) = ts_builtin(out, callee, args) {
                 return mapped;
             }
@@ -13103,6 +13115,10 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
                 shown(out, a, rendered)
             });
             format!("fmt.Println({rendered})")
+        }
+        (None, "int", [x]) if exact::fixed(out, x) => {
+            out.go_imports.insert("math");
+            format!("int(math.Trunc({}))", go_expr(out, x))
         }
         (None, "int", [x]) => format!("int({})", go_expr(out, x)),
         (None, "float", [x]) if exact::numeric(out, x) => format!("float64({})", go_expr(out, x)),

@@ -92,10 +92,109 @@ pub(super) fn numeric(out: &Out, e: &Expr) -> bool {
 
 pub(super) fn answered(method: &str) -> Option<Type> {
     match method {
-        "contains" => Some(Type::Bool),
-        "upper" | "lower" | "strip" | "join" => Some(Type::String),
+        "contains" | "startswith" | "endswith" | "startsWith" | "endsWith" | "HasPrefix"
+        | "HasSuffix" => Some(Type::Bool),
+        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" => Some(Type::String),
+        "split" | "Split" => Some(Type::List(Box::new(Type::String))),
         _ => None,
     }
+}
+
+fn renamed<'a>(
+    from: Language,
+    of: &'a Expr,
+    name: &'a str,
+    args: &'a [Expr],
+) -> (&'a Expr, &'a str, &'a [Expr]) {
+    let library = matches!(of, Expr::Name(module) if module == "strings");
+    let script = matches!(from, Language::TypeScript | Language::Java);
+    match (name, args) {
+        ("Split", [text, rest @ ..]) if library => (text, "split", rest),
+        ("HasPrefix", [text, rest @ ..]) if library => (text, "startswith", rest),
+        ("HasSuffix", [text, rest @ ..]) if library => (text, "endswith", rest),
+        ("ReplaceAll", [text, rest @ ..]) if library => (text, "replace", rest),
+        ("startsWith", _) if script => (of, "startswith", args),
+        ("endsWith", _) if script => (of, "endswith", args),
+        ("getOrDefault", _) if from == Language::Java => (of, "get", args),
+        _ => (of, name, args),
+    }
+}
+
+fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> Option<String> {
+    let kind = static_type(out, of);
+    let text = kind == Some(Type::String);
+    let held = match kind {
+        Some(Type::Map(_, value)) if matches!(of, Expr::Name(_)) => Some(*value),
+        _ => None,
+    };
+    let to = out.language;
+    let found = match (name, count) {
+        ("startswith", 1) if text => match to {
+            Language::Python => "@of@.startswith(@0@)",
+            Language::TypeScript => "@of@.startsWith(@0@)",
+            Language::Go => "strings.HasPrefix(@of@, @0@)",
+            Language::Rust => "@of@.starts_with(&*@0@)",
+            _ => return None,
+        },
+        ("endswith", 1) if text => match to {
+            Language::Python => "@of@.endswith(@0@)",
+            Language::TypeScript => "@of@.endsWith(@0@)",
+            Language::Go => "strings.HasSuffix(@of@, @0@)",
+            Language::Rust => "@of@.ends_with(&*@0@)",
+            _ => return None,
+        },
+        ("replace", 2) if text && from != Language::TypeScript => match to {
+            Language::Python => "@of@.replace(@0@, @1@)",
+            Language::TypeScript => "@of@.replaceAll(@0@, @1@)",
+            Language::Go => "strings.ReplaceAll(@of@, @0@, @1@)",
+            Language::Rust => "@of@.replace(&*@0@, &*@1@)",
+            _ => return None,
+        },
+        ("split", 1) if text && from != Language::Java => match to {
+            Language::Python | Language::TypeScript => "@of@.split(@0@)",
+            Language::Go => "strings.Split(@of@, @0@)",
+            Language::Rust => include_str!("split_rust.txt").trim_end(),
+            _ => return None,
+        },
+        ("get", 2) => match (to, held.and_then(stated)?) {
+            (Language::Python, _) => "@of@.get(@0@, @1@)",
+            (Language::TypeScript, _) => "(@of@[@0@] ?? @1@)",
+            (Language::Go, value) => {
+                let lookup = include_str!("get_go.txt").trim_end();
+                return Some(lookup.replace("@type@", &go_type(&value)));
+            }
+            _ => return None,
+        },
+        ("contains", 1) if held.is_some() => match to {
+            Language::TypeScript => "Object.hasOwn(@of@, @0@)",
+            Language::Go => "func() bool { _, ok := @of@[@0@]; return ok }()",
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(found.to_string())
+}
+
+pub(super) fn method_call(
+    out: &mut Out,
+    callee: &Expr,
+    args: &[Expr],
+    render: fn(&mut Out, &Expr) -> String,
+) -> Option<String> {
+    let from = out.source?;
+    let Expr::Field { of, name } = callee else {
+        return None;
+    };
+    let (of, name, args) = renamed(from, of, name, args);
+    let mut text = spelling(out, from, of, name, args.len())?;
+    if text.contains("strings.") {
+        out.go_imports.insert("strings");
+    }
+    text = text.replace("@of@", &receiver(render(out, of), of));
+    for (at, arg) in args.iter().enumerate() {
+        text = text.replace(&format!("@{at}@"), &render(out, arg));
+    }
+    Some(text)
 }
 
 fn constant(e: &Expr) -> bool {
@@ -117,6 +216,10 @@ fn fractional(e: &Expr) -> bool {
         Expr::Binary { left, right, .. } => fractional(left) || fractional(right),
         _ => false,
     }
+}
+
+pub(super) fn fixed(out: &Out, e: &Expr) -> bool {
+    out.source.is_some() && constant(e) && fractional(e)
 }
 
 pub(super) fn folds(out: &Out, left: &Expr, right: &Expr) -> bool {
@@ -944,6 +1047,10 @@ impl Audit<'_> {
     }
 
     fn method(&mut self, of: &Expr, name: &str, args: &[Expr]) {
+        let (of, name, args) = renamed(self.from, of, name, args);
+        if spelling(self.out, self.from, of, name, args.len()).is_some() {
+            return;
+        }
         let to = self.out.language;
         let kind = self.kind(of);
         let named = matches!(of, Expr::Name(_));
