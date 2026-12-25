@@ -1097,8 +1097,6 @@ function main(): void {
     console.log("empty text counts as false");
   }
   console.log(3 > 2);
-  console.log(null);
-  console.log(undefined);
   const shown = name || "nobody";
   console.log(shown);
   const zero = 0;
@@ -1345,9 +1343,27 @@ func main() {
 	counter := Counter{count: 4}
 	counter.step()
 	fmt.Println(counter.step())
+}
+##### go -> py ts: a record copied by assignment
+package main
+
+import "fmt"
+
+type Counter struct {
+	count int
+}
+
+func (c *Counter) step() int {
+	c.count++
+	return c.count
+}
+
+func main() {
+	counter := Counter{count: 4}
 	copied := counter
 	copied.step()
 	fmt.Println(counter.count)
+	fmt.Println(copied.count)
 }
 ##### go -> py ts: a loop with an index and a condition
 package main
@@ -1451,3 +1467,10 @@ func main() {
 	fmt.Println(strings.Split("a,b,c", ",")[1])
 	fmt.Println(strings.Repeat("ab", 3))
 }
+##### ts -> py: printed null and undefined
+function main(): void {
+  console.log(null);
+  console.log(undefined);
+}
+
+main();

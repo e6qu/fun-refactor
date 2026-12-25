@@ -35,6 +35,10 @@ fn differences(entry: &str) -> Vec<String> {
         Some(title) => (title, true),
         None => (title, false),
     };
+    let (title, limit) = match title.strip_suffix(" | limit") {
+        Some(title) => (title, true),
+        None => (title, false),
+    };
     let (title, stated) = match title.strip_suffix(" | stated") {
         Some(title) => (title, true),
         None => (title, false),
@@ -55,6 +59,7 @@ fn differences(entry: &str) -> Vec<String> {
     );
 
     let mut failures = Vec::new();
+    let mut stopped = 0;
     for to in targets.split(' ') {
         let case = format!("{from} -> {to}: {what}");
         let out = root.join(format!("out-{to}"));
@@ -74,7 +79,10 @@ fn differences(entry: &str) -> Vec<String> {
         ];
         let answer = match ask(&root, &command) {
             Ok(answer) => answer,
-            Err(_) if may_stop => continue,
+            Err(_) if may_stop => {
+                stopped += 1;
+                continue;
+            }
             Err(problem) => {
                 failures.push(format!("{case}: fr refused: {problem}"));
                 continue;
@@ -91,6 +99,7 @@ fn differences(entry: &str) -> Vec<String> {
         }
         let notes = answer["notes"].as_array().unwrap();
         if may_stop && carried > 0 {
+            stopped += 1;
             continue;
         }
         let text = std::fs::read_to_string(&written).unwrap_or_default();
@@ -101,6 +110,10 @@ fn differences(entry: &str) -> Vec<String> {
             continue;
         }
         match run(&out, to, file(to)) {
+            Ok(printed) if limit && printed.trim() == expected.trim() => failures.push(format!(
+                "{case}: the output is equal now, so the limit mark must go"
+            )),
+            _ if limit => {}
             Ok(printed) if printed.trim() == expected.trim() => {}
             Ok(printed) => failures.push(format!(
                 "{case}: PRINTS SOMETHING ELSE\n{text}\nsource:\n{expected}\ntranslation:\n{printed}"
@@ -109,6 +122,11 @@ fn differences(entry: &str) -> Vec<String> {
                 "{case}: the translation does not run:\n{text}\n{problem}"
             )),
         }
+    }
+    if may_stop && stopped == 0 {
+        failures.push(format!(
+            "{title}: every target translates this exactly, so the open mark must go"
+        ));
     }
     failures
 }

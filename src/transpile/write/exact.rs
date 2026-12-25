@@ -1,0 +1,801 @@
+use super::*;
+use std::collections::BTreeSet;
+
+const WORDS: &str = include_str!("exact.txt");
+
+const IMPLICIT: &[&str] = &[
+    "ZeroDivisionError",
+    "IndexError",
+    "KeyError",
+    "ArithmeticError",
+    "LookupError",
+    "TypeError",
+    "AttributeError",
+    "OverflowError",
+    "RecursionError",
+    "ArithmeticException",
+    "ArrayIndexOutOfBoundsException",
+    "IndexOutOfBoundsException",
+    "StringIndexOutOfBoundsException",
+    "NullPointerException",
+    "ClassCastException",
+    "NumberFormatException",
+    "RangeError",
+];
+
+const CHANGERS: &[&str] = &[
+    "append", "add", "remove", "insert", "pop", "sort", "reverse", "extend", "clear", "update",
+];
+
+fn sentence(key: &str, what: &str) -> String {
+    WORDS
+        .lines()
+        .find_map(|line| line.strip_prefix(key)?.strip_prefix(" = "))
+        .unwrap_or(key)
+        .replace("@what@", what)
+}
+
+pub(super) fn applies(from: Language, to: Language) -> bool {
+    let read = matches!(
+        from,
+        Language::Python | Language::TypeScript | Language::Go | Language::Java
+    );
+    let written = matches!(
+        to,
+        Language::Python | Language::TypeScript | Language::Go | Language::Rust
+    );
+    read && written && from != to
+}
+
+fn dynamic(language: Language) -> bool {
+    matches!(language, Language::Python | Language::TypeScript)
+}
+
+fn truth_words(language: Language) -> (&'static str, &'static str) {
+    match language {
+        Language::Python => ("True", "False"),
+        _ => ("true", "false"),
+    }
+}
+
+fn nothing_word(language: Language) -> Option<&'static str> {
+    match language {
+        Language::Python => Some("None"),
+        Language::Go => Some("<nil>"),
+        Language::Java => Some("null"),
+        _ => None,
+    }
+}
+
+fn root_of(e: &Expr) -> Option<&str> {
+    match e {
+        Expr::Name(name) => Some(name),
+        Expr::Field { of, .. } | Expr::Index { of, .. } => root_of(of),
+        _ => None,
+    }
+}
+
+pub(super) fn number(left: Option<Type>, right: Option<Type>) -> Option<Type> {
+    match (left?, right?) {
+        (left, right) if left == right => Some(left),
+        (Type::Int, Type::Float) | (Type::Float, Type::Int) => Some(Type::Float),
+        _ => None,
+    }
+}
+
+pub(super) fn more(out: &Out, e: &Expr) -> Option<Type> {
+    match e {
+        Expr::Binary {
+            op:
+                BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge,
+            ..
+        } => Some(Type::Bool),
+        Expr::Binary {
+            op: BinaryOp::And | BinaryOp::Or,
+            left,
+            right,
+        } => {
+            let truth = |side: &Expr| static_type(out, side) == Some(Type::Bool);
+            (truth(left) && truth(right)).then_some(Type::Bool)
+        }
+        Expr::Binary {
+            op: BinaryOp::TrueDiv,
+            ..
+        } => Some(Type::Float),
+        Expr::Unary {
+            op: UnaryOp::Not, ..
+        }
+        | Expr::InstanceOf { .. } => Some(Type::Bool),
+        Expr::Template(_) => Some(Type::String),
+        Expr::Index { of, .. } => match static_type(out, of)? {
+            Type::List(inner) => Some(*inner),
+            Type::Map(_, value) => Some(*value),
+            Type::String => Some(Type::String),
+            _ => None,
+        }
+        .filter(|ty| !matches!(ty, Type::Named { name, .. } if name.is_empty())),
+        Expr::Field { of, name } => match (static_type(out, of), of.as_ref()) {
+            (Some(Type::Named { name: record, .. }), _) => {
+                out.record_field_types.get(&record)?.get(name).cloned()
+            }
+            (None, Expr::Name(word))
+                if out.names.get(word).map(String::as_str) == Some(receiver_word(out.language)) =>
+            {
+                out.field_types.get(name).cloned()
+            }
+            _ => None,
+        },
+        Expr::Ternary {
+            then, otherwise, ..
+        } => {
+            let then = static_type(out, then)?;
+            (Some(&then) == static_type(out, otherwise).as_ref()).then_some(then)
+        }
+        Expr::RecordLit { ty, .. } => Some(Type::named(ty.clone())),
+        _ => None,
+    }
+}
+
+fn truth(out: &Out, from: Language, rendered: &str) -> Option<String> {
+    let (yes, no) = truth_words(from);
+    if truth_words(out.language) == (yes, no) {
+        return None;
+    }
+    Some(match out.language {
+        Language::Python => format!("(\"{yes}\" if {rendered} else \"{no}\")"),
+        Language::Go => format!("map[bool]string{{true: \"{yes}\", false: \"{no}\"}}[{rendered}]"),
+        Language::Rust => format!("(if {rendered} {{ \"{yes}\" }} else {{ \"{no}\" }})"),
+        _ => format!("({rendered} ? \"{yes}\" : \"{no}\")"),
+    })
+}
+
+pub(super) fn worded(out: &Out, arg: &Expr) -> bool {
+    plain(out, arg, "").is_some()
+}
+
+pub(super) fn plain(out: &Out, arg: &Expr, rendered: &str) -> Option<String> {
+    let from = out.source?;
+    if matches!(arg, Expr::Null) {
+        return Some(quoted(out.language, nothing_word(from)?));
+    }
+    if static_type(out, arg) != Some(Type::Bool) {
+        return None;
+    }
+    truth(out, from, rendered)
+}
+
+pub(super) fn as_text(out: &mut Out, arg: &Expr, rendered: &str) -> Option<String> {
+    let from = out.source?;
+    match static_type(out, arg)? {
+        Type::Bool => {
+            let words = truth(out, from, rendered)?;
+            Some(match out.language {
+                Language::Rust => format!("{words}.to_string()"),
+                _ => words,
+            })
+        }
+        Type::Float => {
+            out.float_style?;
+            let name = float_text::name(out.language)?;
+            out.float_shown = true;
+            if out.language == Language::Go {
+                out.go_imports.extend(["math", "strconv", "strings"]);
+            }
+            Some(match out.language {
+                Language::Python => format!("str({name}({rendered}))"),
+                _ => format!("{name}({rendered})"),
+            })
+        }
+        _ => None,
+    }
+}
+
+struct Audit<'a> {
+    out: &'a mut Out,
+    from: Language,
+    bound: BTreeSet<String>,
+    params: BTreeSet<String>,
+    caught: Vec<String>,
+    found: BTreeSet<String>,
+}
+
+fn names_of(f: &Function, into: &mut BTreeSet<String>) {
+    into.extend(f.params.iter().map(|p| p.name.clone()));
+    bound_names(&f.body, into);
+}
+
+pub(super) fn audit(out: &mut Out, module: &Module) {
+    let Some(from) = out.source else {
+        return;
+    };
+    let mut bound = BTreeSet::new();
+    for item in &module.items {
+        match item {
+            Item::Function(f) => names_of(f, &mut bound),
+            Item::Record(r) => r.methods.iter().for_each(|m| names_of(m, &mut bound)),
+            Item::Statement(stmt) => bound_names(std::slice::from_ref(stmt), &mut bound),
+            Item::Test { body, .. } => bound_names(body, &mut bound),
+            Item::Constant(c) => {
+                bound.insert(c.name.clone());
+            }
+            Item::Import {
+                target: Some(target),
+                ..
+            } if target.resolved.is_some() => {
+                for name in &target.names {
+                    bound.insert(name.alias.clone().unwrap_or_else(|| name.name.clone()));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut audit = Audit {
+        out,
+        from,
+        bound,
+        params: BTreeSet::new(),
+        caught: Vec::new(),
+        found: BTreeSet::new(),
+    };
+    for item in &module.items {
+        match item {
+            Item::Function(f) => audit.function(f),
+            Item::Record(r) => r.methods.iter().for_each(|m| audit.function(m)),
+            Item::Constant(c) => audit.expr(&c.value),
+            Item::Statement(stmt) => {
+                audit.out.binding_types.clear();
+                audit.stmt(stmt);
+            }
+            Item::Test { body, .. } => audit.block(body),
+            _ => {}
+        }
+    }
+    let Audit { out, found, .. } = audit;
+    out.binding_types.clear();
+    for text in found {
+        out.fidelity.carried_verbatim += 1;
+        out.fidelity.notes.push(text);
+    }
+}
+
+impl Audit<'_> {
+    fn flag(&mut self, key: &str, what: &str) {
+        self.found.insert(sentence(key, what));
+    }
+
+    fn kind(&self, e: &Expr) -> Option<Type> {
+        static_type(self.out, e)
+    }
+
+    fn is_caught(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Name(name) if self.caught.contains(name))
+    }
+
+    fn is_record(&self, kind: &Option<Type>) -> bool {
+        matches!(kind, Some(Type::Named { name, .. }) if self.out.records.contains_key(name))
+    }
+
+    fn function(&mut self, f: &Function) {
+        let kept = self.out.binding_types.clone();
+        let scope = self.out.enter_method(f);
+        self.out.binding_types = declared_bindings(f);
+        settle_list_element_types(f, self.out);
+        settle_set_element_types(f, self.out);
+        settle_inferred_bindings(f, self.out);
+        let returns = self.out.function_returns.clone();
+        settle_call_bindings(f, &returns, &mut self.out.binding_types);
+        let params = f
+            .params
+            .iter()
+            .map(|p| p.name.clone())
+            .filter(|name| Some(name) != f.receiver_binding.as_ref())
+            .collect();
+        let outer = std::mem::replace(&mut self.params, params);
+        for p in &f.params {
+            if let Some(default) = &p.default {
+                self.expr(default);
+            }
+        }
+        self.block(&f.body);
+        self.params = outer;
+        self.out.leave_method(scope);
+        self.out.binding_types = kept;
+    }
+
+    fn block(&mut self, body: &[Stmt]) {
+        for stmt in body {
+            self.stmt(stmt);
+        }
+    }
+
+    fn stmt(&mut self, stmt: &Stmt) {
+        match stmt {
+            Stmt::Return(Some(e)) | Stmt::Expr(e) | Stmt::Throw(e) => self.expr(e),
+            Stmt::Let {
+                value: Some(value), ..
+            } => {
+                self.shared(value);
+                self.expr(value);
+            }
+            Stmt::Assign { target, value } => {
+                self.changed(target);
+                self.shared(value);
+                self.expr(target);
+                self.expr(value);
+            }
+            Stmt::TupleAssign { value, .. } => self.expr(value),
+            Stmt::If { condition, .. } | Stmt::While { condition, .. } => {
+                self.truth(condition);
+                self.expr(condition);
+            }
+            Stmt::IfPresent { value, .. } | Stmt::WhilePresent { value, .. } => self.expr(value),
+            Stmt::CountedFor {
+                init,
+                condition,
+                update,
+                ..
+            } => {
+                if let Some(init) = init {
+                    self.stmt(init);
+                }
+                if let Some(condition) = condition {
+                    self.expr(condition);
+                }
+                if let Some(update) = update {
+                    self.stmt(update);
+                }
+            }
+            Stmt::ForEach { iterable, .. } | Stmt::ForEachIndexed { iterable, .. } => {
+                self.walked(iterable);
+                self.expr(iterable);
+            }
+            Stmt::Switch { subject, arms, .. } => {
+                self.expr(subject);
+                for (values, _) in arms {
+                    for value in values {
+                        self.expr(value);
+                    }
+                }
+            }
+            Stmt::MatchVariants { subject, .. } => self.expr(subject),
+            Stmt::Assert { condition, message } => {
+                self.expr(condition);
+                if let Some(message) = message {
+                    self.expr(message);
+                }
+            }
+            Stmt::LocalFunction(f) => self.function(f),
+            Stmt::BreakWith {
+                value: Some(value), ..
+            } => self.expr(value),
+            _ => {}
+        }
+        match stmt {
+            Stmt::Try {
+                body,
+                catches,
+                finally,
+                ..
+            } => {
+                self.block(body);
+                for catch in catches {
+                    if let Some(Type::Named { name, .. }) = &catch.ty {
+                        if IMPLICIT.contains(&name.as_str()) {
+                            self.flag("failure", name);
+                        }
+                    }
+                    let bound = catch.binding.clone();
+                    self.caught.extend(bound.clone());
+                    self.block(&catch.body);
+                    if bound.is_some() {
+                        self.caught.pop();
+                    }
+                }
+                self.block(finally);
+            }
+            _ => {
+                for inner in sub_bodies(stmt) {
+                    self.block(inner);
+                }
+            }
+        }
+    }
+
+    fn expr(&mut self, e: &Expr) {
+        match e {
+            Expr::Call { callee, args } => {
+                self.call(callee, args);
+                match callee.as_ref() {
+                    Expr::Name(_) => {}
+                    Expr::Field { of, .. } => self.expr(of),
+                    other => self.expr(other),
+                }
+                for arg in args {
+                    self.expr(arg);
+                }
+            }
+            Expr::Binary { op, left, right } => {
+                self.binary(*op, left, right);
+                self.expr(left);
+                self.expr(right);
+            }
+            Expr::Unary { op, operand } => {
+                if *op == UnaryOp::Not {
+                    self.truth(operand);
+                }
+                self.expr(operand);
+            }
+            Expr::Ternary {
+                condition,
+                then,
+                otherwise,
+            } => {
+                self.truth(condition);
+                self.expr(condition);
+                self.expr(then);
+                self.expr(otherwise);
+            }
+            Expr::Index { of, index } => {
+                self.index(of, index);
+                self.expr(of);
+                self.expr(index);
+            }
+            Expr::Template(parts) => {
+                for part in parts {
+                    if let TemplatePart::Expr(inner) = part {
+                        let kind = self.kind(inner);
+                        if !matches!(kind, Some(Type::Int | Type::String)) {
+                            self.flag("written-in", &expr_hint(inner));
+                        }
+                        self.expr(inner);
+                    }
+                }
+            }
+            Expr::Int(text) => self.whole(text),
+            Expr::Field { of, .. } | Expr::Await(of) | Expr::Propagate(of) => self.expr(of),
+            Expr::Keyword { value, .. }
+            | Expr::Cast { value, .. }
+            | Expr::InstanceOf { value, .. } => self.expr(value),
+            Expr::New { args, .. } => args.iter().for_each(|arg| self.expr(arg)),
+            Expr::RecordLit { fields, .. } | Expr::Variant { fields, .. } => {
+                fields.iter().for_each(|(_, value)| self.expr(value))
+            }
+            Expr::Coalesce { value, fallback } => {
+                self.expr(value);
+                self.expr(fallback);
+            }
+            Expr::Tuple(items) | Expr::ListLit(items) | Expr::SetLit(items) => {
+                items.iter().for_each(|item| self.expr(item))
+            }
+            Expr::MapLit(entries) => {
+                for (key, value) in entries {
+                    self.expr(key);
+                    self.expr(value);
+                }
+            }
+            Expr::Lambda { body, .. } => self.expr(body),
+            Expr::Comprehension {
+                element,
+                iterable,
+                condition,
+                ..
+            } => {
+                self.expr(element);
+                self.expr(iterable);
+                if let Some(condition) = condition {
+                    self.expr(condition);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn truth(&mut self, e: &Expr) {
+        if !dynamic(self.from) {
+            return;
+        }
+        match e {
+            Expr::Binary {
+                op: BinaryOp::And | BinaryOp::Or,
+                left,
+                right,
+            } => {
+                self.truth(left);
+                self.truth(right);
+            }
+            Expr::Unary {
+                op: UnaryOp::Not,
+                operand,
+            } => self.truth(operand),
+            Expr::Bool(_) => {}
+            _ => {
+                let fine = match self.kind(e) {
+                    Some(Type::Bool) => true,
+                    Some(Type::Int | Type::String) => dynamic(self.out.language),
+                    _ => false,
+                };
+                if !fine {
+                    self.flag("truth", &expr_hint(e));
+                }
+            }
+        }
+    }
+
+    fn binary(&mut self, op: BinaryOp, left: &Expr, right: &Expr) {
+        let (l, r) = (self.kind(left), self.kind(right));
+        let to = self.out.language;
+        let many = |kind: &Option<Type>| holds_many(kind);
+        let text = |kind: &Option<Type>| kind == &Some(Type::String);
+        let literal = |side: &Expr| matches!(side, Expr::Int(_) | Expr::Float(_));
+        let strict = matches!(to, Language::Go | Language::Rust);
+        let mixed = matches!(
+            (&l, &r),
+            (Some(Type::Int), Some(Type::Float)) | (Some(Type::Float), Some(Type::Int))
+        );
+        let arithmetic = !matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Xor);
+        if strict && mixed && arithmetic && !literal(left) && !literal(right) {
+            self.flag("mixed", "");
+        }
+        match op {
+            BinaryOp::Eq | BinaryOp::Ne => {
+                let held = many(&l) || many(&r) || self.is_record(&l) || self.is_record(&r);
+                let alike = matches!(
+                    (self.from, to),
+                    (Language::Python, Language::Rust) | (Language::Go, Language::Python)
+                );
+                if held && !alike {
+                    self.flag("same", "");
+                }
+            }
+            BinaryOp::And | BinaryOp::Or if dynamic(self.from) => {
+                let fine = |kind: &Option<Type>| match kind {
+                    Some(Type::Bool) => true,
+                    Some(Type::Int | Type::String) => dynamic(to),
+                    _ => false,
+                };
+                if !(fine(&l) && fine(&r)) {
+                    self.flag("choice", "");
+                }
+            }
+            BinaryOp::Add => {
+                if many(&l) || many(&r) {
+                    self.flag("joined", "");
+                }
+                let converts = matches!(self.from, Language::TypeScript | Language::Java);
+                if converts && text(&l) != text(&r) {
+                    let other = match text(&l) {
+                        true => &r,
+                        false => &l,
+                    };
+                    let fine = match (to, other) {
+                        (Language::Python, Some(Type::Int | Type::Float | Type::Bool)) => true,
+                        (Language::TypeScript, Some(Type::Int | Type::Bool)) => true,
+                        _ => false,
+                    };
+                    if !fine {
+                        self.flag("mixed-text", "");
+                    }
+                }
+            }
+            BinaryOp::Mul if self.from == Language::Python => {
+                if many(&l) || many(&r) || text(&l) || text(&r) {
+                    self.flag("repeat", "");
+                }
+            }
+            BinaryOp::FloorDiv | BinaryOp::FloorRem if strict => {
+                if l == Some(Type::Float) || r == Some(Type::Float) {
+                    self.flag("floor", "");
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn index(&mut self, of: &Expr, index: &Expr) {
+        let negative = match index {
+            Expr::Unary {
+                op: UnaryOp::Neg, ..
+            } => true,
+            Expr::Int(text) => text.starts_with('-'),
+            _ => false,
+        };
+        if negative && self.from == Language::Python {
+            self.flag("from-end", "");
+        }
+        self.letter(of);
+    }
+
+    fn letter(&mut self, of: &Expr) {
+        let bytes = matches!(self.out.language, Language::Go | Language::Rust);
+        if self.kind(of) == Some(Type::String) && (bytes || self.from == Language::Go) {
+            self.flag("letter", "");
+        }
+    }
+
+    fn whole(&mut self, text: &str) {
+        let Ok(value) = text.replace('_', "").parse::<i128>() else {
+            return;
+        };
+        let fits = match self.out.language {
+            Language::TypeScript => value.unsigned_abs() <= 1 << 53,
+            Language::Go | Language::Rust => i64::try_from(value).is_ok(),
+            _ => true,
+        };
+        if !fits {
+            self.flag("wide", text);
+        }
+    }
+
+    fn shared(&mut self, value: &Expr) {
+        if !matches!(
+            value,
+            Expr::Name(_) | Expr::Field { .. } | Expr::Index { .. }
+        ) {
+            return;
+        }
+        let kind = self.kind(value);
+        let record = self.is_record(&kind);
+        let list = matches!(kind, Some(Type::List(_)));
+        let lost = match self.out.language {
+            Language::Go => (list || record) && self.from != Language::Go,
+            Language::Rust => holds_many(&kind) || record,
+            _ => record && self.from == Language::Go,
+        };
+        if lost {
+            self.flag("shared", &expr_hint(value));
+        }
+    }
+
+    fn changed(&mut self, target: &Expr) {
+        let field = matches!(target, Expr::Field { .. });
+        if !field && !matches!(target, Expr::Index { .. }) {
+            return;
+        }
+        let Some(root) = root_of(target) else {
+            return;
+        };
+        if !self.params.contains(root) {
+            return;
+        }
+        let lost = match self.out.language {
+            Language::Rust => true,
+            Language::Go => field,
+            _ => false,
+        };
+        if lost {
+            let root = root.to_string();
+            self.flag("grows", &root);
+        }
+    }
+
+    fn walked(&mut self, iterable: &Expr) {
+        match self.kind(iterable) {
+            Some(Type::Map(_, _) | Type::Set(_)) => self.flag("order", &expr_hint(iterable)),
+            Some(Type::String) if !(dynamic(self.from) && dynamic(self.out.language)) => {
+                self.flag("letter", "")
+            }
+            _ => {}
+        }
+    }
+
+    fn call(&mut self, callee: &Expr, args: &[Expr]) {
+        match callee {
+            Expr::Name(name) if shadows_builtin(self.out, name) => {}
+            Expr::Name(name) => match (name.as_str(), args) {
+                ("print", _) => args.iter().for_each(|arg| self.printed(arg)),
+                ("len", [x]) => self.measured(x),
+                ("str", [x]) => {
+                    let known = matches!(
+                        self.kind(x),
+                        Some(Type::Int | Type::String | Type::Float | Type::Bool)
+                    );
+                    if !known && !self.is_caught(x) {
+                        self.flag("text-of", &expr_hint(x));
+                    }
+                }
+                ("int", [x]) => {
+                    if !matches!(self.kind(x), Some(Type::Int | Type::Float)) {
+                        self.flag("number-of", &expr_hint(x));
+                    }
+                }
+                ("slice", [of, from, to]) => {
+                    self.index(of, from);
+                    self.index(of, to);
+                }
+                ("trunc", [_]) | ("ushr", [_, _]) | ("super", _) => {}
+                (name, _) if name.starts_with("__fr_") => {}
+                (name, _) if self.bound.contains(name) || self.params.contains(name) => {}
+                (name, _) => self.flag("call", name),
+            },
+            Expr::Field { of, name } => self.method(of, name, args),
+            _ => {}
+        }
+    }
+
+    fn printed(&mut self, arg: &Expr) {
+        if let Expr::Keyword { name, .. } = arg {
+            self.flag("print-option", name);
+            return;
+        }
+        if matches!(arg, Expr::Null) {
+            if nothing_word(self.from).is_none() {
+                self.flag("printed", "null");
+            }
+            return;
+        }
+        let kind = self.kind(arg);
+        let known = matches!(
+            kind,
+            Some(Type::Int | Type::String | Type::Float | Type::Bool)
+        );
+        if !known && !holds_many(&kind) && !self.is_caught(arg) {
+            self.flag("printed", &expr_hint(arg));
+        }
+    }
+
+    fn measured(&mut self, x: &Expr) {
+        let to = self.out.language;
+        let strict = matches!(to, Language::Go | Language::Rust);
+        match self.kind(x) {
+            Some(Type::String) => {
+                let ascii = matches!(x, Expr::Str(text) if text.is_ascii());
+                if self.from == Language::Go && !ascii {
+                    self.flag("bytes", &expr_hint(x));
+                }
+            }
+            Some(Type::List(_)) => {}
+            Some(Type::Map(_, _) | Type::Set(_)) => {
+                if to == Language::TypeScript && !matches!(x, Expr::Name(_)) {
+                    self.flag("measure", &expr_hint(x));
+                }
+            }
+            _ => {
+                if strict || self.from == Language::Go {
+                    self.flag("measure", &expr_hint(x));
+                }
+            }
+        }
+    }
+
+    fn method(&mut self, of: &Expr, name: &str, args: &[Expr]) {
+        let to = self.out.language;
+        let kind = self.kind(of);
+        let named = matches!(of, Expr::Name(_));
+        let set = named && matches!(kind, Some(Type::Set(_)));
+        if CHANGERS.contains(&name) {
+            let lost = to == Language::Rust || (to == Language::Go && name == "append");
+            if let Some(root) = root_of(of).filter(|root| self.params.contains(*root)) {
+                if lost {
+                    let root = root.to_string();
+                    self.flag("grows", &root);
+                }
+            }
+        }
+        let fine = match (name, args) {
+            ("append", [_]) | ("upper" | "lower" | "strip", []) => true,
+            ("join", [_]) => to != Language::Rust || matches!(of, Expr::Str(_)),
+            ("contains", [needle]) => match to {
+                Language::TypeScript => set || matches!(kind, Some(Type::String | Type::List(_))),
+                Language::Go => matches!(kind, Some(Type::String | Type::Set(_))),
+                Language::Rust => {
+                    set || (kind == Some(Type::String) && matches!(needle, Expr::Str(_)))
+                }
+                _ => true,
+            },
+            ("add" | "remove", [_]) if set => true,
+            _ => {
+                let declared = self.out.methods.contains(name)
+                    || self.out.properties.contains(name)
+                    || self
+                        .out
+                        .records
+                        .values()
+                        .any(|fields| fields.iter().any(|field| field == name));
+                declared && (kind.is_none() || self.is_record(&kind))
+            }
+        };
+        if !fine {
+            self.flag("method", name);
+        }
+    }
+}
