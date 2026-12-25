@@ -155,7 +155,7 @@ impl Capability {
                 },
                 C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. Bindings with no stated type stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. Dictionaries and other bindings with no stated type stay open.",
                 },
                 C::Provenance => IndependentCheck {
                     target: "tests/link_behavior.rs",
@@ -167,7 +167,7 @@ impl Capability {
                 },
                 C::Openapi => IndependentCheck {
                     target: "tests/link_behavior.rs",
-                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. Router prefixes written as text are part of the comparison. Computed prefixes, dependencies and request bodies stay open.",
+                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. The comparison covers parameters, request bodies, what dependencies read, routes added by a call, and prefixes built from text constants. Prefixes read at run time, form fields and uploads stay open.",
                 },
             },
             driver: "tests/capability_claims.rs",
