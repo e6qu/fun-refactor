@@ -616,6 +616,13 @@ fn banner(
             )));
         }
     }
+    if fidelity.unchecked_forms > 0 {
+        out.push_str(&comment(&format!(
+            "{} form(s) lie outside the checked translations, so this file may behave \
+             differently from its source.",
+            fidelity.unchecked_forms
+        )));
+    }
     // A sweep can rename a declaration this file owns, which the file itself has no way to
     // know.
     for note in sweep_notes {

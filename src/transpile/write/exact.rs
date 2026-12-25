@@ -75,6 +75,156 @@ fn root_of(e: &Expr) -> Option<&str> {
     }
 }
 
+pub(super) fn cast(out: &Out, ty: &Expr) -> Option<Type> {
+    let Expr::Name(name) = ty else {
+        return None;
+    };
+    match (out.source?, name.as_str()) {
+        (Language::Java, "int" | "long" | "short") => Some(Type::Int),
+        (Language::Java, "double" | "float") => Some(Type::Float),
+        _ => None,
+    }
+}
+
+pub(super) fn numeric(out: &Out, e: &Expr) -> bool {
+    out.source.is_some() && matches!(static_type(out, e), Some(Type::Int | Type::Float))
+}
+
+pub(super) fn answered(method: &str) -> Option<Type> {
+    match method {
+        "contains" => Some(Type::Bool),
+        "upper" | "lower" | "strip" | "join" => Some(Type::String),
+        _ => None,
+    }
+}
+
+fn constant(e: &Expr) -> bool {
+    match e {
+        Expr::Int(_) | Expr::Float(_) => true,
+        Expr::Unary {
+            op: UnaryOp::Neg,
+            operand,
+        } => constant(operand),
+        Expr::Binary { left, right, .. } => constant(left) && constant(right),
+        _ => false,
+    }
+}
+
+fn fractional(e: &Expr) -> bool {
+    match e {
+        Expr::Float(_) => true,
+        Expr::Unary { operand, .. } => fractional(operand),
+        Expr::Binary { left, right, .. } => fractional(left) || fractional(right),
+        _ => false,
+    }
+}
+
+pub(super) fn folds(out: &Out, left: &Expr, right: &Expr) -> bool {
+    let both = constant(left) && constant(right);
+    out.source.is_some() && both && (fractional(left) || fractional(right))
+}
+
+fn stated(ty: Type) -> Option<Type> {
+    Some(ty).filter(|ty| !matches!(ty, Type::Named { name, .. } if name.is_empty()))
+}
+
+pub(super) fn settle(f: &Function, out: &mut Out) {
+    if out.source.is_none() {
+        return;
+    }
+    for _ in 0..2 {
+        each_stmt(&f.body, &mut |stmt| {
+            let mut learned: Vec<(&String, Type)> = Vec::new();
+            match stmt {
+                Stmt::TupleAssign { names, value, .. } => {
+                    if let Some(Type::Tuple(parts)) = static_type(out, value) {
+                        if parts.len() == names.len() {
+                            learned.extend(names.iter().zip(parts));
+                        }
+                    }
+                }
+                Stmt::ForEach {
+                    binding, iterable, ..
+                } => match static_type(out, iterable) {
+                    Some(Type::List(inner) | Type::Set(inner)) => learned.push((binding, *inner)),
+                    Some(Type::String) => learned.push((binding, Type::String)),
+                    _ => {}
+                },
+                Stmt::ForEachIndexed {
+                    index,
+                    binding,
+                    iterable,
+                    ..
+                } => match static_type(out, iterable) {
+                    Some(Type::List(inner)) => {
+                        learned.push((index, Type::Int));
+                        learned.push((binding, *inner));
+                    }
+                    Some(Type::Map(key, value)) => {
+                        learned.push((index, *key));
+                        learned.push((binding, *value));
+                    }
+                    _ => {}
+                },
+                Stmt::Let {
+                    name,
+                    ty: None,
+                    value: Some(value),
+                    ..
+                } => learned.extend(static_type(out, value).map(|ty| (name, ty))),
+                _ => {}
+            }
+            for (name, ty) in learned {
+                if let Some(ty) = stated(ty) {
+                    out.binding_types.entry(name.clone()).or_insert(ty);
+                }
+            }
+        });
+    }
+}
+
+fn raises(out: &Out, body: &[Stmt]) -> bool {
+    fn calls(out: &Out, e: &Expr) -> bool {
+        match e {
+            Expr::Call { callee, args } | Expr::New { callee, args } => {
+                let known = match callee.as_ref() {
+                    Expr::Name(name) => out.throwing.contains(name),
+                    Expr::Field { name, .. } => out.methods.contains(name),
+                    _ => true,
+                };
+                known || args.iter().any(|arg| calls(out, arg))
+            }
+            Expr::Binary { left, right, .. } => calls(out, left) || calls(out, right),
+            Expr::Unary { operand, .. } | Expr::Await(operand) | Expr::Propagate(operand) => {
+                calls(out, operand)
+            }
+            Expr::Index { of, index } => calls(out, of) || calls(out, index),
+            Expr::Field { of, .. } => calls(out, of),
+            Expr::Template(parts) => parts.iter().any(|part| match part {
+                TemplatePart::Expr(inner) => calls(out, inner),
+                TemplatePart::Text(_) => false,
+            }),
+            Expr::Keyword { value, .. } => calls(out, value),
+            _ => false,
+        }
+    }
+    let mut found = false;
+    each_stmt(body, &mut |stmt| {
+        found |= match stmt {
+            Stmt::Throw(_) | Stmt::Try { .. } => true,
+            Stmt::Expr(e) | Stmt::Return(Some(e)) => calls(out, e),
+            Stmt::Let { value: Some(e), .. } | Stmt::Assign { value: e, .. } => calls(out, e),
+            Stmt::If { condition, .. } | Stmt::While { condition, .. } => calls(out, condition),
+            Stmt::TupleAssign { value, .. } => calls(out, value),
+            Stmt::ForEach { iterable, .. } | Stmt::ForEachIndexed { iterable, .. } => {
+                calls(out, iterable)
+            }
+            _ => false,
+        };
+    });
+    found
+}
+
 pub(super) fn number(left: Option<Type>, right: Option<Type>) -> Option<Type> {
     match (left?, right?) {
         (left, right) if left == right => Some(left),
@@ -95,8 +245,10 @@ pub(super) fn more(out: &Out, e: &Expr) -> Option<Type> {
             left,
             right,
         } => {
-            let truth = |side: &Expr| static_type(out, side) == Some(Type::Bool);
-            (truth(left) && truth(right)).then_some(Type::Bool)
+            let (left, right) = (static_type(out, left)?, static_type(out, right)?);
+            let chosen =
+                matches!(left, Type::Int | Type::String) && out.source.is_some_and(dynamic);
+            (left == right && (left == Type::Bool || chosen)).then_some(left)
         }
         Expr::Binary {
             op: BinaryOp::TrueDiv,
@@ -115,9 +267,15 @@ pub(super) fn more(out: &Out, e: &Expr) -> Option<Type> {
         }
         .filter(|ty| !matches!(ty, Type::Named { name, .. } if name.is_empty())),
         Expr::Field { of, name } => match (static_type(out, of), of.as_ref()) {
-            (Some(Type::Named { name: record, .. }), _) => {
-                out.record_field_types.get(&record)?.get(name).cloned()
-            }
+            (Some(Type::Named { name: record, .. }), _) => out
+                .record_field_types
+                .get(&record)
+                .and_then(|fields| fields.get(name).cloned())
+                .or_else(|| {
+                    let defaults = out.record_field_defaults.get(&record)?;
+                    let (_, value) = defaults.iter().find(|(field, _)| field == name)?;
+                    literal_type_of(value)
+                }),
             (None, Expr::Name(word))
                 if out.names.get(word).map(String::as_str) == Some(receiver_word(out.language)) =>
             {
@@ -132,6 +290,13 @@ pub(super) fn more(out: &Out, e: &Expr) -> Option<Type> {
             (Some(&then) == static_type(out, otherwise).as_ref()).then_some(then)
         }
         Expr::RecordLit { ty, .. } => Some(Type::named(ty.clone())),
+        Expr::Cast { ty, .. } => cast(out, ty),
+        Expr::ListLit(items) => {
+            let inner = items.first().and_then(|first| static_type(out, first));
+            Some(Type::List(Box::new(
+                inner.unwrap_or_else(|| Type::named("")),
+            )))
+        }
         _ => None,
     }
 }
@@ -241,7 +406,13 @@ pub(super) fn audit(out: &mut Out, module: &Module) {
         match item {
             Item::Function(f) => audit.function(f),
             Item::Record(r) => r.methods.iter().for_each(|m| audit.function(m)),
-            Item::Constant(c) => audit.expr(&c.value),
+            Item::Constant(c) => {
+                let text = static_type(audit.out, &c.value) == Some(Type::String);
+                if text && audit.out.language == Language::Rust {
+                    audit.flag("text-constant", &c.name);
+                }
+                audit.expr(&c.value);
+            }
             Item::Statement(stmt) => {
                 audit.out.binding_types.clear();
                 audit.stmt(stmt);
@@ -253,7 +424,7 @@ pub(super) fn audit(out: &mut Out, module: &Module) {
     let Audit { out, found, .. } = audit;
     out.binding_types.clear();
     for text in found {
-        out.fidelity.carried_verbatim += 1;
+        out.fidelity.unchecked_forms += 1;
         out.fidelity.notes.push(text);
     }
 }
@@ -284,6 +455,7 @@ impl Audit<'_> {
         settle_inferred_bindings(f, self.out);
         let returns = self.out.function_returns.clone();
         settle_call_bindings(f, &returns, &mut self.out.binding_types);
+        settle(f, self.out);
         let params = f
             .params
             .iter()
@@ -378,12 +550,15 @@ impl Audit<'_> {
                 ..
             } => {
                 self.block(body);
+                let waits = catches.iter().any(|catch| match &catch.ty {
+                    Some(Type::Named { name, .. }) => IMPLICIT.contains(&name.as_str()),
+                    Some(_) => false,
+                    None => !raises(self.out, body),
+                });
+                if waits {
+                    self.flag("failure", "");
+                }
                 for catch in catches {
-                    if let Some(Type::Named { name, .. }) = &catch.ty {
-                        if IMPLICIT.contains(&name.as_str()) {
-                            self.flag("failure", name);
-                        }
-                    }
                     let bound = catch.binding.clone();
                     self.caught.extend(bound.clone());
                     self.block(&catch.body);
@@ -444,7 +619,11 @@ impl Audit<'_> {
                 for part in parts {
                     if let TemplatePart::Expr(inner) = part {
                         let kind = self.kind(inner);
-                        if !matches!(kind, Some(Type::Int | Type::String)) {
+                        let known = matches!(
+                            kind,
+                            Some(Type::Int | Type::String | Type::Float | Type::Bool)
+                        );
+                        if !known && !self.is_caught(inner) {
                             self.flag("written-in", &expr_hint(inner));
                         }
                         self.expr(inner);
@@ -453,9 +632,13 @@ impl Audit<'_> {
             }
             Expr::Int(text) => self.whole(text),
             Expr::Field { of, .. } | Expr::Await(of) | Expr::Propagate(of) => self.expr(of),
-            Expr::Keyword { value, .. }
-            | Expr::Cast { value, .. }
-            | Expr::InstanceOf { value, .. } => self.expr(value),
+            Expr::Cast { ty, value } => {
+                if self.from == Language::Java && cast(self.out, ty).is_none() {
+                    self.flag("cast", &expr_hint(ty));
+                }
+                self.expr(value);
+            }
+            Expr::Keyword { value, .. } | Expr::InstanceOf { value, .. } => self.expr(value),
             Expr::New { args, .. } => args.iter().for_each(|arg| self.expr(arg)),
             Expr::RecordLit { fields, .. } | Expr::Variant { fields, .. } => {
                 fields.iter().for_each(|(_, value)| self.expr(value))
@@ -560,6 +743,9 @@ impl Audit<'_> {
             BinaryOp::Add => {
                 if many(&l) || many(&r) {
                     self.flag("joined", "");
+                }
+                if to == Language::Rust && (text(&l) || text(&r)) {
+                    self.flag("text-plus", "");
                 }
                 let converts = matches!(self.from, Language::TypeScript | Language::Java);
                 if converts && text(&l) != text(&r) {
@@ -693,7 +879,7 @@ impl Audit<'_> {
                         self.flag("text-of", &expr_hint(x));
                     }
                 }
-                ("int", [x]) => {
+                ("int" | "float" | "float64", [x]) => {
                     if !matches!(self.kind(x), Some(Type::Int | Type::Float)) {
                         self.flag("number-of", &expr_hint(x));
                     }

@@ -760,6 +760,7 @@ pub struct Fidelity {
     pub printed_differently: usize,
     /// Powers left to the target's own arithmetic, which can round another way.
     pub computed_differently: usize,
+    pub unchecked_forms: usize,
     /// One line per thing that did not translate, with where it was.
     pub notes: Vec<String>,
 }

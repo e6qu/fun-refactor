@@ -89,7 +89,8 @@ fn differences(entry: &str) -> Vec<String> {
             }
         };
         let count = |field: &str| answer[field].as_u64().unwrap();
-        let carried = count("carried_verbatim") + count("printed_differently");
+        let carried =
+            count("carried_verbatim") + count("printed_differently") + count("unchecked_forms");
         let computed = count("computed_differently");
         if stated != (computed > 0) {
             failures.push(format!(
