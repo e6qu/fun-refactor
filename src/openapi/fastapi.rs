@@ -1176,9 +1176,9 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
         notes,
     };
     let mut routes = Vec::new();
-    for at in 0..project.files.len() {
+    for (at, file) in project.files.iter().enumerate() {
         if contract.file(at) {
-            routes.push(project.files[at].path.clone());
+            routes.push(file.path.clone());
         }
     }
 
