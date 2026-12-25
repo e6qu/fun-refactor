@@ -23,6 +23,28 @@ const IMPLICIT: &[&str] = &[
     "RangeError",
 ];
 
+const QUIET: &[&str] = &[
+    "print",
+    "len",
+    "str",
+    "int",
+    "float",
+    "slice",
+    "trunc",
+    "append",
+    "upper",
+    "lower",
+    "strip",
+    "join",
+    "contains",
+    "add",
+    "get",
+    "startswith",
+    "endswith",
+    "replace",
+    "split",
+];
+
 const CHANGERS: &[&str] = &[
     "append", "add", "remove", "insert", "pop", "sort", "reverse", "extend", "clear", "update",
 ];
@@ -291,8 +313,11 @@ fn raises(out: &Out, body: &[Stmt]) -> bool {
         match e {
             Expr::Call { callee, args } | Expr::New { callee, args } => {
                 let known = match callee.as_ref() {
-                    Expr::Name(name) => out.throwing.contains(name),
-                    Expr::Field { name, .. } => out.methods.contains(name),
+                    Expr::Name(name) if out.functions.contains_key(name) => {
+                        out.throwing.contains(name)
+                    }
+                    Expr::Name(name) => !QUIET.contains(&name.as_str()),
+                    Expr::Field { name, .. } => !QUIET.contains(&name.as_str()),
                     _ => true,
                 };
                 known || args.iter().any(|arg| calls(out, arg))

@@ -1079,6 +1079,13 @@ Elsewhere the report counts the print in `printed_differently` and does not call
 A printed list of numbers or truth values from Python or Go keeps the source's form too. So does a Go list of text.
 The report counts any other printed list, set, map or tuple in `printed_differently`.
 TypeScript and Rust targets reformat only arguments of a known type.
+A printed truth value keeps the source's word, and so does a float or truth value written into text.
+
+Some forms run differently in the target even when every construct has a counterpart.
+From Python, TypeScript, Go and Java into Python, TypeScript, Go and Rust, the report counts them in `unchecked_forms`.
+A note names each one: a call the file does not declare, a list under two names, a condition that is not a truth value.
+The command still writes the file, and its header says that it may behave differently from its source.
+A whole number that outgrows the target's range at run time stays unreported.
 
 `--out` chooses the destination and `--force` overwrites. The original always
 stays: nobody can read a deleted input back out of the diff.
