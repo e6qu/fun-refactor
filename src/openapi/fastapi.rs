@@ -382,6 +382,22 @@ impl Project {
                     .then(|| text.to_string())
             }
             "identifier" | "attribute" => self.constant(at, self.text(at, node), depth),
+            "call" => {
+                let arguments = node.child_by_field_name("arguments")?;
+                let called = self.field(at, node, "function");
+                let (there, function) = self.defined(at, called, "function_definition")?;
+                let wrapped = function.parent().map(|outer| outer.kind());
+                let body = function.child_by_field_name("body")?;
+                let only = body.named_child(0)?;
+                let plain = arguments.named_child_count() == 0
+                    && wrapped != Some("decorated_definition")
+                    && body.named_child_count() == 1
+                    && only.kind() == "return_statement";
+                match plain {
+                    true => self.value(there, only.named_child(0)?, depth + 1),
+                    false => None,
+                }
+            }
             _ => None,
         }
     }
@@ -397,10 +413,10 @@ impl Project {
         found.child_by_field_name("value")
     }
 
-    fn first<'a>(&self, call: Node<'a>) -> Option<Node<'a>> {
+    fn placed<'a>(&self, call: Node<'a>, place: u32) -> Option<Node<'a>> {
         let arguments = call.child_by_field_name("arguments")?;
-        let first = arguments.named_child(0)?;
-        (first.kind() != "keyword_argument").then_some(first)
+        let found = arguments.named_child(place)?;
+        (found.kind() != "keyword_argument").then_some(found)
     }
 
     fn needs(&self, at: usize, call: Node<'_>) -> Vec<(usize, String)> {
@@ -561,7 +577,7 @@ impl Mounting {
                         if project.field(at, function, "attribute") != "include_router" {
                             continue;
                         }
-                        let child = project.first(node).map(|first| project.text(at, first));
+                        let child = project.placed(node, 0).map(|first| project.text(at, first));
                         found.mounts.push(Mount {
                             file: at,
                             parent: project.field(at, function, "object").to_string(),
@@ -979,15 +995,14 @@ struct Offer {
 fn offer(
     project: &Project,
     at: usize,
-    decorator: Node<'_>,
+    call: Node<'_>,
     root: &Path,
     notes: &mut Vec<String>,
 ) -> Option<Offer> {
-    let call = decorator.named_child(0).filter(|c| c.kind() == "call")?;
     let function = call.child_by_field_name("function")?;
     let verb = project.field(at, function, "attribute");
     let verbs: Vec<String> = match verb {
-        "api_route" => match project.argument(at, call, "methods") {
+        "api_route" | "add_api_route" => match project.argument(at, call, "methods") {
             Some(list) => {
                 let mut cursor = list.walk();
                 let all: Vec<Node<'_>> = list.named_children(&mut cursor).collect();
@@ -1001,7 +1016,7 @@ fn offer(
         _ => return None,
     };
     let written = project
-        .first(call)
+        .placed(call, 0)
         .or_else(|| project.argument(at, call, "path"))?;
     let Some(path) = project.value(at, written, 0) else {
         notes.push(format!(
@@ -1019,94 +1034,150 @@ fn offer(
     })
 }
 
-pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Baseline> {
-    let parsers = Parsers::new();
-    let mut paths: Map<String, Value> = Map::new();
-    let mut schemas: Map<String, Value> = Map::new();
-    let mut notes = Vec::new();
-    let mut routes = Vec::new();
-    let project = Project::read(&parsers, files, root, &mut notes);
-    let mounting = Mounting::read(&project, root, &mut notes);
+struct Contract<'a> {
+    project: &'a Project,
+    mounting: Mounting,
+    root: &'a Path,
+    paths: Map<String, Value>,
+    schemas: Map<String, Value>,
+    notes: Vec<String>,
+}
 
-    for at in 0..project.files.len() {
+impl Contract<'_> {
+    fn serve(&mut self, at: usize, offer: &Offer, there: usize, function: Node<'_>) {
+        let reaches = self.mounting.reaches(self.project, at, &offer.receiver, 0);
+        for (prefix, needs) in reaches {
+            let route = format!("{prefix}{}", offer.path);
+            let mut reading = Reading {
+                project: self.project,
+                root: self.root,
+                in_path: nextjs::path_parameters(&route),
+                taken: Vec::new(),
+                sent: Vec::new(),
+                seen: BTreeSet::new(),
+                notes: &mut self.notes,
+                schemas: &mut self.schemas,
+            };
+            reading.signature(there, function, false);
+            for (from, target) in needs.iter().chain(&offer.needs) {
+                reading.dependency(*from, target);
+            }
+            let body = reading.body();
+            let places = ["path", "query", "header", "cookie"];
+            let parameters: Vec<Value> = places
+                .iter()
+                .flat_map(|place| reading.taken.iter().filter(move |one| one.place == *place))
+                .map(|one| {
+                    json!({
+                        "name": one.name,
+                        "in": one.place,
+                        "required": one.required,
+                        "schema": one.schema
+                    })
+                })
+                .collect();
+            let entry = self
+                .paths
+                .entry(route.clone())
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("a path item is an object");
+            for verb in &offer.verbs {
+                let mut operation = json!({
+                    "operationId": format!("{verb}{}", operation_suffix(&route)),
+                    "parameters": parameters,
+                    "responses": {
+                        "default": { "description": "not declared by the source" }
+                    }
+                });
+                if let Some(body) = &body {
+                    operation["requestBody"] = body.clone();
+                }
+                entry.insert(verb.clone(), operation);
+            }
+        }
+    }
+
+    fn file(&mut self, at: usize) -> bool {
+        let project = self.project;
         let mut found_here = false;
         let mut stack = vec![project.files[at].parsed.root()];
         while let Some(node) = stack.pop() {
             let mut cursor = node.walk();
             stack.extend(node.children(&mut cursor));
-            if node.kind() != "decorated_definition" {
-                continue;
-            }
-            let Some(function) = node.child_by_field_name("definition") else {
-                continue;
-            };
-            if function.kind() != "function_definition" {
-                continue;
-            }
-            let mut inside = node.walk();
-            let decorators: Vec<Node<'_>> = node
-                .children(&mut inside)
-                .filter(|child| child.kind() == "decorator")
-                .collect();
-            for decorator in decorators {
-                let Some(offer) = offer(&project, at, decorator, root, &mut notes) else {
-                    continue;
-                };
-                found_here = true;
-                for (prefix, needs) in mounting.reaches(&project, at, &offer.receiver, 0) {
-                    let route = format!("{prefix}{}", offer.path);
-                    let mut reading = Reading {
-                        project: &project,
-                        root,
-                        in_path: nextjs::path_parameters(&route),
-                        taken: Vec::new(),
-                        sent: Vec::new(),
-                        seen: BTreeSet::new(),
-                        notes: &mut notes,
-                        schemas: &mut schemas,
+            match node.kind() {
+                "decorated_definition" => {
+                    let function = node.child_by_field_name("definition");
+                    let Some(function) = function.filter(|f| f.kind() == "function_definition")
+                    else {
+                        continue;
                     };
-                    reading.signature(at, function, false);
-                    for (there, target) in needs.iter().chain(&offer.needs) {
-                        reading.dependency(*there, target);
-                    }
-                    let body = reading.body();
-                    let places = ["path", "query", "header", "cookie"];
-                    let parameters: Vec<Value> = places
-                        .iter()
-                        .flat_map(|place| {
-                            reading.taken.iter().filter(move |one| one.place == *place)
-                        })
-                        .map(|one| {
-                            json!({
-                                "name": one.name,
-                                "in": one.place,
-                                "required": one.required,
-                                "schema": one.schema
-                            })
-                        })
+                    let mut inside = node.walk();
+                    let calls: Vec<Node<'_>> = node
+                        .children(&mut inside)
+                        .filter(|child| child.kind() == "decorator")
+                        .filter_map(|decorator| decorator.named_child(0))
+                        .filter(|call| call.kind() == "call")
                         .collect();
-                    let entry = paths
-                        .entry(route.clone())
-                        .or_insert_with(|| json!({}))
-                        .as_object_mut()
-                        .expect("a path item is an object");
-                    for verb in &offer.verbs {
-                        let mut operation = json!({
-                            "operationId": format!("{verb}{}", operation_suffix(&route)),
-                            "parameters": parameters,
-                            "responses": {
-                                "default": { "description": "not declared by the source" }
-                            }
-                        });
-                        if let Some(body) = &body {
-                            operation["requestBody"] = body.clone();
+                    for call in calls {
+                        let read = offer(project, at, call, self.root, &mut self.notes);
+                        if let Some(offer) = read {
+                            found_here = true;
+                            self.serve(at, &offer, at, function);
                         }
-                        entry.insert(verb.clone(), operation);
                     }
                 }
+                "call" => {
+                    let function = node.child_by_field_name("function");
+                    let added = function.map(|f| project.field(at, f, "attribute"));
+                    if added != Some("add_api_route") {
+                        continue;
+                    }
+                    let handler = project
+                        .placed(node, 1)
+                        .or_else(|| project.argument(at, node, "endpoint"));
+                    let Some(handler) = handler else {
+                        continue;
+                    };
+                    let name = project.text(at, handler);
+                    let defined = project.defined(at, name, "function_definition");
+                    let read = offer(project, at, node, self.root, &mut self.notes);
+                    match (read, defined) {
+                        (Some(offer), Some((there, function))) => {
+                            found_here = true;
+                            self.serve(at, &offer, there, function);
+                        }
+                        (Some(_), None) => self.notes.push(format!(
+                            "{}: these files do not define the handler `{name}`, so this view \
+                             leaves its route out",
+                            relative(self.root, &project.files[at].path)
+                        )),
+                        (None, _) => {}
+                    }
+                }
+                _ => {}
             }
         }
-        if found_here {
+        found_here
+    }
+}
+
+pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Baseline> {
+    let parsers = Parsers::new();
+    let mut notes = Vec::new();
+    let project = Project::read(&parsers, files, root, &mut notes);
+    let mounting = Mounting::read(&project, root, &mut notes);
+    let mut contract = Contract {
+        project: &project,
+        mounting,
+        root,
+        paths: Map::new(),
+        schemas: Map::new(),
+        notes,
+    };
+    let mut routes = Vec::new();
+    for at in 0..project.files.len() {
+        if contract.file(at) {
             routes.push(project.files[at].path.clone());
         }
     }
@@ -1118,13 +1189,13 @@ pub fn from_fastapi(title: &str, root: &Path, files: &[PathBuf]) -> Result<Basel
             "version": "0.0.0",
             "description": include_str!("fastapi.txt").trim(),
         },
-        "paths": Value::Object(paths),
-        "components": { "schemas": Value::Object(schemas) },
+        "paths": Value::Object(contract.paths),
+        "components": { "schemas": Value::Object(contract.schemas) },
     });
 
     Ok(Baseline {
         document,
-        notes,
+        notes: contract.notes,
         routes,
     })
 }

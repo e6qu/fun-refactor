@@ -1160,8 +1160,10 @@ It adds what each dependency reads: `Depends(…)` in a signature, and `dependen
 a router, a mount or the app. A model parameter becomes the request body, with its fields.
 It applies every prefix on `APIRouter(prefix=…)` and `include_router(…, prefix=…)`, through nested
 routers too. A prefix or path may be text, or text built from constants with `+` or an f-string.
-A prefix that a call returns gets a note, and its routes appear without it.
-Form fields, uploaded files and routes added at run time are outside this view.
+So may the text a function returns, when a `return` is all the function holds.
+A prefix read at run time gets a note, and its routes appear without it.
+`add_api_route` with a named handler counts as a route.
+Form fields, uploaded files and routes added in a loop are outside this view.
 
 ## Housekeeping
 

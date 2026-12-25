@@ -350,7 +350,7 @@ async def both(q: str = "x"):
 @app.api_route("/one")
 async def one():
     return 1
-##### py: a prefix a function returns | limit
+##### py: a prefix a function returns
 from fastapi import APIRouter, FastAPI
 
 
@@ -360,6 +360,39 @@ def made():
 
 app = FastAPI()
 router = APIRouter(prefix=made())
+
+
+@router.get("/x")
+async def x():
+    return 1
+
+
+app.include_router(router)
+##### py: routes added by a call
+from fastapi import FastAPI
+
+import handlers
+
+app = FastAPI()
+
+
+async def late(q: int = 1):
+    return 1
+
+
+app.add_api_route("/late", late)
+app.add_api_route("/both/{name}", handlers.both, methods=["PUT", "DELETE"])
+app.add_api_route(path="/named", endpoint=late, methods=["POST"])
+=== handlers.py
+async def both(name: str, deep: bool = False):
+    return 1
+##### py: a prefix read from the environment | limit
+import os
+
+from fastapi import APIRouter, FastAPI
+
+app = FastAPI()
+router = APIRouter(prefix=os.environ.get("PREFIX", "/env"))
 
 
 @router.get("/x")
