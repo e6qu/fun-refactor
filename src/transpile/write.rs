@@ -8062,6 +8062,7 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
             if args.is_empty() {
                 quoted(Language::Go, &literal)
             } else {
+                out.go_imports.insert("fmt");
                 format!(
                     "fmt.Sprintf({}, {})",
                     quoted(Language::Go, &literal),
