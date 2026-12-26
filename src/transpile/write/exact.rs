@@ -471,6 +471,67 @@ pub(super) fn from_end(
     Some(text.replace("@of@", &render(out, of)).replace("@i@", &at))
 }
 
+fn options(from: Language, args: &[Expr]) -> Option<(String, String, Vec<&Expr>)> {
+    if from != Language::Python {
+        return None;
+    }
+    let (mut sep, mut end) = (" ".to_string(), "\n".to_string());
+    let mut shown = Vec::new();
+    let mut named = false;
+    for arg in args {
+        match arg {
+            Expr::Keyword { name, value } => {
+                let Expr::Str(text) = value.as_ref() else {
+                    return None;
+                };
+                match name.as_str() {
+                    "sep" => sep = text.clone(),
+                    "end" => end = text.clone(),
+                    _ => return None,
+                }
+                named = true;
+            }
+            other => shown.push(other),
+        }
+    }
+    named.then_some((sep, end, shown))
+}
+
+fn printing(
+    out: &mut Out,
+    from: Language,
+    args: &[Expr],
+    render: fn(&mut Out, &Expr) -> String,
+) -> Option<String> {
+    let (sep, end, items) = options(from, args)?;
+    let to = suffix(out.language)?;
+    let word = match items.is_empty() {
+        true => "printend",
+        false => "print",
+    };
+    let whole = figured(&format!("{word}.{to}"), &Type::Int)?;
+    let each = figured(&format!("printed.{to}"), &Type::Int)?;
+    let mut written = Vec::new();
+    for item in items {
+        let rendered = render(out, item);
+        let text = shown(out, item, rendered);
+        written.push(each.replace("@item@", &text));
+    }
+    if out.language == Language::Go {
+        out.go_imports.insert("fmt");
+        if !written.is_empty() {
+            out.go_imports.insert("strings");
+        }
+    }
+    let language = out.language;
+    Some(
+        whole
+            .replace("@items@", &written.join(", "))
+            .replace("@sep@", &quoted(language, &sep))
+            .replace("@end@", &quoted(language, &end)),
+    )
+}
+
 fn once(side: &Expr) -> bool {
     matches!(side, Expr::Name(_) | Expr::Int(_) | Expr::Str(_))
 }
@@ -570,6 +631,9 @@ pub(super) fn method_call(
 ) -> Option<String> {
     let from = out.source?;
     if let Expr::Name(name) = callee {
+        if name == "print" && !shadows_builtin(out, name) {
+            return printing(out, from, args, render);
+        }
         let (mut text, _) = figure(out, from, name, args)?;
         for import in ["slices", "math"] {
             if text.contains(&format!("{import}.")) {
@@ -1545,7 +1609,12 @@ impl Audit<'_> {
         match callee {
             Expr::Name(name) if shadows_builtin(self.out, name) => {}
             Expr::Name(name) => match (name.as_str(), args) {
-                ("print", _) => args.iter().for_each(|arg| self.printed(arg)),
+                ("print", _) => match options(self.from, args) {
+                    Some((_, _, items)) if suffix(self.out.language) != Some("py") => {
+                        items.into_iter().for_each(|arg| self.printed(arg))
+                    }
+                    _ => args.iter().for_each(|arg| self.printed(arg)),
+                },
                 (name, _) if figure(self.out, self.from, name, args).is_some() => {}
                 ("len", [x]) => self.measured(x),
                 ("str", [x]) => {
