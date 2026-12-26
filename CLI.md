@@ -1080,12 +1080,22 @@ A printed list of numbers or truth values from Python or Go keeps the source's f
 The report counts any other printed list, set, map or tuple in `printed_differently`.
 TypeScript and Rust targets reformat only arguments of a known type.
 A printed truth value keeps the source's word, and so does a float or truth value written into text.
-From Python, several everyday forms translate exactly into TypeScript, Go and Rust.
+From Python, many everyday forms translate exactly into TypeScript, Go and Rust.
 A `range` with a literal step becomes a stepped loop, and `0 < n <= 10` becomes two comparisons.
 `sum`, `min`, `max`, `abs`, `sorted`, `sort` and `reverse` use the target's own spelling for a list of numbers.
+Words sort by code point in every target.
 A literal index from the end of a named list counts back from its length.
+A slice of a named list or text clamps its bounds the way Python does, and it copies.
 A list, text or number used as a condition becomes an explicit test against empty or zero.
-Text times a literal count repeats the text.
+`a or b` and `a and b` over two numbers or two texts choose a value the way Python does.
+Text times a literal count repeats the text, and a one-item list times a count fills a list.
+Two lists joined with `+` make a new list, and `==` between lists compares their content.
+One letter out of text, and a loop over text, count letters where Go and Rust count bytes.
+`round` with one argument rounds a half to the even neighbour.
+`//` and `%` over floats round the way Python does.
+`print` with a literal `sep` or `end` writes that separator and ending.
+A map lookup with a default and a key test work in Rust too.
+From Java, a printed list of numbers keeps Java's form, and text methods cross into TypeScript.
 
 Some forms run differently in the target even when every construct has a counterpart.
 From Python, TypeScript, Go and Java into Python, TypeScript, Go and Rust, the report counts them in `unchecked_forms`.
