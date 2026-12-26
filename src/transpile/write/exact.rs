@@ -117,7 +117,9 @@ pub(super) fn answered(method: &str) -> Option<Type> {
     match method {
         "contains" | "startswith" | "endswith" | "startsWith" | "endsWith" | "HasPrefix"
         | "HasSuffix" => Some(Type::Bool),
-        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" => Some(Type::String),
+        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" | "repeat" => {
+            Some(Type::String)
+        }
         "split" | "Split" => Some(Type::List(Box::new(Type::String))),
         _ => None,
     }
@@ -188,6 +190,12 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
             Language::TypeScript => "@of@.replaceAll(@0@, @1@)",
             Language::Go => "strings.ReplaceAll(@of@, @0@, @1@)",
             Language::Rust => "@of@.replace(&*@0@, &*@1@)",
+            _ => return None,
+        },
+        ("repeat", 1) if text && from == Language::Python => match to {
+            Language::TypeScript => "@of@.repeat(@0@)",
+            Language::Go => "strings.Repeat(@of@, @0@)",
+            Language::Rust => "@of@.repeat(@0@)",
             _ => return None,
         },
         ("split", 1) if text && from != Language::Java => match to {
@@ -640,6 +648,122 @@ struct Audit<'a> {
 fn names_of(f: &Function, into: &mut BTreeSet<String>) {
     into.extend(f.params.iter().map(|p| p.name.clone()));
     bound_names(&f.body, into);
+}
+
+fn explicit(out: &Out, e: &mut Expr) {
+    match e {
+        Expr::Binary {
+            op: BinaryOp::And | BinaryOp::Or,
+            left,
+            right,
+        } => {
+            explicit(out, left);
+            explicit(out, right);
+        }
+        Expr::Unary {
+            op: UnaryOp::Not,
+            operand,
+        } => explicit(out, operand),
+        _ => {
+            let kind = static_type(out, e);
+            let empty = match kind {
+                Some(Type::Int | Type::List(_)) => Expr::Int("0".to_string()),
+                Some(Type::Float) => Expr::Float("0.0".to_string()),
+                Some(Type::String) => Expr::Str(String::new()),
+                _ => return,
+            };
+            let held = std::mem::replace(e, Expr::Null);
+            let subject = match kind {
+                Some(Type::List(_)) => Expr::Call {
+                    callee: Box::new(Expr::Name("len".to_string())),
+                    args: vec![held],
+                },
+                _ => held,
+            };
+            *e = Expr::Binary {
+                op: BinaryOp::Ne,
+                left: Box::new(subject),
+                right: Box::new(empty),
+            };
+        }
+    }
+}
+
+fn repeated(out: &Out, e: &mut Expr) {
+    for inner in subexpressions_mut(e) {
+        repeated(out, inner);
+    }
+    let counted =
+        |count: &Expr| matches!(count, Expr::Int(n) if n.chars().all(|c| c.is_ascii_digit()));
+    let text = |side: &Expr| static_type(out, side) == Some(Type::String);
+    let made = match &*e {
+        Expr::Binary {
+            op: BinaryOp::Mul,
+            left,
+            right,
+        } => {
+            let sides = match (text(left) && counted(right), counted(left) && text(right)) {
+                (true, _) => Some((left, right)),
+                (_, true) => Some((right, left)),
+                _ => None,
+            };
+            sides.map(|(of, count)| Expr::Call {
+                callee: Box::new(Expr::Field {
+                    of: of.clone(),
+                    name: "repeat".to_string(),
+                }),
+                args: vec![(**count).clone()],
+            })
+        }
+        _ => None,
+    };
+    if let Some(made) = made {
+        *e = made;
+    }
+}
+
+fn conditions(out: &Out, body: &mut [Stmt]) {
+    for stmt in body.iter_mut() {
+        if let Stmt::If { condition, .. } | Stmt::While { condition, .. } = stmt {
+            explicit(out, condition);
+        }
+        for e in statement_expressions_mut(stmt) {
+            repeated(out, e);
+        }
+        for inner in sub_bodies_mut(stmt) {
+            conditions(out, inner);
+        }
+    }
+}
+
+fn truthful(out: &mut Out, f: &mut Function) {
+    let kept = out.binding_types.clone();
+    let scope = out.enter_method(f);
+    out.binding_types = declared_bindings(f);
+    settle_list_element_types(f, out);
+    settle_set_element_types(f, out);
+    settle_inferred_bindings(f, out);
+    let returns = out.function_returns.clone();
+    settle_call_bindings(f, &returns, &mut out.binding_types);
+    settle(f, out);
+    conditions(out, &mut f.body);
+    out.leave_method(scope);
+    out.binding_types = kept;
+}
+
+pub(super) fn truths(out: &mut Out, module: &Module) -> Option<Module> {
+    if out.source != Some(Language::Python) || shadows_builtin(out, "len") {
+        return None;
+    }
+    let mut module = module.clone();
+    for item in &mut module.items {
+        match item {
+            Item::Function(f) => truthful(out, f),
+            Item::Record(r) => r.methods.iter_mut().for_each(|m| truthful(out, m)),
+            _ => {}
+        }
+    }
+    Some(module)
 }
 
 pub(super) fn audit(out: &mut Out, module: &Module) {

@@ -1402,6 +1402,8 @@ fn written(
                 .insert((sum.name.clone(), variant.name.clone()), spelled);
         }
     }
+    let truthful = exact::truths(&mut out, module);
+    let module = truthful.as_ref().unwrap_or(module);
     exact::audit(&mut out, module);
     // A target without inheritance can still hold what a base in the same module contributed.
     let flattened = match language {
