@@ -59,7 +59,7 @@ fn a_division_with_a_float_in_it_keeps_its_fraction() {
     // `10 / 4.0` is 2.5 in Java too.
     let tmp = tempfile::tempdir().expect("a temporary directory");
     let out = translated(tmp.path(), "Halves.java", HALVES_JAVA, Language::TypeScript);
-    assert!(out.contains("console.log(10 / 4.0);"), "{out}");
+    assert!(out.contains("console.log(frShowFloat(10 / 4.0));"), "{out}");
 }
 
 #[test]

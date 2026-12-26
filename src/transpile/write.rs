@@ -21,6 +21,7 @@ enum Kind {
 }
 
 /// Does this expression call one of the module's failing functions anywhere?
+mod exact;
 mod lean;
 
 fn contains_failing_call(out: &Out, e: &Expr) -> bool {
@@ -1164,7 +1165,15 @@ pub(super) fn write_from(
     context: Option<&Module>,
 ) -> Result<(String, Fidelity)> {
     let shown = float_text::style(from, language);
-    written(language, module, context.unwrap_or(module), true, shown)
+    let source = Some(from).filter(|from| exact::applies(*from, language));
+    written(
+        language,
+        module,
+        context.unwrap_or(module),
+        true,
+        shown,
+        source,
+    )
 }
 
 fn write_in_context_with_fields(
@@ -1173,7 +1182,7 @@ fn write_in_context_with_fields(
     context: &Module,
     translate_fields: bool,
 ) -> Result<(String, Fidelity)> {
-    written(language, module, context, translate_fields, None)
+    written(language, module, context, translate_fields, None, None)
 }
 
 fn written(
@@ -1182,9 +1191,11 @@ fn written(
     context: &Module,
     translate_fields: bool,
     shown: Option<float_text::Style>,
+    source: Option<Language>,
 ) -> Result<(String, Fidelity)> {
     let mut out = Out::new(language);
     out.float_style = shown;
+    out.source = source;
     // What the sweep had to change about this file travels with it, so the
     // header says it rather than the reader discovering a renamed type.
     out.fidelity
@@ -1307,6 +1318,17 @@ fn written(
             _ => None,
         })
         .collect();
+    out.constant_types = context
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Constant(c) => {
+                let ty = c.ty.clone().or_else(|| literal_type_of(&c.value))?;
+                Some((c.name.clone(), ty))
+            }
+            _ => None,
+        })
+        .collect();
     out.throwing = throwing_functions(context);
     // A record's methods declare returns as much as a loose function does.
     out.function_returns = context
@@ -1376,6 +1398,7 @@ fn written(
                 .insert((sum.name.clone(), variant.name.clone()), spelled);
         }
     }
+    exact::audit(&mut out, module);
     // A target without inheritance can still hold what a base in the same module contributed.
     let flattened = match language {
         Language::Rust | Language::Go | Language::Zig => {
@@ -1525,6 +1548,9 @@ fn powered(out: &mut Out, name: &str, base: &str, power: &str) -> Option<String>
 }
 
 fn shown(out: &mut Out, arg: &Expr, rendered: String) -> String {
+    if let Some(text) = exact::plain(out, arg, &rendered) {
+        return text;
+    }
     let ty = static_type(out, arg);
     if holds_many(&ty) {
         let text = match &ty {
@@ -1560,6 +1586,8 @@ fn shown(out: &mut Out, arg: &Expr, rendered: String) -> String {
 
 struct Out {
     language: Language,
+    source: Option<Language>,
+    constant_types: BTreeMap<String, Type>,
     float_style: Option<float_text::Style>,
     float_shown: bool,
     text: String,
@@ -1676,6 +1704,8 @@ impl Out {
     fn new(language: Language) -> Self {
         Out {
             language,
+            source: None,
+            constant_types: BTreeMap::new(),
             float_style: None,
             float_shown: false,
             text: String::new(),
@@ -2849,6 +2879,7 @@ fn rust_function(out: &mut Out, f: &Function, method: bool) {
     settle_inferred_bindings(f, out);
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
     out.rust_mutated = rust_mutated_names(&f.body);
     // The source's word for the receiver, spelled this target's way inside this body.
     let scope = out.enter_method(f);
@@ -2892,7 +2923,11 @@ fn rust_function(out: &mut Out, f: &Function, method: bool) {
                 unknown(out, &p.name)
             }
         };
-        params.push(format!("{spelled}: {ty}"));
+        let mutable = match out.source.is_some() && out.rust_mutated.contains(&p.name) {
+            true => "mut ",
+            false => "",
+        };
+        params.push(format!("{mutable}{spelled}: {ty}"));
     }
     // A function that can fail says so in its signature here: `Result<T, String>`,
     // with the message as the error the way every thrown message crossed.
@@ -3870,6 +3905,9 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
                 });
                 return format!("todo!(/* {MARKER}: {} */)", source.replace("*/", "* /"));
             }
+            if let Some(text) = exact::method_call(out, callee, args, rust_expr) {
+                return text;
+            }
             if let Some(mapped) = rust_builtin(out, callee, args) {
                 return mapped;
             }
@@ -4172,7 +4210,8 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
                     }
                     TemplatePart::Expr(e) => {
                         literal.push_str("{}");
-                        args.push(rust_expr(out, e));
+                        let rendered = rust_expr(out, e);
+                        args.push(exact::as_text(out, e, &rendered).unwrap_or(rendered));
                     }
                 }
             }
@@ -4596,6 +4635,7 @@ fn python_function(out: &mut Out, f: &Function, method: bool) {
     settle_inferred_bindings(f, out);
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
 
     let mut changed = false;
     let mut params: Vec<String> = Vec::new();
@@ -5589,6 +5629,7 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
             .binding_types
             .get(name)
             .or_else(|| out.field_types.get(name))
+            .or_else(|| out.constant_types.get(name))
             .cloned(),
         Expr::Propagate(inner) | Expr::Await(inner) => static_type(out, inner),
         // `+` with a string on either side is concatenation, and the whole of it is a string
@@ -5603,9 +5644,18 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
             (Expr::Name(name), 1) if name == "float" => Some(Type::Float),
             (Expr::Name(name), 1) if name == "bool" => Some(Type::Bool),
             // Otherwise a call's static type is the callee's declared return.
-            (Expr::Name(f), _) => out.function_returns.get(f.as_str()).cloned(),
+            (Expr::Name(f), _) => out
+                .function_returns
+                .get(f.as_str())
+                .cloned()
+                .or_else(|| out.records.contains_key(f).then(|| Type::named(f.clone())))
+                .or_else(|| (f == "float64").then_some(Type::Float)),
             // `b.get()` answers what `get` declares.
-            (Expr::Field { name, .. }, _) => out.function_returns.get(name.as_str()).cloned(),
+            (Expr::Field { name, .. }, _) => out
+                .function_returns
+                .get(name.as_str())
+                .cloned()
+                .or_else(|| exact::answered(name)),
             _ => None,
         },
         Expr::Binary {
@@ -5617,8 +5667,7 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
             if left.as_ref() == Some(&Type::String) || right.as_ref() == Some(&Type::String) {
                 return Some(Type::String);
             }
-            let left = left?;
-            (left == right?).then_some(left)
+            exact::number(left, right)
         }
         // Arithmetic keeps the type of its operands where both agree.
         Expr::Binary {
@@ -5631,15 +5680,12 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 | BinaryOp::Div,
             left,
             right,
-        } => {
-            let left = static_type(out, left)?;
-            (left == static_type(out, right)?).then_some(left)
-        }
+        } => exact::number(static_type(out, left), static_type(out, right)),
         Expr::Unary {
             op: UnaryOp::Neg,
             operand,
         } => static_type(out, operand),
-        _ => None,
+        other => exact::more(out, other),
     }
 }
 
@@ -5721,13 +5767,17 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             )
         }
         Expr::Call { callee, args } => {
+            if let Some(text) = exact::method_call(out, callee, args, python_expr) {
+                return text;
+            }
             if matches!(callee.as_ref(), Expr::Name(n) if n == "print" && !shadows_builtin(out, n))
             {
                 let floats = args.iter().any(|a| match static_type(out, a) {
                     Some(ty) => ty == Type::Float || holds_many(&Some(ty)),
                     None => may_be_a_number(a),
                 });
-                if floats && out.float_style.is_some() {
+                let worded = args.iter().any(|a| exact::worded(out, a));
+                if (floats || worded) && out.float_style.is_some() {
                     let rendered = joined(args, |a| {
                         let rendered = python_expr(out, a);
                         shown(out, a, rendered)
@@ -5752,6 +5802,15 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             if let (Expr::Name(name), [x]) = (callee.as_ref(), args.as_slice()) {
                 if name == "trunc" {
                     return format!("int({})", python_expr(out, &x.clone()));
+                }
+                if name == "float64" && exact::numeric(out, x) {
+                    return format!("float({})", python_expr(out, &x.clone()));
+                }
+                if name == "str" && !shadows_builtin(out, name) {
+                    let rendered = python_expr(out, x);
+                    if let Some(text) = exact::as_text(out, x, &rendered) {
+                        return text;
+                    }
                 }
             }
             if let (Expr::Name(name), [x, n]) = (callee.as_ref(), args.as_slice()) {
@@ -5816,19 +5875,27 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             // Python raises instead.
             if *op == BinaryOp::Add {
                 let text = |e: &Expr| static_type(out, e) == Some(Type::String);
-                let number =
-                    |e: &Expr| matches!(static_type(out, e), Some(Type::Int | Type::Float));
+                let number = |e: &Expr| {
+                    matches!(
+                        static_type(out, e),
+                        Some(Type::Int | Type::Float | Type::Bool)
+                    )
+                };
                 if text(left) && number(right) {
+                    let rendered = python_expr(out, right);
+                    let written = exact::as_text(out, right, &rendered)
+                        .unwrap_or_else(|| format!("str({rendered})"));
                     return format!(
-                        "{} + str({})",
+                        "{} + {written}",
                         binary_operand(python_expr(out, left), left, *op, false),
-                        python_expr(out, right)
                     );
                 }
                 if number(left) && text(right) {
+                    let rendered = python_expr(out, left);
+                    let written = exact::as_text(out, left, &rendered)
+                        .unwrap_or_else(|| format!("str({rendered})"));
                     return format!(
-                        "str({}) + {}",
-                        python_expr(out, left),
+                        "{written} + {}",
                         binary_operand(python_expr(out, right), right, *op, true)
                     );
                 }
@@ -5852,7 +5919,14 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
             let rendered: Vec<String> = args.iter().map(|a| python_expr(out, a)).collect();
             format!("{}({})", python_expr(out, callee), rendered.join(", "))
         }
-        Expr::Cast { value, .. } => python_expr(out, value),
+        Expr::Cast { ty, value } => {
+            let rendered = python_expr(out, value);
+            match exact::cast(out, ty) {
+                Some(Type::Int) => format!("int({rendered})"),
+                Some(Type::Float) => format!("float({rendered})"),
+                _ => rendered,
+            }
+        }
         Expr::InstanceOf { value, ty } => {
             let rendered = python_expr(out, value);
             format!("isinstance({rendered}, {})", python_expr(out, ty))
@@ -5911,6 +5985,7 @@ fn python_expr(out: &mut Out, e: &Expr) -> String {
                     TemplatePart::Text(text) => rendered.push((false, text.clone())),
                     TemplatePart::Expr(e) => {
                         let text = python_expr(out, e);
+                        let text = exact::as_text(out, e, &text).unwrap_or(text);
                         rendered.push((true, text));
                     }
                 }
@@ -6361,13 +6436,15 @@ fn keywords_must_carry(out: &Out, callee: &Expr, args: &[Expr], settled: bool) -
 }
 
 fn resolve_keywords(out: &Out, callee: &Expr, args: &[Expr]) -> Option<Vec<Expr>> {
-    if !args.iter().any(|a| matches!(a, Expr::Keyword { .. })) {
-        return None;
-    }
     let Expr::Name(name) = callee else {
         return None;
     };
     let parameters = out.functions.get(name)?;
+    let fills = matches!(out.language, Language::Go | Language::Rust);
+    let short = fills && out.source.is_some() && args.len() < parameters.len();
+    if !short && !args.iter().any(|a| matches!(a, Expr::Keyword { .. })) {
+        return None;
+    }
     let mut slots: Vec<Option<Expr>> = vec![None; parameters.len()];
     let mut position = 0usize;
     for argument in args {
@@ -6448,6 +6525,7 @@ fn go_function(out: &mut Out, f: &Function, receiver: Option<&str>) {
     settle_inferred_bindings(f, out);
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
 
     let name = out.function_name(f);
     for line in &f.doc {
@@ -7739,6 +7817,9 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
                 });
                 return format!("any(nil) /* {MARKER}: {} */", source.replace("*/", "* /"));
             }
+            if let Some(text) = exact::method_call(out, callee, args, go_expr) {
+                return text;
+            }
             if let Some(mapped) = go_builtin(out, callee, args) {
                 return mapped;
             }
@@ -7825,14 +7906,25 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
                     _ => format!("float64({text})"),
                 }
             };
-            format!("{} / {}", side(out, left), side(out, right))
+            let first = side(out, left);
+            let first = match exact::folds(out, left, right) {
+                true => format!("float64({first})"),
+                false => first,
+            };
+            format!("{first} / {}", side(out, right))
         }
-        Expr::Binary { op, left, right } => format!(
-            "{} {} {}",
-            binary_operand(go_expr(out, left), left, *op, false),
-            op.c_like(),
-            binary_operand(go_expr(out, right), right, *op, true)
-        ),
+        Expr::Binary { op, left, right } => {
+            let first = binary_operand(go_expr(out, left), left, *op, false);
+            let first = match exact::folds(out, left, right) {
+                true => format!("float64({first})"),
+                false => first,
+            };
+            format!(
+                "{first} {} {}",
+                op.c_like(),
+                binary_operand(go_expr(out, right), right, *op, true)
+            )
+        }
         // Go has no `await`.
         Expr::Await(inner) => {
             out.note_once(
@@ -7962,13 +8054,15 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
                     TemplatePart::Text(text) => literal.push_str(text),
                     TemplatePart::Expr(e) => {
                         literal.push_str("%v");
-                        args.push(go_expr(out, e));
+                        let rendered = go_expr(out, e);
+                        args.push(exact::as_text(out, e, &rendered).unwrap_or(rendered));
                     }
                 }
             }
             if args.is_empty() {
                 quoted(Language::Go, &literal)
             } else {
+                out.go_imports.insert("fmt");
                 format!(
                     "fmt.Sprintf({}, {})",
                     quoted(Language::Go, &literal),
@@ -8435,6 +8529,7 @@ fn ts_function(out: &mut Out, f: &Function, inside_class: bool) {
     settle_inferred_bindings(f, out);
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
 
     for line in &f.doc {
         out.line(&format!("/** {} */", block_comment_safe(line)));
@@ -9091,6 +9186,9 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
             ts_expr(out, index)
         ),
         Expr::Call { callee, args } => {
+            if let Some(text) = exact::method_call(out, callee, args, ts_expr) {
+                return text;
+            }
             if let Some(mapped) = ts_builtin(out, callee, args) {
                 return mapped;
             }
@@ -9159,9 +9257,11 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
             let rendered: Vec<String> = args.iter().map(|a| ts_expr(out, a)).collect();
             format!("new {}({})", ts_expr(out, callee), rendered.join(", "))
         }
-        Expr::Cast { ty, value } => {
-            format!("({} as {})", ts_expr(out, value), ts_expr(out, ty))
-        }
+        Expr::Cast { ty, value } => match exact::cast(out, ty) {
+            Some(Type::Int) => format!("Math.trunc({})", ts_expr(out, value)),
+            Some(Type::Float) => ts_expr(out, value),
+            _ => format!("({} as {})", ts_expr(out, value), ts_expr(out, ty)),
+        },
         Expr::InstanceOf { value, ty } => {
             let rendered = ts_expr(out, value);
             // A canonical exception narrows against the class this file declares for
@@ -9238,8 +9338,9 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
                     // own, so it is escaped along with the delimiters.
                     TemplatePart::Text(text) => body.push_str(&ts_template_text(text)),
                     TemplatePart::Expr(e) => {
+                        let rendered = ts_expr(out, e);
                         body.push_str("${");
-                        body.push_str(&ts_expr(out, e));
+                        body.push_str(&exact::as_text(out, e, &rendered).unwrap_or(rendered));
                         body.push('}');
                     }
                 }
@@ -9601,6 +9702,7 @@ fn java_function(out: &mut Out, f: &Function, is_static: bool) {
     settle_inferred_bindings(f, out);
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
 
     for line in &f.doc {
         out.line(&format!("/** {} */", block_comment_safe(line)));
@@ -11119,6 +11221,7 @@ fn zig_function(out: &mut Out, f: &Function, receiver: Option<&str>) {
     out.fn_returns = f.returns.clone();
     let known_returns = out.function_returns.clone();
     settle_call_bindings(f, &known_returns, &mut out.binding_types);
+    exact::settle(f, out);
 
     for line in &f.doc {
         out.line(&format!("/// {line}"));
@@ -12836,16 +12939,25 @@ fn rust_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             format!("println!(\"{holes}\"{values})")
         }
         // A length is a `usize` here and an ordinary integer everywhere else.
+        (None, "len", [x]) if out.source.is_some() && static_type(out, x) == Some(Type::String) => {
+            format!("({}.chars().count() as i64)", rust_expr(out, x))
+        }
         (None, "len", [x]) => format!("({}.len() as i64)", rust_expr(out, x)),
         // The canonical `int(x)`: a number cut toward zero, which is what `as`
         // does between Rust's own number types.
         (None, "int", [x]) => format!("(({}) as i64)", rust_expr(out, x)),
+        (None, "float", [x]) if exact::numeric(out, x) => {
+            format!("(({}) as f64)", rust_expr(out, x))
+        }
         // `trunc` cuts toward zero and answers the same kind of number.
         (None, "trunc", [x]) => match static_type(out, x) {
             Some(Type::Float) => format!("({}).trunc()", rust_expr(out, x)),
             _ => rust_expr(out, x),
         },
-        (None, "str", [x]) => format!("{}.to_string()", rust_expr(out, x)),
+        (None, "str", [x]) => {
+            let rendered = rust_expr(out, x);
+            exact::as_text(out, x, &rendered).unwrap_or_else(|| format!("{rendered}.to_string()"))
+        }
         // A set spells the four collection words its own way, and `insert` is
         // the one that differs from every other target's.
         (Some(of), "add", [x]) if holds_a_set(out, of) => {
@@ -12934,13 +13046,17 @@ fn ts_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
         (None, "len", [x]) if holds_a_set(out, x) => format!("{}.size", ts_expr(out, x)),
         (None, "len", [x]) => format!("{}.length", ts_expr(out, x)),
         (None, "int", [x]) => format!("Math.trunc({})", ts_expr(out, x)),
+        (None, "float" | "float64", [x]) if exact::numeric(out, x) => ts_expr(out, x),
         (None, "trunc", [x]) => format!("Math.trunc({})", ts_expr(out, x)),
         // Inside a catch, the exception as text is its message: `String(e)` leads
         // with the class name, which is not what the source printed.
         (None, "str", [Expr::Name(bound)]) if out.catch_bindings.iter().any(|b| b == bound) => {
             format!("({} as Error).message", out.name(bound))
         }
-        (None, "str", [x]) => format!("String({})", ts_expr(out, x)),
+        (None, "str", [x]) => {
+            let rendered = ts_expr(out, x);
+            exact::as_text(out, x, &rendered).unwrap_or_else(|| format!("String({rendered})"))
+        }
         (Some(of), "append", [x]) => {
             format!("{}.push({})", ts_expr(out, &of.clone()), ts_expr(out, x))
         }
@@ -13001,7 +13117,12 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             });
             format!("fmt.Println({rendered})")
         }
+        (None, "int", [x]) if exact::fixed(out, x) => {
+            out.go_imports.insert("math");
+            format!("int(math.Trunc({}))", go_expr(out, x))
+        }
         (None, "int", [x]) => format!("int({})", go_expr(out, x)),
+        (None, "float", [x]) if exact::numeric(out, x) => format!("float64({})", go_expr(out, x)),
         (None, "trunc", [x]) => match static_type(out, x) {
             Some(Type::Float) => {
                 out.go_imports.insert("math");
@@ -13010,8 +13131,15 @@ fn go_builtin(out: &mut Out, callee: &Expr, args: &[Expr]) -> Option<String> {
             _ => go_expr(out, x),
         },
         (None, "str", [x]) => {
-            out.go_imports.insert("fmt");
-            format!("fmt.Sprint({})", go_expr(out, x))
+            let rendered = go_expr(out, x);
+            exact::as_text(out, x, &rendered).unwrap_or_else(|| {
+                out.go_imports.insert("fmt");
+                format!("fmt.Sprint({rendered})")
+            })
+        }
+        (None, "len", [x]) if out.source.is_some() && static_type(out, x) == Some(Type::String) => {
+            out.go_imports.insert("unicode/utf8");
+            format!("utf8.RuneCountInString({})", go_expr(out, x))
         }
         (Some(of), "upper", []) => {
             out.go_imports.insert("strings");

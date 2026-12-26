@@ -3093,6 +3093,7 @@ fn present_translation(
         "carried_verbatim": fidelity.carried_verbatim,
         "printed_differently": fidelity.printed_differently,
         "computed_differently": fidelity.computed_differently,
+        "unchecked_forms": fidelity.unchecked_forms,
         "notes": fidelity.notes,
         "files_changed": outcomes.len(),
         "applied": write,

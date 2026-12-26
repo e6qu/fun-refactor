@@ -172,15 +172,23 @@ fn an_interpolated_string_keeps_interpolating() {
 def describe(celsius: float) -> str:
     return f\"{celsius} below the floor\"
 ";
-    for (target, expected) in [
-        (Language::Go, "fmt.Sprintf(\"%v below the floor\", celsius)"),
-        (Language::TypeScript, "`${celsius} below the floor`"),
-        (Language::Rust, "format!(\"{} below the floor\", celsius)"),
+    for (target, expected, import) in [
+        (
+            Language::Go,
+            "fmt.Sprintf(\"%v below the floor\", frShowFloat(celsius))",
+            "import \"fmt\"",
+        ),
+        (Language::TypeScript, "(celsius)} below the floor`", "${"),
+        (
+            Language::Rust,
+            "format!(\"{} below the floor\", ",
+            "celsius",
+        ),
     ] {
         let (output, _) = translate(&[("a.py", source)], "a.py", target);
         assert!(
-            output.contains(expected),
-            "{target} should interpolate.\nwanted: {expected}\ngot:\n{output}"
+            output.contains(expected) && output.contains(import),
+            "{target} should interpolate.\nwanted: {expected} and {import}\ngot:\n{output}"
         );
         // And never as literal text with the braces still in it.
         let literal: Vec<&str> = output

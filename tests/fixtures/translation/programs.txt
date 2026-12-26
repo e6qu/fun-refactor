@@ -471,3 +471,1024 @@ func main() {
 	fmt.Println(parts)
 	fmt.Println(names)
 }
+##### py -> ts go rs: a printed map | open
+def main() -> None:
+    ages: dict[str, int] = {"ann": 31, "bob": 27}
+    ages["cy"] = 40
+    print(ages)
+    print(len(ages))
+    print(ages["bob"])
+
+
+main()
+##### py -> ts go rs: a printed set | open
+def main() -> None:
+    seen: set[int] = {3, 1, 2}
+    seen.add(2)
+    seen.add(5)
+    print(seen)
+    print(len(seen))
+    print(4 in seen)
+
+
+main()
+##### py -> ts go rs: a map that counts | open
+def count(words: list[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    return counts
+
+
+def main() -> None:
+    counts = count(["a", "b", "a", "c", "a"])
+    print(counts["a"])
+    print(len(counts))
+    print("b" in counts)
+    print("z" in counts)
+
+
+main()
+##### py -> ts go rs: a loop over a map | open
+def main() -> None:
+    prices: dict[str, int] = {"tea": 3, "milk": 2, "jam": 5}
+    total = 0
+    for name, price in prices.items():
+        print(name + "=" + str(price))
+        total += price
+    for name in prices:
+        print(name)
+    print(total)
+
+
+main()
+##### py -> ts go rs: a while loop
+def halvings(n: int) -> int:
+    steps = 0
+    while n > 1:
+        n = n // 2
+        steps += 1
+    return steps
+
+
+def main() -> None:
+    print(halvings(100))
+    print(halvings(1))
+
+
+main()
+##### py -> ts go rs: a loop that skips
+def main() -> None:
+    total = 0
+    for i in range(10):
+        if i % 3 == 0:
+            continue
+        total += i
+    print(total)
+
+
+main()
+##### py -> ts go rs: a range with a start and a step | open
+def main() -> None:
+    for i in range(2, 11, 3):
+        print(i)
+    for i in range(5, 0, -2):
+        print(i)
+
+
+main()
+##### py -> ts go rs: text methods
+def main() -> None:
+    line = "  one,two,three  "
+    clean = line.strip()
+    parts = clean.split(",")
+    print(len(parts))
+    print(parts[1])
+    print(clean.replace(",", "+"))
+    print(clean.startswith("one"))
+    print(clean.endswith("two"))
+    print("two" in clean)
+    print("-".join(parts))
+
+
+main()
+##### py -> ts go rs: text with values written in
+def main() -> None:
+    name = "Ann"
+    age = 31
+    share = 2.5
+    print(f"{name} is {age}")
+    print(f"share {share} of {age + 1}")
+
+
+main()
+##### py -> ts go rs: printed truth values and nothing
+def even(n: int) -> bool:
+    return n % 2 == 0
+
+
+def main() -> None:
+    print(even(4))
+    print(even(3))
+    print(str(even(2)) + "!")
+    print(None)
+
+
+main()
+##### py -> ts go rs: printed floats large and small
+def main() -> None:
+    print(1e16)
+    print(1.5e-7)
+    print(0.1 + 0.2)
+    print(123456789.125)
+    print(2.0 * 3)
+    print(1 + 2.0)
+    print(str(2.0) + "x")
+
+
+main()
+##### py -> ts go rs: a printed list of text | open
+def main() -> None:
+    names: list[str] = ["a", "b c"]
+    names.append("d")
+    print(names)
+    nested: list[list[int]] = [[1, 2], [3]]
+    print(nested)
+    flags: list[bool] = [True, False]
+    print(flags)
+
+
+main()
+##### py -> ts go rs: two values returned together
+def split(total: int, parts: int) -> tuple[int, int]:
+    return total // parts, total % parts
+
+
+def main() -> None:
+    each, left = split(17, 5)
+    print(each)
+    print(left)
+
+
+main()
+##### py -> ts go rs: a value that may be missing | open
+from typing import Optional
+
+
+def find(items: list[int], wanted: int) -> Optional[int]:
+    for index in range(len(items)):
+        if items[index] == wanted:
+            return index
+    return None
+
+
+def main() -> None:
+    found = find([4, 5, 6], 6)
+    if found is not None:
+        print(found)
+    missing = find([4, 5, 6], 9)
+    if missing is None:
+        print("none")
+    print(missing)
+
+
+main()
+##### py -> ts go rs: totals, least and greatest | open
+def main() -> None:
+    items: list[int] = [10, 9, 1, 30]
+    print(sum(items))
+    print(min(items))
+    print(max(items))
+    print(max(3, 8))
+    print(abs(-4))
+    print(items[-1])
+    print(items[1:3])
+
+
+main()
+##### py -> ts go rs: a list sorted in place | open
+def main() -> None:
+    items: list[int] = [10, 9, 1, 30]
+    items.sort()
+    print(items[0])
+    print(items[1])
+    print(items[3])
+    words: list[str] = ["pear", "Apple", "fig"]
+    ordered = sorted(words)
+    print(ordered[0])
+    print(words[0])
+    items.reverse()
+    print(items[0])
+
+
+main()
+##### py -> ts go rs: a list built from another | open
+def main() -> None:
+    items: list[int] = [1, 2, 3, 4]
+    doubled = [item * 2 for item in items]
+    big = [item for item in items if item > 2]
+    print(doubled[3])
+    print(len(big))
+    print(big[0])
+
+
+main()
+##### py -> ts go rs: a product that outgrows 64 bits | limit
+def factorial(n: int) -> int:
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+
+def main() -> None:
+    print(factorial(10))
+    print(factorial(25))
+
+
+main()
+##### py -> ts go rs: a failure that is caught
+def parse(text: str) -> int:
+    if text == "":
+        raise ValueError("empty")
+    return len(text)
+
+
+def main() -> None:
+    try:
+        print(parse("abc"))
+        print(parse(""))
+        print("unreached")
+    except ValueError as problem:
+        print("caught " + str(problem))
+    finally:
+        print("done")
+
+
+main()
+##### py -> ts go rs: text compared, indexed and repeated | open
+def main() -> None:
+    word = "hello"
+    print(word[0])
+    print(word[-1])
+    print(word[1:3])
+    print("ab" * 3)
+    print("apple" < "banana")
+    print(word == "hello")
+    for letter in "abc":
+        print(letter)
+
+
+main()
+##### py -> ts go rs: a numbered loop
+def main() -> None:
+    names: list[str] = ["a", "b", "c"]
+    for index, name in enumerate(names):
+        print(str(index) + ":" + name)
+
+
+main()
+##### py -> ts go rs: numbers cut and widened
+def main() -> None:
+    print(int(3.9))
+    print(int(-3.9))
+    print(float(3))
+
+
+main()
+##### py -> ts go rs: rounding to the even neighbour | open
+def main() -> None:
+    print(round(2.5))
+    print(round(3.5))
+    print(round(-2.5))
+    print(round(2.675, 2))
+    print(round(7.4))
+
+
+main()
+##### py -> ts go rs: a chained comparison | open
+def inside(n: int) -> bool:
+    return 0 < n <= 10
+
+
+def main() -> None:
+    print(inside(5))
+    print(inside(0))
+    print(inside(10))
+
+
+main()
+##### py -> ts go rs: division of floats that rounds down | open
+def main() -> None:
+    print(7.0 // 2)
+    print(-7.5 // 2)
+    print(-7.5 % 2)
+    print(7.5 % -2)
+    print(5 % -3)
+    print(-5 // -3)
+
+
+main()
+##### py -> ts go rs: an argument with a default
+def greet(name: str, mark: str = "!") -> str:
+    return "hi " + name + mark
+
+
+def main() -> None:
+    print(greet("ann"))
+    print(greet("bob", "?"))
+
+
+main()
+##### py -> ts go rs: a value named once for the whole file | open
+LIMIT: int = 3
+NAME: str = "x"
+
+
+def main() -> None:
+    for i in range(LIMIT):
+        print(NAME + str(i))
+
+
+main()
+##### py -> ts go rs: lists compared by content | open
+def main() -> None:
+    first: list[int] = [1, 2]
+    second: list[int] = [1, 2]
+    print(first == second)
+    print(first != second)
+    print(2 in first)
+    print(5 in first)
+    print(5 not in first)
+
+
+main()
+##### py -> ts go rs: empty things that count as false | open
+def main() -> None:
+    items: list[int] = []
+    name = ""
+    count = 0
+    if items:
+        print("items")
+    if not items:
+        print("no items")
+    if name:
+        print("name")
+    if not name:
+        print("no name")
+    if count:
+        print("count")
+    items.append(1)
+    if items:
+        print("items now")
+
+
+main()
+##### py -> ts go rs: one list under two names | open
+def main() -> None:
+    first: list[int] = [1, 2]
+    second = first
+    second.append(3)
+    print(len(first))
+    print(len(second))
+
+
+main()
+##### py -> ts go rs: a list a function changes | open
+def add(items: list[int], value: int) -> None:
+    items.append(value)
+
+
+def main() -> None:
+    items: list[int] = [1]
+    add(items, 2)
+    add(items, 3)
+    print(len(items))
+    print(items[2])
+
+
+main()
+##### py -> ts go rs: or and and that choose a value | open
+def main() -> None:
+    name = ""
+    shown = name or "nobody"
+    print(shown)
+    count = 0
+    print(count or 7)
+    print(3 and 5)
+
+
+main()
+##### py -> ts go rs: a list repeated and joined | open
+def main() -> None:
+    zeros = [0] * 3
+    both = zeros + [1, 2]
+    print(len(both))
+    print(both[4])
+    zeros[0] = 9
+    print(both[0])
+
+
+main()
+##### py -> ts go rs: several values printed on one line
+def main() -> None:
+    print("a", 1, 2.5, True)
+    print()
+    print("after")
+
+
+main()
+##### py -> ts go rs: a function kept in a name | open
+def twice(n: int) -> int:
+    return n * 2
+
+
+def main() -> None:
+    double = twice
+    print(double(4))
+    add = lambda a, b: a + b
+    print(add(2, 3))
+
+
+main()
+##### py -> ts go rs: a record that holds a list | open
+class Basket:
+    def __init__(self) -> None:
+        self.items: list[str] = []
+        self.total = 0
+
+    def add(self, name: str, price: int) -> None:
+        self.items.append(name)
+        self.total += price
+
+
+def main() -> None:
+    basket = Basket()
+    basket.add("tea", 3)
+    basket.add("jam", 5)
+    other = basket
+    other.add("milk", 2)
+    print(len(basket.items))
+    print(basket.total)
+
+
+main()
+##### py -> ts go rs: text made of letters outside ASCII | open
+def main() -> None:
+    word = "héllo"
+    print(len(word))
+    print(word.upper())
+    print(word[1])
+    print(len("日本"))
+
+
+main()
+##### py -> ts go rs: a whole number divided by nothing | open
+def main() -> None:
+    try:
+        print(1 // 0)
+    except ZeroDivisionError:
+        print("no division")
+    try:
+        print(1 / 0)
+    except ZeroDivisionError:
+        print("no fraction")
+
+
+main()
+##### py -> ts go rs: an index past the end | open
+def main() -> None:
+    items: list[int] = [1, 2]
+    try:
+        print(items[5])
+    except IndexError:
+        print("past the end")
+    ages: dict[str, int] = {"a": 1}
+    try:
+        print(ages["b"])
+    except KeyError:
+        print("no key")
+
+
+main()
+##### ts -> py: an array printed and sorted | open
+function main(): void {
+  const items: number[] = [10, 9, 1, 30];
+  items.sort();
+  console.log(items[0]);
+  console.log(items[1]);
+  items.sort((a, b) => a - b);
+  console.log(items[1]);
+  console.log(items.join(","));
+  console.log(items.length);
+}
+
+main();
+##### ts -> py: numbers joined to text
+function main(): void {
+  const n: number = 3;
+  console.log("n" + n);
+  console.log(n + 1 + "x");
+  console.log("x" + n + 1);
+  console.log(`n is ${n * 2}`);
+  console.log(String(2.0));
+  console.log(String(0.1 + 0.2));
+}
+
+main();
+##### ts -> py: remainders and rounding | open
+function main(): void {
+  console.log(-7 % 3);
+  console.log(7 % -3);
+  console.log(Math.floor(-3.5));
+  console.log(Math.round(2.5));
+  console.log(Math.round(-2.5));
+  console.log(Math.trunc(-3.9));
+  console.log(7 / 2);
+  console.log(6 / 2);
+  console.log(1 / 0);
+}
+
+main();
+##### ts -> py: a while loop that skips and stops | open
+function main(): void {
+  let i = 0;
+  let total = 0;
+  while (true) {
+    i++;
+    if (i % 2 === 0) {
+      continue;
+    }
+    if (i > 9) {
+      break;
+    }
+    total += i;
+  }
+  console.log(total);
+}
+
+main();
+##### ts -> py: a loop over an array | open
+function main(): void {
+  const names: string[] = ["a", "b"];
+  for (const name of names) {
+    console.log(name.toUpperCase());
+  }
+  names.forEach((name, index) => {
+    console.log(index + name);
+  });
+  const lengths = names.map((name) => name.length + 1);
+  console.log(lengths[1]);
+  console.log(names.includes("b"));
+  console.log(names.indexOf("z"));
+}
+
+main();
+##### ts -> py: a map of text to numbers | open
+function main(): void {
+  const ages = new Map<string, number>();
+  ages.set("ann", 31);
+  ages.set("bob", 27);
+  console.log(ages.get("bob"));
+  console.log(ages.has("cy"));
+  console.log(ages.size);
+  for (const [name, age] of ages) {
+    console.log(name + age);
+  }
+}
+
+main();
+##### ts -> py: a record with a method
+class Counter {
+  count: number;
+
+  constructor(start: number) {
+    this.count = start;
+  }
+
+  step(): number {
+    this.count += 1;
+    return this.count;
+  }
+}
+
+function main(): void {
+  const counter = new Counter(4);
+  counter.step();
+  console.log(counter.step());
+}
+
+main();
+##### ts -> py: truth values and missing values | open
+function main(): void {
+  const items: number[] = [];
+  if (items) {
+    console.log("an empty array counts as true");
+  }
+  const name = "";
+  if (!name) {
+    console.log("empty text counts as false");
+  }
+  console.log(3 > 2);
+  const shown = name || "nobody";
+  console.log(shown);
+  const zero = 0;
+  console.log(zero ?? 5);
+}
+
+main();
+##### ts -> py: text cut and searched | open
+function main(): void {
+  const word = "hello world";
+  console.log(word.slice(1, 4));
+  console.log(word.indexOf("o"));
+  console.log(word.split(" ").length);
+  console.log(word.charAt(0));
+  console.log(word.trim().length);
+  console.log(word.replace("o", "0"));
+  console.log(word.startsWith("he"));
+}
+
+main();
+##### ts -> py: a failure that is caught
+function parse(text: string): number {
+  if (text === "") {
+    throw new Error("empty");
+  }
+  return text.length;
+}
+
+function main(): void {
+  try {
+    console.log(parse("abc"));
+    console.log(parse(""));
+  } catch (problem) {
+    console.log("caught");
+  } finally {
+    console.log("done");
+  }
+}
+
+main();
+##### java -> py ts: whole numbers that wrap around | limit
+public class Main {
+    public static void main(String[] args) {
+        int big = 2147483647;
+        System.out.println(big + 1);
+        int product = 100000 * 100000;
+        System.out.println(product);
+    }
+}
+##### java -> py ts: a list that grows | open
+import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> items = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            items.add(i * i);
+        }
+        System.out.println(items.size());
+        System.out.println(items.get(3));
+        System.out.println(items);
+        System.out.println(items.contains(4));
+    }
+}
+##### java -> py ts: a map that counts
+import java.util.HashMap;
+import java.util.Map;
+
+public class Main {
+    public static void main(String[] args) {
+        Map<String, Integer> counts = new HashMap<>();
+        String[] words = {"a", "b", "a"};
+        for (String word : words) {
+            counts.put(word, counts.getOrDefault(word, 0) + 1);
+        }
+        System.out.println(counts.get("a"));
+        System.out.println(counts.size());
+        System.out.println(counts.containsKey("z"));
+    }
+}
+##### java -> py ts: text compared and cut | open
+public class Main {
+    public static void main(String[] args) {
+        String word = "hello";
+        String other = "hel" + "lo";
+        System.out.println(word.equals(other));
+        System.out.println(word.length());
+        System.out.println(word.substring(1, 3));
+        System.out.println(word.toUpperCase());
+        System.out.println(word.charAt(1));
+        System.out.println(word.indexOf("l"));
+        System.out.println(word.isEmpty());
+    }
+}
+##### java -> py ts: a while loop and a choice
+public class Main {
+    static String size(int n) {
+        return n > 10 ? "big" : "small";
+    }
+
+    public static void main(String[] args) {
+        int n = 100;
+        int steps = 0;
+        while (n > 1) {
+            n /= 2;
+            steps++;
+        }
+        System.out.println(steps);
+        System.out.println(size(steps));
+        System.out.println(size(11));
+    }
+}
+##### java -> py ts: a switch
+public class Main {
+    static String name(int day) {
+        switch (day) {
+            case 1:
+                return "mon";
+            case 2:
+                return "tue";
+            default:
+                return "other";
+        }
+    }
+
+    public static void main(String[] args) {
+        System.out.println(name(1));
+        System.out.println(name(2));
+        System.out.println(name(9));
+    }
+}
+##### java -> py ts: printed doubles and truth values
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(1.0 / 3);
+        System.out.println(1e16);
+        System.out.println(100.0);
+        System.out.println(0.1 + 0.2);
+        System.out.println(1.5e-7);
+        System.out.println(3 > 2);
+        System.out.println((int) 3.9);
+        System.out.println((int) -3.9);
+        System.out.println(7 / 2.0);
+    }
+}
+##### java -> py ts: a record with a method
+public class Main {
+    static class Counter {
+        int count;
+
+        Counter(int start) {
+            this.count = start;
+        }
+
+        int step() {
+            this.count += 1;
+            return this.count;
+        }
+    }
+
+    public static void main(String[] args) {
+        Counter counter = new Counter(4);
+        counter.step();
+        System.out.println(counter.step());
+    }
+}
+##### java -> py ts: a letter used as a number | open
+public class Main {
+    public static void main(String[] args) {
+        char letter = 'a';
+        int code = letter + 1;
+        System.out.println(code);
+        System.out.println((char) code);
+        System.out.println("x" + letter);
+        System.out.println(1 + 2 + "x" + 1 + 2);
+    }
+}
+##### go -> py ts: a printed map | open
+package main
+
+import "fmt"
+
+func main() {
+	ages := map[string]int{"cy": 40, "ann": 31}
+	ages["bob"] = 27
+	fmt.Println(ages)
+	fmt.Println(len(ages))
+	fmt.Println(ages["ann"])
+	fmt.Println(ages["nobody"])
+	age, ok := ages["zed"]
+	fmt.Println(age, ok)
+}
+##### go -> py ts: whole numbers that wrap around | limit
+package main
+
+import "fmt"
+
+func main() {
+	var small int32 = 2147483647
+	small++
+	fmt.Println(small)
+	var tiny uint8 = 250
+	tiny += 10
+	fmt.Println(tiny)
+}
+##### go -> py ts: two values returned together
+package main
+
+import "fmt"
+
+func split(total int, parts int) (int, int) {
+	return total / parts, total % parts
+}
+
+func main() {
+	each, left := split(17, 5)
+	fmt.Println(each)
+	fmt.Println(left)
+	fmt.Println(each, left, "x", true, 2.5)
+}
+##### go -> py ts: a record with a method
+package main
+
+import "fmt"
+
+type Counter struct {
+	count int
+}
+
+func (c *Counter) step() int {
+	c.count++
+	return c.count
+}
+
+func main() {
+	counter := Counter{count: 4}
+	counter.step()
+	fmt.Println(counter.step())
+}
+##### go -> py ts: a record copied by assignment | open
+package main
+
+import "fmt"
+
+type Counter struct {
+	count int
+}
+
+func (c *Counter) step() int {
+	c.count++
+	return c.count
+}
+
+func main() {
+	counter := Counter{count: 4}
+	copied := counter
+	copied.step()
+	fmt.Println(counter.count)
+	fmt.Println(copied.count)
+}
+##### go -> py ts: a loop with an index and a condition
+package main
+
+import "fmt"
+
+func main() {
+	names := []string{"a", "b", "c"}
+	for index, name := range names {
+		fmt.Println(index, name)
+	}
+	n := 100
+	steps := 0
+	for n > 1 {
+		n /= 2
+		steps++
+	}
+	fmt.Println(steps)
+	for i := 10; i > 0; i -= 4 {
+		fmt.Println(i)
+	}
+}
+##### go -> py ts: a switch
+package main
+
+import "fmt"
+
+func name(day int) string {
+	switch day {
+	case 1:
+		return "mon"
+	case 2, 3:
+		return "mid"
+	default:
+		return "other"
+	}
+}
+
+func main() {
+	fmt.Println(name(1))
+	fmt.Println(name(3))
+	fmt.Println(name(9))
+}
+##### go -> py ts: text written with a format | open
+package main
+
+import "fmt"
+
+func main() {
+	name := "ann"
+	age := 31
+	fmt.Printf("%s is %d\n", name, age)
+	fmt.Printf("%5.2f|%v|%q\n", 3.14159, true, name)
+	label := fmt.Sprintf("%d-%d", 1, 2)
+	fmt.Println(label)
+}
+##### go -> py ts: printed floats and conversions
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println(1.0 / 3)
+	fmt.Println(1e16)
+	fmt.Println(100.0)
+	fmt.Println(1.5e-7)
+	fmt.Println(1e21)
+	x := 3.9
+	fmt.Println(int(x))
+	fmt.Println(int(-x))
+	n := 7
+	fmt.Println(float64(n) / 2)
+}
+##### go -> py ts: slices that share their numbers | open
+package main
+
+import "fmt"
+
+func main() {
+	first := []int{1, 2, 3}
+	second := first
+	second[0] = 9
+	fmt.Println(first[0])
+	part := first[1:3]
+	fmt.Println(len(part))
+	fmt.Println(part)
+}
+##### go -> py ts: text of letters outside ASCII | open
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+func main() {
+	word := "héllo"
+	fmt.Println(len(word))
+	fmt.Println(strings.ToUpper(word))
+	fmt.Println(strings.Contains(word, "llo"))
+	fmt.Println(strings.Split("a,b,c", ",")[1])
+	fmt.Println(strings.Repeat("ab", 3))
+}
+##### ts -> py: printed null and undefined | open
+function main(): void {
+  console.log(null);
+  console.log(undefined);
+}
+
+main();
+##### py -> ts go rs: a printed pair | open
+def split(total: int, parts: int) -> tuple[int, int]:
+    return total // parts, total % parts
+
+
+def main() -> None:
+    pair = split(9, 2)
+    print(pair)
+
+
+main()
+##### py -> ts go rs: numbers made from text | open
+def main() -> None:
+    print(int("42") + 1)
+    print(float("2.5") * 2)
+
+
+main()
+##### py -> ts go rs: print options | open
+def main() -> None:
+    print("x", "y", sep="-")
+    print("no newline", end="")
+    print()
+    print("after")
+
+
+main()
+##### py -> ts: a whole number too wide for the target | open
+def main() -> None:
+    print(9007199254740993 + 2)
+
+
+main()

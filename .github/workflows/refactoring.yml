@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - src/refactor/**
-      - src/transpile/write.rs
+      - src/transpile/**
       - src/analysis/types.rs
       - src/analysis/duplicates.rs
       - src/analysis/call_graph.rs
@@ -104,7 +104,7 @@ jobs:
       - name: Compare what a translation prints with what its source prints
         if: ${{ !cancelled() }}
         timeout-minutes: 20
-        run: cargo test --locked --no-fail-fast --test translation_behavior --test 'translate*' --test docs_ir
+        run: cargo test --locked --no-fail-fast --test translation_behavior --test 'translate*' --test docs_ir --test transpile --test corpus --test corpus_compile --test json_surface
       - name: Check the rename and value-flow cases the behavior checks build on
         if: ${{ !cancelled() }}
         timeout-minutes: 15

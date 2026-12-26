@@ -303,6 +303,7 @@ stops being one.
 | `printed_floats` | Printed floats the target writes its own way. Where a helper keeps the source's form, the float is not counted |
 | `printed_differently` | Printed floats and lists whose form in the target differs from the source's: `3.0` against `3` |
 | `computed_differently` | Powers left to the target's own arithmetic. A float result can differ in its last digit |
+| `unchecked_forms` | Forms outside the checked translations, such as a call the file does not declare. The file may behave differently from its source, and a note names each form |
 | `notes` | One line per thing that did not translate, with where it was |
 
 `is_complete()` asks two questions: did anything cross at all, and did anything
