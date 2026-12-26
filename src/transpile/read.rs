@@ -3685,6 +3685,53 @@ mod python {
         })
     }
 
+    fn parted(cx: &Cx, node: Node<'_>) -> Option<Expr> {
+        let value = cx.field(node, "value")?;
+        let part = cx.field(node, "subscript")?;
+        if part.kind() != "slice" || value.kind() != "identifier" {
+            return None;
+        }
+        let text = cx.text(part);
+        let bounds: Vec<&str> = text.split(':').map(str::trim).collect();
+        let [from, to] = bounds.as_slice() else {
+            return None;
+        };
+        let pieces = cx.children(part);
+        let plain = |n: &Node<'_>| {
+            let lone = |n: &Node<'_>| matches!(n.kind(), "identifier" | "integer");
+            let negated = n.kind() == "unary_operator"
+                && cx.text(*n).starts_with('-')
+                && cx
+                    .children(*n)
+                    .first()
+                    .is_some_and(|inner| inner.kind() == "integer");
+            lone(n) || negated
+        };
+        let bound = |written: &str| {
+            pieces
+                .iter()
+                .find(|piece| cx.text(**piece).trim() == written)
+                .filter(|piece| plain(piece))
+                .map(|piece| expr(cx, *piece))
+        };
+        let of = expr(cx, value);
+        let start = match from.is_empty() {
+            true => Expr::Int("0".to_string()),
+            false => bound(from)?,
+        };
+        let stop = match to.is_empty() {
+            true => Expr::Call {
+                callee: Box::new(Expr::Name("len".to_string())),
+                args: vec![of.clone()],
+            },
+            false => bound(to)?,
+        };
+        Some(Expr::Call {
+            callee: Box::new(Expr::Name("slice".to_string())),
+            args: vec![of, start, stop],
+        })
+    }
+
     fn chained(cx: &Cx, node: Node<'_>) -> Option<Expr> {
         if node.kind() != "comparison_operator" {
             return None;
@@ -3916,6 +3963,7 @@ mod python {
                     name,
                 }
             }
+            "subscript" if parted(cx, node).is_some() => parted(cx, node).unwrap_or(Expr::Null),
             "subscript" => Expr::Index {
                 of: Box::new(
                     cx.field(node, "value")
@@ -11282,6 +11330,7 @@ mod typescript {
                         None => Stmt::Unsupported(cx.unsupported(node)),
                     }
                 }
+                Some(inner) if inner.kind() == "update_expression" => counted_step(cx, inner),
                 Some(inner) => Stmt::Expr(expr(cx, inner)),
                 None => Stmt::Unsupported(cx.unsupported(node)),
             },

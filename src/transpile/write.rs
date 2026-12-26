@@ -3850,6 +3850,9 @@ fn rust_path(out: &mut Out, callee: &Expr) -> String {
 }
 
 fn rust_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, rust_expr) {
+        return text;
+    }
     match e {
         Expr::RecordLit { ty, fields } => {
             let rendered: Vec<String> = fields
@@ -5697,7 +5700,8 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 | BinaryOp::Div,
             left,
             right,
-        } => exact::number(static_type(out, left), static_type(out, right)),
+        } => exact::number(static_type(out, left), static_type(out, right))
+            .or_else(|| exact::filled(out, e)),
         Expr::Unary {
             op: UnaryOp::Neg,
             operand,
@@ -7748,6 +7752,9 @@ fn go_int_floor_div(left: &str, right: &str) -> String {
 }
 
 fn go_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, go_expr) {
+        return text;
+    }
     match e {
         // Go has no set.
         Expr::SetLit(items) => {
@@ -9163,6 +9170,9 @@ fn ts_type(ty: &Type) -> String {
 }
 
 fn ts_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, ts_expr) {
+        return text;
+    }
     match e {
         // TypeScript builds a record by calling a constructor, which takes its arguments in the
         // order the class declares its fields.

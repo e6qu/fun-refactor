@@ -116,10 +116,10 @@ pub(super) fn numeric(out: &Out, e: &Expr) -> bool {
 pub(super) fn answered(method: &str) -> Option<Type> {
     match method {
         "contains" | "startswith" | "endswith" | "startsWith" | "endsWith" | "HasPrefix"
-        | "HasSuffix" => Some(Type::Bool),
-        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" | "repeat" => {
-            Some(Type::String)
-        }
+        | "HasSuffix" | "Contains" | "equals" | "isEmpty" => Some(Type::Bool),
+        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" | "repeat" | "Repeat"
+        | "ToUpper" | "ToLower" | "TrimSpace" | "charAt" | "substring" => Some(Type::String),
+        "indexOf" => Some(Type::Int),
         "split" | "Split" => Some(Type::List(Box::new(Type::String))),
         _ => None,
     }
@@ -136,6 +136,7 @@ fn renamed<'a>(
     match (name, args) {
         ("Split", [text, rest @ ..]) if library => (text, "split", rest),
         ("HasPrefix", [text, rest @ ..]) if library => (text, "startswith", rest),
+        ("Repeat", [text, rest @ ..]) if library => (text, "repeat", rest),
         ("HasSuffix", [text, rest @ ..]) if library => (text, "endswith", rest),
         ("ReplaceAll", [text, rest @ ..]) if library => (text, "replace", rest),
         ("startsWith", _) if script => (of, "startswith", args),
@@ -148,11 +149,53 @@ fn renamed<'a>(
 fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> Option<String> {
     let kind = static_type(out, of);
     let text = kind == Some(Type::String);
+    let to = out.language;
+    let named = matches!(of, Expr::Name(_));
+    if let (Some(Type::Map(key, _)), Language::Rust, true) = (&kind, to, named) {
+        let borrow = match **key {
+            Type::String => "&*",
+            _ => "&",
+        };
+        match (name, count) {
+            ("get", 2) => {
+                return Some(format!("@of@.get({borrow}@0@).cloned().unwrap_or(@1@)"));
+            }
+            ("contains", 1) => return Some(format!("@of@.contains_key({borrow}@0@)")),
+            _ => {}
+        }
+    }
+    if let (Some(Type::List(item)), "contains", 1, true) = (&kind, name, count, named) {
+        let scalar = matches!(**item, Type::Int | Type::Float | Type::Bool);
+        let found = match (to, from == Language::Python) {
+            (Language::Go, true) => Some("slices.Contains(@of@, @0@)"),
+            (Language::Rust, true) if scalar => Some("@of@.contains(&@0@)"),
+            (Language::Rust, true) if **item == Type::String => {
+                Some("@of@.iter().any(|item| *item == *@0@)")
+            }
+            _ => None,
+        };
+        if let Some(found) = found {
+            return Some(found.to_string());
+        }
+    }
+    if from == Language::Java && to == Language::TypeScript && text {
+        let found = match (name, count) {
+            ("charAt", 1) => Some("@of@.charAt(@0@)"),
+            ("indexOf", 1) => Some("@of@.indexOf(@0@)"),
+            ("substring", 1) => Some("@of@.substring(@0@)"),
+            ("substring", 2) => Some("@of@.substring(@0@, @1@)"),
+            ("equals", 1) => Some("(@of@ === @0@)"),
+            ("isEmpty", 0) => Some("(@of@.length === 0)"),
+            _ => None,
+        };
+        if let Some(found) = found {
+            return Some(found.to_string());
+        }
+    }
     let held = match kind {
-        Some(Type::Map(_, value)) if matches!(of, Expr::Name(_)) => Some(*value),
+        Some(Type::Map(_, value)) if named => Some(*value),
         _ => None,
     };
-    let to = out.language;
     let item = match static_type(out, of) {
         Some(Type::List(item)) if matches!(of, Expr::Name(_)) && from == Language::Python => {
             Some(*item)
@@ -192,7 +235,8 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
             Language::Rust => "@of@.replace(&*@0@, &*@1@)",
             _ => return None,
         },
-        ("repeat", 1) if text && from == Language::Python => match to {
+        ("repeat", 1) if text && matches!(from, Language::Python | Language::Go) => match to {
+            Language::Python => "@of@ * @0@",
             Language::TypeScript => "@of@.repeat(@0@)",
             Language::Go => "strings.Repeat(@of@, @0@)",
             Language::Rust => "@of@.repeat(@0@)",
@@ -225,6 +269,7 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
 
 fn suffix(language: Language) -> Option<&'static str> {
     match language {
+        Language::Python => Some("py"),
         Language::TypeScript => Some("ts"),
         Language::Go => Some("go"),
         Language::Rust => Some("rs"),
@@ -253,12 +298,46 @@ fn sortable(to: Language, item: &Type) -> Option<Type> {
     }
 }
 
+fn typed(out: &Out, text: &str, kind: &Type) -> String {
+    let spell = |kind: &Type| match out.language {
+        Language::Go => go_type(kind),
+        _ => rust_type(kind),
+    };
+    text.replace("@type@", &spell(kind))
+        .replace("@whole@", &spell(&Type::Int))
+}
+
 fn figure(out: &Out, from: Language, name: &str, args: &[Expr]) -> Option<(String, Type)> {
-    if from != Language::Python || shadows_builtin(out, name) || out.functions.contains_key(name) {
+    if shadows_builtin(out, name) || out.functions.contains_key(name) {
         return None;
     }
-    let number = |kind: &Type| matches!(kind, Type::Int | Type::Float);
     let kinds: Vec<Option<Type>> = args.iter().map(|arg| static_type(out, arg)).collect();
+    let to = suffix(out.language)?;
+    let found = |word: &str, kind: &Type| {
+        figured(&format!("{word}.{to}"), kind).map(|text| typed(out, text, kind))
+    };
+    if from == Language::Go {
+        return match (name, kinds.as_slice()) {
+            ("len", [Some(Type::String)]) => Some((found("bytes", &Type::Int)?, Type::Int)),
+            _ => None,
+        };
+    }
+    if from != Language::Python {
+        return None;
+    }
+    match (name, args, kinds.as_slice()) {
+        ("round", _, [Some(Type::Float)]) => {
+            return Some((found("round", &Type::Int)?, Type::Int));
+        }
+        ("slice", [Expr::Name(_), _, _], [Some(Type::List(item)), _, _]) => {
+            return Some((found("slice", item)?, Type::List(item.clone())));
+        }
+        ("slice", [Expr::Name(_), _, _], [Some(Type::String), _, _]) => {
+            return Some((found("slicetext", &Type::Int)?, Type::String));
+        }
+        _ => {}
+    }
+    let number = |kind: &Type| matches!(kind, Type::Int | Type::Float);
     let listed = match (args, kinds.as_slice()) {
         ([Expr::Name(_)], [Some(Type::List(item))]) if number(item) => Some((**item).clone()),
         _ => None,
@@ -357,6 +436,97 @@ pub(super) fn from_end(
     Some(text.replace("@of@", &render(out, of)).replace("@i@", &at))
 }
 
+fn once(side: &Expr) -> bool {
+    matches!(side, Expr::Name(_) | Expr::Int(_) | Expr::Str(_))
+}
+
+fn formed<'a>(out: &Out, from: Language, e: &'a Expr) -> Option<(String, Type, [&'a Expr; 2])> {
+    if from != Language::Python {
+        return None;
+    }
+    let Expr::Binary { op, left, right } = e else {
+        return None;
+    };
+    let to = suffix(out.language)?;
+    let found = |word: &str, kind: &Type| {
+        figured(&format!("{word}.{to}"), kind).map(|text| typed(out, text, kind))
+    };
+    let sides = [left.as_ref(), right.as_ref()];
+    if matches!(op, BinaryOp::Mul) {
+        let (Expr::ListLit(items), Expr::Int(count)) = (left.as_ref(), right.as_ref()) else {
+            return None;
+        };
+        let [item] = items.as_slice() else {
+            return None;
+        };
+        let kind = match item {
+            Expr::Int(_) => Type::Int,
+            Expr::Float(_) => Type::Float,
+            Expr::Bool(_) => Type::Bool,
+            _ => return None,
+        };
+        if !count.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        let text = found("filled", &kind)?;
+        return Some((text, Type::List(Box::new(kind)), [item, right.as_ref()]));
+    }
+    let (l, r) = (static_type(out, left), static_type(out, right));
+    let fraction = number(l.clone(), r.clone()) == Some(Type::Float);
+    let both = match (l, r) {
+        (Some(l), Some(r)) if l == r => Some(l),
+        _ => None,
+    };
+    let simple = |item: &Type| matches!(item, Type::Int | Type::String | Type::Bool);
+    let (text, kind) = match (op, both) {
+        (BinaryOp::FloorDiv, _) if fraction => (found("floatdiv", &Type::Int)?, Type::Float),
+        (BinaryOp::FloorRem, _) if fraction => (found("floatrem", &Type::Int)?, Type::Float),
+        (BinaryOp::Add, Some(Type::List(item))) => (found("joined", &Type::Int)?, Type::List(item)),
+        (BinaryOp::Add, Some(Type::String)) => (found("text", &Type::Int)?, Type::String),
+        (BinaryOp::Eq, Some(Type::List(item))) if simple(&item) => {
+            (found("same", &Type::Int)?, Type::Bool)
+        }
+        (BinaryOp::Ne, Some(Type::List(item))) if simple(&item) => {
+            (found("differ", &Type::Int)?, Type::Bool)
+        }
+        (BinaryOp::Or, Some(Type::Int)) if once(left) => {
+            (found("eithernumber", &Type::Int)?, Type::Int)
+        }
+        (BinaryOp::Or, Some(Type::String)) if once(left) => {
+            (found("eithertext", &Type::Int)?, Type::String)
+        }
+        (BinaryOp::And, Some(Type::Int)) if once(left) => {
+            (found("bothnumber", &Type::Int)?, Type::Int)
+        }
+        (BinaryOp::And, Some(Type::String)) if once(left) => {
+            (found("bothtext", &Type::Int)?, Type::String)
+        }
+        _ => return None,
+    };
+    Some((text, kind, sides))
+}
+
+pub(super) fn filled(out: &Out, e: &Expr) -> Option<Type> {
+    formed(out, out.source?, e).map(|(_, kind, _)| kind)
+}
+
+pub(super) fn binary(
+    out: &mut Out,
+    e: &Expr,
+    render: fn(&mut Out, &Expr) -> String,
+) -> Option<String> {
+    let (mut text, _, sides) = formed(out, out.source?, e)?;
+    for import in ["slices", "math"] {
+        if text.contains(&format!("{import}.")) {
+            out.go_imports.insert(import);
+        }
+    }
+    for (at, side) in sides.iter().enumerate() {
+        text = text.replace(&format!("@{at}@"), &render(out, side));
+    }
+    Some(text)
+}
+
 pub(super) fn method_call(
     out: &mut Out,
     callee: &Expr,
@@ -427,6 +597,28 @@ fn stated(ty: Type) -> Option<Type> {
     Some(ty).filter(|ty| !matches!(ty, Type::Named { name, .. } if name.is_empty()))
 }
 
+fn gathered(out: &mut Out, value: &Expr) -> Option<Type> {
+    let Expr::Comprehension {
+        element,
+        binding,
+        iterable,
+        ..
+    } = value
+    else {
+        return static_type(out, value);
+    };
+    let Some(Type::List(item)) = static_type(out, iterable) else {
+        return None;
+    };
+    let before = out.binding_types.insert(binding.clone(), *item);
+    let made = static_type(out, element);
+    match before {
+        Some(before) => out.binding_types.insert(binding.clone(), before),
+        None => out.binding_types.remove(binding),
+    };
+    made.map(|made| Type::List(Box::new(made)))
+}
+
 pub(super) fn settle(f: &Function, out: &mut Out) {
     if out.source.is_none() {
         return;
@@ -470,7 +662,7 @@ pub(super) fn settle(f: &Function, out: &mut Out) {
                     ty: None,
                     value: Some(value),
                     ..
-                } => learned.extend(static_type(out, value).map(|ty| (name, ty))),
+                } => learned.extend(gathered(out, value).map(|ty| (name, ty))),
                 _ => {}
             }
             for (name, ty) in learned {
@@ -1123,6 +1315,14 @@ impl Audit<'_> {
     }
 
     fn binary(&mut self, op: BinaryOp, left: &Expr, right: &Expr) {
+        let whole = Expr::Binary {
+            op,
+            left: Box::new(left.clone()),
+            right: Box::new(right.clone()),
+        };
+        if formed(self.out, self.from, &whole).is_some() {
+            return;
+        }
         let (l, r) = (self.kind(left), self.kind(right));
         let to = self.out.language;
         let many = |kind: &Option<Type>| holds_many(kind);
@@ -1297,6 +1497,7 @@ impl Audit<'_> {
             Expr::Name(name) if shadows_builtin(self.out, name) => {}
             Expr::Name(name) => match (name.as_str(), args) {
                 ("print", _) => args.iter().for_each(|arg| self.printed(arg)),
+                (name, _) if figure(self.out, self.from, name, args).is_some() => {}
                 ("len", [x]) => self.measured(x),
                 ("str", [x]) => {
                     let known = matches!(
