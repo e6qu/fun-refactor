@@ -3464,13 +3464,20 @@ fn rust_block(out: &mut Out, body: &[Stmt], returns: Option<&Type>) {
                 line,
             } => {
                 // Rust's range counts up by one.
+                let stepped = out.source.is_some();
                 let by_one =
                     counted_range(init.as_deref(), condition.as_ref(), update.as_deref(), body)
-                        .filter(|(_, _, _, step)| *step == 1);
-                if let Some((name, start, bound, _)) = by_one {
+                        .filter(|(_, _, _, step)| *step == 1 || stepped);
+                if let Some((name, start, bound, step)) = by_one {
                     let (start, bound) = (rust_expr(out, start), rust_expr(out, bound));
                     let name = out.name(name);
-                    out.line(&format!("for {name} in {start}..{bound} {{"));
+                    let size = step.unsigned_abs();
+                    let walk = match step {
+                        1 => format!("{start}..{bound}"),
+                        step if step > 0 => format!("({start}..{bound}).step_by({size})"),
+                        _ => format!("(({bound} + 1)..={start}).rev().step_by({size})"),
+                    };
+                    out.line(&format!("for {name} in {walk} {{"));
                     out.open();
                     rust_block(out, body, returns);
                     out.close();
@@ -3888,6 +3895,9 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
             format!("{object}.{}", out.field(name))
         }
         Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, rust_expr) {
+                return text;
+            }
             format!(
                 "{}[{}]",
                 receiver(rust_expr(out, of), of),
@@ -5649,7 +5659,8 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 .get(f.as_str())
                 .cloned()
                 .or_else(|| out.records.contains_key(f).then(|| Type::named(f.clone())))
-                .or_else(|| (f == "float64").then_some(Type::Float)),
+                .or_else(|| (f == "float64").then_some(Type::Float))
+                .or_else(|| exact::figures(out, f, args)),
             // `b.get()` answers what `get` declares.
             (Expr::Field { name, .. }, _) => out
                 .function_returns
@@ -7801,11 +7812,16 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
             }
             format!("{object}.{}", out.field(name))
         }
-        Expr::Index { of, index } => format!(
-            "{}[{}]",
-            receiver(go_expr(out, of), of),
-            go_expr(out, index)
-        ),
+        Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, go_expr) {
+                return text;
+            }
+            format!(
+                "{}[{}]",
+                receiver(go_expr(out, of), of),
+                go_expr(out, index)
+            )
+        }
         Expr::Call { callee, args } => {
             if reaches_super(callee) && !shadows_builtin(out, "super") {
                 let rendered: Vec<String> = args.iter().map(|a| go_expr(out, a)).collect();
@@ -9180,11 +9196,16 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
             }
             format!("{object}.{}", out.field(name))
         }
-        Expr::Index { of, index } => format!(
-            "{}[{}]",
-            receiver(ts_expr(out, of), of),
-            ts_expr(out, index)
-        ),
+        Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, ts_expr) {
+                return text;
+            }
+            format!(
+                "{}[{}]",
+                receiver(ts_expr(out, of), of),
+                ts_expr(out, index)
+            )
+        }
         Expr::Call { callee, args } => {
             if let Some(text) = exact::method_call(out, callee, args, ts_expr) {
                 return text;

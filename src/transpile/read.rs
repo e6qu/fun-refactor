@@ -3635,14 +3635,25 @@ mod python {
         let plain = |n: &Node<'_>| matches!(n.kind(), "identifier" | "integer");
         let settled = |n: &Node<'_>| n.kind() == "integer" || !assigned_in(&written, &cx.text(*n));
         let bounds = cx.field(right, "arguments").map(|a| cx.children(a));
-        let (start, stop) = match bounds.as_deref() {
+        let (start, stop, step) = match bounds.as_deref() {
             Some([stop]) if plain(stop) && settled(stop) => {
-                (Expr::Int("0".to_string()), expr(cx, *stop))
+                (Expr::Int("0".to_string()), expr(cx, *stop), Some(1))
             }
             Some([start, stop]) if plain(start) && plain(stop) && settled(stop) => {
-                (expr(cx, *start), expr(cx, *stop))
+                (expr(cx, *start), expr(cx, *stop), Some(1))
+            }
+            Some([start, stop, step]) if plain(start) && plain(stop) && settled(stop) => {
+                let size = cx.text(*step).replace(' ', "").parse::<i64>().ok();
+                (expr(cx, *start), expr(cx, *stop), size)
             }
             _ => return Ok(Stmt::Unsupported(cx.unsupported(node))),
+        };
+        let Some(step) = step.filter(|size| *size != 0) else {
+            return Ok(Stmt::Unsupported(cx.unsupported(node)));
+        };
+        let (test, mover) = match step > 0 {
+            true => (BinaryOp::Lt, BinaryOp::Add),
+            false => (BinaryOp::Gt, BinaryOp::Sub),
         };
         if left.kind() != "identifier" || assigned_in(&written, &name) {
             return Ok(Stmt::Unsupported(cx.unsupported(node)));
@@ -3656,22 +3667,77 @@ mod python {
                 mutable: true,
             })),
             condition: Some(Expr::Binary {
-                op: BinaryOp::Lt,
+                op: test,
                 left: counter(),
                 right: Box::new(stop),
             }),
             update: Some(Box::new(Stmt::Assign {
                 target: Expr::Name(name.clone()),
                 value: Expr::Binary {
-                    op: BinaryOp::Add,
+                    op: mover,
                     left: counter(),
-                    right: Box::new(Expr::Int("1".to_string())),
+                    right: Box::new(Expr::Int(step.unsigned_abs().to_string())),
                 },
             })),
             body,
             source: cx.text(node),
             line: cx.line(node),
         })
+    }
+
+    fn chained(cx: &Cx, node: Node<'_>) -> Option<Expr> {
+        if node.kind() != "comparison_operator" {
+            return None;
+        }
+        let mut cursor = node.walk();
+        let mut operands: Vec<Node> = Vec::new();
+        let mut operators: Vec<String> = Vec::new();
+        for child in node.children(&mut cursor) {
+            if child.is_named() {
+                operands.push(child);
+            } else if operators.len() < operands.len() {
+                operators.push(cx.text(child));
+            } else {
+                return None;
+            }
+        }
+        if operands.len() < 3 || operators.len() + 1 != operands.len() {
+            return None;
+        }
+        let once = |n: &Node<'_>| matches!(n.kind(), "identifier" | "integer" | "float");
+        if !operands[1..operands.len() - 1].iter().all(once) {
+            return None;
+        }
+        let mut whole: Option<Expr> = None;
+        for (at, operator) in operators.iter().enumerate() {
+            let op = super::binary_op(operator)?;
+            let orders = matches!(
+                op,
+                BinaryOp::Lt
+                    | BinaryOp::Le
+                    | BinaryOp::Gt
+                    | BinaryOp::Ge
+                    | BinaryOp::Eq
+                    | BinaryOp::Ne
+            );
+            if !orders {
+                return None;
+            }
+            let link = Expr::Binary {
+                op,
+                left: Box::new(expr(cx, operands[at])),
+                right: Box::new(expr(cx, operands[at + 1])),
+            };
+            whole = Some(match whole {
+                Some(before) => Expr::Binary {
+                    op: BinaryOp::And,
+                    left: Box::new(before),
+                    right: Box::new(link),
+                },
+                None => link,
+            });
+        }
+        whole
     }
 
     fn assigned_in(text: &str, name: &str) -> bool {
@@ -3966,6 +4032,9 @@ mod python {
                 }
             }
             "comparison_operator" | "boolean_operator" | "binary_operator" => {
+                if let Some(chain) = chained(cx, node) {
+                    return chain;
+                }
                 // `is not` and `not in` are two tokens.
                 let mut cursor = node.walk();
                 let operator: String = node
