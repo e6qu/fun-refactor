@@ -1,0 +1,4837 @@
+{
+  "assignment_control": {
+    "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+    "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+    "evaluation": "Evaluate the RHS once before writing targets.",
+    "implicit_exceptions": false,
+    "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+    "schema": "fr-scalar-assignment"
+  },
+  "assumptions": [
+    "Scalar values, bounded shared collections and standard built-ins; no monkey patching or implicit flows.",
+    "branch feasibility unchecked",
+    "external rules are caller-supplied contracts.",
+    "Error paths follow inputs.completion_control; caught-error names preserve origins. Other implicit errors, custom classes and resource effects remain unchecked.",
+    "finite origin sets; joins lose branch correlation; traces are derivations, not executable paths.",
+    "Selected standard-library models assume standard CPython imports and operations on scalars, bounded dictionaries and immutable dates; standard-library implementation source is outside this check."
+  ],
+  "budget": {
+    "call_depth": 8,
+    "response_bytes": 1048576,
+    "steps": 4096,
+    "used": 76
+  },
+  "call_binding": {
+    "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+    "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+    "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+    "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+    "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+    "implicit_exceptions": false,
+    "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+    "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+    "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+    "schema": "fr-call-binding",
+    "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+  },
+  "claim": "possible-value-propagation",
+  "complete": false,
+  "completion": {
+    "may_raise": false,
+    "normal_return": true
+  },
+  "context": "html",
+  "context_basis": "frcb1:650812213950a3220e3694ea387a9783ff30d3a4ef5d25a5db066a20da5568a6",
+  "control_flow": {
+    "jdcal.py::is_leap": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "next",
+          "to": 2
+        },
+        {
+          "from": 4,
+          "rule": "next",
+          "to": 3
+        },
+        {
+          "from": 5,
+          "rule": "next",
+          "to": 4
+        },
+        {
+          "from": 6,
+          "rule": "next",
+          "to": 5
+        },
+        {
+          "from": 7,
+          "rule": "next",
+          "to": 6
+        },
+        {
+          "from": 8,
+          "rule": "next",
+          "to": 7
+        },
+        {
+          "from": 9,
+          "rule": "entry",
+          "to": 8
+        }
+      ],
+      "entry": 9,
+      "exceptional_exit": 1,
+      "function": "jdcal.py::is_leap",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+              "id": "fro1:3fe92c861dcbbe530e4aa34e358f432f7791db037fd38c97fa103c740417e521",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 34,
+                    "line": 59
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 59
+                  }
+                },
+                "span": {
+                  "end": 2092,
+                  "start": 2063
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+              "id": "fro1:0fe613af4465be320e0d1f50b65892c33acc1492617543e7fbe780a3fdc90acd",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 55,
+                    "line": 58
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 58
+                  }
+                },
+                "span": {
+                  "end": 2058,
+                  "start": 2008
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 4,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+              "id": "fro1:75ca0c258312f7738a2dd12f5e0a4eb9732a027d093405fc4708e030dc53cf83",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 26,
+                    "line": 57
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 57
+                  }
+                },
+                "span": {
+                  "end": 2003,
+                  "start": 1982
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 5,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+              "id": "fro1:35d2c475368615b0e9289f96d1a3eda47a7777fa197a944bb3757de1075dbff7",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 19,
+                    "line": 55
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 55
+                  }
+                },
+                "span": {
+                  "end": 1976,
+                  "start": 1962
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 6,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+              "id": "fro1:d977a3f9847cd4bf994889bb562360b78ee1f9212da2aee1c4a1108f78e97c55",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 19,
+                    "line": 54
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 54
+                  }
+                },
+                "span": {
+                  "end": 1957,
+                  "start": 1943
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 7,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+              "id": "fro1:116d8c40b100d6f333b289b934f8456a0d1873a08644b3e0c73e72eb004fc0a6",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 17,
+                    "line": 53
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 53
+                  }
+                },
+                "span": {
+                  "end": 1938,
+                  "start": 1926
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 8,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+              "id": "fro1:a5419ac51b5e946f0815b0e9193a2e58add657604d88aba035569d368a34f338",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 54,
+                    "line": 52
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 52
+                  }
+                },
+                "span": {
+                  "end": 1921,
+                  "start": 1872
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 9,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+              "id": "fro1:72ef35c78d4bc7a120c96fe747cd3e380418c48287496d5f43afd88ecd36e761",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 34,
+                    "line": 59
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 51
+                  }
+                },
+                "span": {
+                  "end": 2092,
+                  "start": 1849
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    },
+    "question.py::entry": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "entry",
+          "to": 2
+        }
+      ],
+      "entry": 3,
+      "exceptional_exit": 1,
+      "function": "question.py::entry",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+              "id": "fro1:55c4785ad63d6a1a9fb2e19b93c728b0770c7c070b4b842c9d4783c182199852",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 53,
+                    "line": 4
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 4
+                  }
+                },
+                "span": {
+                  "end": 101,
+                  "start": 53
+                }
+              },
+              "path": "question.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+              "id": "fro1:013999be1033fbc87630886d0da9756196d16f5b21e3ca35a89d9ddf2aeefb9b",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 53,
+                    "line": 4
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 3
+                  }
+                },
+                "span": {
+                  "end": 101,
+                  "start": 36
+                }
+              },
+              "path": "question.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    }
+  },
+  "coverage": {
+    "architecture": "not inferred",
+    "files_by_gap": {},
+    "hierarchy": "directories and lexical spans",
+    "indexed_files": 5,
+    "manifests": {
+      "discovered": 0,
+      "ecosystems": 4,
+      "gaps": 0,
+      "parsed": 0,
+      "scope": "selected scan root"
+    },
+    "max_file_bytes": 4194304,
+    "respect_ignore": true,
+    "skipped_files": 0,
+    "skipped_symlinks": 0,
+    "unresolved_references": 109,
+    "unsupported_files": 7
+  },
+  "cutoffs": [
+    "unknown-external-call:opaque"
+  ],
+  "effect_limits": [
+    {
+      "kind": "implicit-exception",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:0380694d2126ac4acbffa4c342236ef659653defdbef253c85c0c055267e9b4a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 9,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1930
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "unchecked-effect"
+      },
+      "reason": "The scalar model follows values through this operation; it does not establish that arithmetic finishes without an exception."
+    },
+    {
+      "kind": "implicit-exception",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:66d4f784582c724f2919206ee63f571449d8d57dd5ee2999f923068a67eb59e2",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 9,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1947
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "unchecked-effect"
+      },
+      "reason": "The scalar model follows values through this operation; it does not establish that arithmetic finishes without an exception."
+    },
+    {
+      "kind": "implicit-exception",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:ac9399a2f9c3264d14e339a554c204caa51a3bb9da6d2fcff5156c5eb6c181b1",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 9,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1966
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "unchecked-effect"
+      },
+      "reason": "The scalar model follows values through this operation; it does not establish that arithmetic finishes without an exception."
+    }
+  ],
+  "events": [
+    {
+      "control_node": [
+        "question.py::entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:0a6f6bf9bb513b0fa8c8295d6a1a5ce407ad4b4dfff9ccbc5d9ce40f2a84aede",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 36
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:76762967b13544989d6bd4c8ab8c9f0d86c123e7f710d764c54915139ef5cea7",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 53
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:875b948bea4fecf21b520fdbf91b97bd75b122df6d6dd594a3a4a50c9bc81dc0",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 12,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 60
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:e5726f6ec30ba805faceb923e7d6a70a3d34aae4099d8deb3286f9fa67bea5a5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 52,
+              "line": 4
+            },
+            "start": {
+              "col": 25,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 100,
+            "start": 73
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:dec9f01f541bbf08e8663cfbed91e1970e686c8cb2d8f7b07b65a2f14f15b625",
+        "location": {
+          "range": {
+            "end": {
+              "col": 51,
+              "line": 4
+            },
+            "start": {
+              "col": 32,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 99,
+            "start": 80
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:85a1ea5f4b0733a3d98fba0a5ef14687d861636f35ddb773e2adc85cda533fa5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 4
+            },
+            "start": {
+              "col": 38,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 98,
+            "start": 86
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        9
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:183696aaa00973514c8bba6bb5244d191640cb0093b6498a0a8d1fd9a6a3467d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 1,
+              "line": 51
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 1849
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        8
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:b0fb69d675228cc52cf136ef5835fb57b37f279c6b913e4942da0c7648901b70",
+        "location": {
+          "range": {
+            "end": {
+              "col": 54,
+              "line": 52
+            },
+            "start": {
+              "col": 5,
+              "line": 52
+            }
+          },
+          "span": {
+            "end": 1921,
+            "start": 1872
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        8
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ce8812b4022fddeb9caa1c8a729d36087da3191a64fb1f0c817a0eae5f1dc2b5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 54,
+              "line": 52
+            },
+            "start": {
+              "col": 5,
+              "line": 52
+            }
+          },
+          "span": {
+            "end": 1921,
+            "start": 1872
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:74ba46fa817f4eed87f5684062ef29ca0a704152fbafa1aa4183b04fc5154fb8",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 5,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1926
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:dd824c5dc8b44686bf64117f9aed88aea85ea0194b0a48619ee88071251bbb19",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 9,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1930
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 53
+            },
+            "start": {
+              "col": 9,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1934,
+            "start": 1930
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:f10ae597adb8db12f5d702646bfe8e8a02bf6134f28b49478bae8e21ccb2c9c6",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 16,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1937
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 53
+            },
+            "start": {
+              "col": 5,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1927,
+            "start": 1926
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:c9c31f4f6344555706692215aae70147eb39bb0570d51d13c77557c32f9a9394",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 5,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1943
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:702b7682533a81c79992fa7b166e5f0fea095c3616cb031b4cc3250c2918f14a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 9,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1947
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:018e943a065878c0a0a4b01d88f6eee4f0ccddeadd1493af33b4c561e24ca8a4",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 54
+            },
+            "start": {
+              "col": 9,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1951,
+            "start": 1947
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:8fc043f16027c9b74172c67d9f8281372c5fd776a1c92858a37db03e5b422891",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 16,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1954
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:efeac77f36913ec382a6cf63fd54e5cd0325b4e0aa21eaec06abbffb821fee75",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 54
+            },
+            "start": {
+              "col": 5,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1944,
+            "start": 1943
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:3c082650afaf15050b407feeda13daa2723b44296e0c1168268ef50d4c6e5ba0",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 5,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1962
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:415f938da35afa7541a8c8dc06b1d1e41b8ae4682bd53affa3fe07bcbc9abc40",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 9,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1966
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:e05bcec99faf8115cfb6110e0964a4cbf636b3b32acdec00640516671517080c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 55
+            },
+            "start": {
+              "col": 9,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1970,
+            "start": 1966
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:36b871767fcc88d1b93ffeb37c1d8224d2bcba371519bb90e1e65e32fe732ddd",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 16,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1973
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:03696667bb3e54f328ef424df5dc2636bba7146e40b52e08a60738976a713557",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 55
+            },
+            "start": {
+              "col": 5,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1963,
+            "start": 1962
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ee4bd35a472626a4d8967b056905e4c818689bf0dc568872e51566c344a04284",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 57
+            },
+            "start": {
+              "col": 5,
+              "line": 57
+            }
+          },
+          "span": {
+            "end": 2003,
+            "start": 1982
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:d3d5c9b199171635ce3600dd06ac74dcbbedef42b7e7fd908752e5b3a4d65643",
+        "location": {
+          "range": {
+            "end": {
+              "col": 55,
+              "line": 58
+            },
+            "start": {
+              "col": 5,
+              "line": 58
+            }
+          },
+          "span": {
+            "end": 2058,
+            "start": 2008
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:41fb7434d6407921fbd191e47abf9dba9fbbd37cdafe5c016597167184e4a8ea",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 5,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2063
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:4139609338f5ab6d61b8a91b9160f1db2acddcb9807c7f8dc96c337b69101a97",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 12,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2070
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:53a55048609c5e0d08df2a4dfeae8493e07d745ede8404b863c221c15189a502",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 59
+            },
+            "start": {
+              "col": 12,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2075,
+            "start": 2070
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 59
+            },
+            "start": {
+              "col": 16,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2075,
+            "start": 2074
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:3a8c1738eaeba4ce3a9efaa525d240f5259e8542fd94e99d2d158c31119c8e79",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 22,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2080
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:a5a68e66a7d49eff178a8a61e4fe0a5ca5967b4b5f1510f2ba0e8f0750147975",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 23,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2081
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:3bcd2ff6f0e33fb1cd15fd46996d1bbe2b4c397ae38518d2297a5064e10b3720",
+        "location": {
+          "range": {
+            "end": {
+              "col": 24,
+              "line": 59
+            },
+            "start": {
+              "col": 23,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2082,
+            "start": 2081
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:537dd59f5fd4a8a7376da76fde7814cb2cf2e61579ba67c83830531aedd95131",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 28,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2086
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ad52e62257b2b6293cfc262cb2765ad9834bd0a762d10935c5e436d32db32457",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 32,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2090
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:0a6f6bf9bb513b0fa8c8295d6a1a5ce407ad4b4dfff9ccbc5d9ce40f2a84aede",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 36
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:76762967b13544989d6bd4c8ab8c9f0d86c123e7f710d764c54915139ef5cea7",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 53
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:875b948bea4fecf21b520fdbf91b97bd75b122df6d6dd594a3a4a50c9bc81dc0",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 12,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 60
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:e5726f6ec30ba805faceb923e7d6a70a3d34aae4099d8deb3286f9fa67bea5a5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 52,
+              "line": 4
+            },
+            "start": {
+              "col": 25,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 100,
+            "start": 73
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:dec9f01f541bbf08e8663cfbed91e1970e686c8cb2d8f7b07b65a2f14f15b625",
+        "location": {
+          "range": {
+            "end": {
+              "col": 51,
+              "line": 4
+            },
+            "start": {
+              "col": 32,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 99,
+            "start": 80
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:85a1ea5f4b0733a3d98fba0a5ef14687d861636f35ddb773e2adc85cda533fa5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 4
+            },
+            "start": {
+              "col": 38,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 98,
+            "start": 86
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        9
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:183696aaa00973514c8bba6bb5244d191640cb0093b6498a0a8d1fd9a6a3467d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 1,
+              "line": 51
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 1849
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        8
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:b0fb69d675228cc52cf136ef5835fb57b37f279c6b913e4942da0c7648901b70",
+        "location": {
+          "range": {
+            "end": {
+              "col": 54,
+              "line": 52
+            },
+            "start": {
+              "col": 5,
+              "line": 52
+            }
+          },
+          "span": {
+            "end": 1921,
+            "start": 1872
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        8
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ce8812b4022fddeb9caa1c8a729d36087da3191a64fb1f0c817a0eae5f1dc2b5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 54,
+              "line": 52
+            },
+            "start": {
+              "col": 5,
+              "line": 52
+            }
+          },
+          "span": {
+            "end": 1921,
+            "start": 1872
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:74ba46fa817f4eed87f5684062ef29ca0a704152fbafa1aa4183b04fc5154fb8",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 5,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1926
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:dd824c5dc8b44686bf64117f9aed88aea85ea0194b0a48619ee88071251bbb19",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 9,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1930
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 53
+            },
+            "start": {
+              "col": 9,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1934,
+            "start": 1930
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:f10ae597adb8db12f5d702646bfe8e8a02bf6134f28b49478bae8e21ccb2c9c6",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 53
+            },
+            "start": {
+              "col": 16,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1938,
+            "start": 1937
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        7
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+        "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 53
+            },
+            "start": {
+              "col": 5,
+              "line": 53
+            }
+          },
+          "span": {
+            "end": 1927,
+            "start": 1926
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:c9c31f4f6344555706692215aae70147eb39bb0570d51d13c77557c32f9a9394",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 5,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1943
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:702b7682533a81c79992fa7b166e5f0fea095c3616cb031b4cc3250c2918f14a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 9,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1947
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:018e943a065878c0a0a4b01d88f6eee4f0ccddeadd1493af33b4c561e24ca8a4",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 54
+            },
+            "start": {
+              "col": 9,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1951,
+            "start": 1947
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:8fc043f16027c9b74172c67d9f8281372c5fd776a1c92858a37db03e5b422891",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 54
+            },
+            "start": {
+              "col": 16,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1957,
+            "start": 1954
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        6
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:8",
+        "id": "fro1:efeac77f36913ec382a6cf63fd54e5cd0325b4e0aa21eaec06abbffb821fee75",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 54
+            },
+            "start": {
+              "col": 5,
+              "line": 54
+            }
+          },
+          "span": {
+            "end": 1944,
+            "start": 1943
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:3c082650afaf15050b407feeda13daa2723b44296e0c1168268ef50d4c6e5ba0",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 5,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1962
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:415f938da35afa7541a8c8dc06b1d1e41b8ae4682bd53affa3fe07bcbc9abc40",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 9,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1966
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:e05bcec99faf8115cfb6110e0964a4cbf636b3b32acdec00640516671517080c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 55
+            },
+            "start": {
+              "col": 9,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1970,
+            "start": 1966
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:36b871767fcc88d1b93ffeb37c1d8224d2bcba371519bb90e1e65e32fe732ddd",
+        "location": {
+          "range": {
+            "end": {
+              "col": 19,
+              "line": 55
+            },
+            "start": {
+              "col": 16,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1976,
+            "start": 1973
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        5
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:9",
+        "id": "fro1:03696667bb3e54f328ef424df5dc2636bba7146e40b52e08a60738976a713557",
+        "location": {
+          "range": {
+            "end": {
+              "col": 6,
+              "line": 55
+            },
+            "start": {
+              "col": 5,
+              "line": 55
+            }
+          },
+          "span": {
+            "end": 1963,
+            "start": 1962
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ee4bd35a472626a4d8967b056905e4c818689bf0dc568872e51566c344a04284",
+        "location": {
+          "range": {
+            "end": {
+              "col": 26,
+              "line": 57
+            },
+            "start": {
+              "col": 5,
+              "line": 57
+            }
+          },
+          "span": {
+            "end": 2003,
+            "start": 1982
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:d3d5c9b199171635ce3600dd06ac74dcbbedef42b7e7fd908752e5b3a4d65643",
+        "location": {
+          "range": {
+            "end": {
+              "col": 55,
+              "line": 58
+            },
+            "start": {
+              "col": 5,
+              "line": 58
+            }
+          },
+          "span": {
+            "end": 2058,
+            "start": 2008
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:41fb7434d6407921fbd191e47abf9dba9fbbd37cdafe5c016597167184e4a8ea",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 5,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2063
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:4139609338f5ab6d61b8a91b9160f1db2acddcb9807c7f8dc96c337b69101a97",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 12,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2070
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:53a55048609c5e0d08df2a4dfeae8493e07d745ede8404b863c221c15189a502",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 59
+            },
+            "start": {
+              "col": 12,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2075,
+            "start": 2070
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 17,
+              "line": 59
+            },
+            "start": {
+              "col": 16,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2075,
+            "start": 2074
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:3a8c1738eaeba4ce3a9efaa525d240f5259e8542fd94e99d2d158c31119c8e79",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 59
+            },
+            "start": {
+              "col": 22,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2092,
+            "start": 2080
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:a5a68e66a7d49eff178a8a61e4fe0a5ca5967b4b5f1510f2ba0e8f0750147975",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 23,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2081
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:3bcd2ff6f0e33fb1cd15fd46996d1bbe2b4c397ae38518d2297a5064e10b3720",
+        "location": {
+          "range": {
+            "end": {
+              "col": 24,
+              "line": 59
+            },
+            "start": {
+              "col": 23,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2082,
+            "start": 2081
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:537dd59f5fd4a8a7376da76fde7814cb2cf2e61579ba67c83830531aedd95131",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 28,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2086
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "jdcal.py::is_leap",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+        "id": "fro1:ad52e62257b2b6293cfc262cb2765ad9834bd0a762d10935c5e436d32db32457",
+        "location": {
+          "range": {
+            "end": {
+              "col": 33,
+              "line": 59
+            },
+            "start": {
+              "col": 32,
+              "line": 59
+            }
+          },
+          "span": {
+            "end": 2091,
+            "start": 2090
+          }
+        },
+        "path": "jdcal.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:0a6f6bf9bb513b0fa8c8295d6a1a5ce407ad4b4dfff9ccbc5d9ce40f2a84aede",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 36
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:76762967b13544989d6bd4c8ab8c9f0d86c123e7f710d764c54915139ef5cea7",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 53
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:875b948bea4fecf21b520fdbf91b97bd75b122df6d6dd594a3a4a50c9bc81dc0",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 12,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 60
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:e5726f6ec30ba805faceb923e7d6a70a3d34aae4099d8deb3286f9fa67bea5a5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 52,
+              "line": 4
+            },
+            "start": {
+              "col": 25,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 100,
+            "start": 73
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:dec9f01f541bbf08e8663cfbed91e1970e686c8cb2d8f7b07b65a2f14f15b625",
+        "location": {
+          "range": {
+            "end": {
+              "col": 51,
+              "line": 4
+            },
+            "start": {
+              "col": 32,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 99,
+            "start": 80
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "question.py::entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:85a1ea5f4b0733a3d98fba0a5ef14687d861636f35ddb773e2adc85cda533fa5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 50,
+              "line": 4
+            },
+            "start": {
+              "col": 38,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 98,
+            "start": 86
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "use"
+      }
+    }
+  ],
+  "exceptional_returns": {},
+  "execution": {
+    "analysis_steps": 76,
+    "kind": "analyzed",
+    "reason": "no-retained-result"
+  },
+  "expression_control": {
+    "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+    "comparisons": "ordered operands; each comparison result may be true or false.",
+    "effects": "join normal, sink and explicit-raise alternatives.",
+    "evaluation": "left-to-right; each operand once per expression transfer.",
+    "path_feasibility": false,
+    "schema": "fr-expression-control",
+    "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+    "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+  },
+  "function_summaries": {
+    "claim": "may-value derivations in the declared model; neither feasible paths nor runtime termination.",
+    "context": "symbolic explicit parameters; bind each call independently and fill omitted immutable scalar defaults.",
+    "converged": true,
+    "effects": "Scalar returns, sinks and modeled raises. Known list arguments use bounded context-specific helper evaluation.",
+    "enabled": true,
+    "function_limit": 64,
+    "functions": {
+      "jdcal.py::is_leap": {
+        "callees": [],
+        "evaluations": 2,
+        "exceptional_returns": {},
+        "may_raise": false,
+        "normal_return": true,
+        "parameters": [
+          "argument:jdcal.py::is_leap:0"
+        ],
+        "returns": {
+          "argument:jdcal.py::is_leap:0": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 51
+                    },
+                    "start": {
+                      "col": 13,
+                      "line": 51
+                    }
+                  },
+                  "span": {
+                    "end": 1865,
+                    "start": 1861
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                "id": "fro1:15cc87b6623491f7162b775c6b89d2570c6a859d9f272a1c9e79e1d50ce617d2",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 51
+                    },
+                    "start": {
+                      "col": 13,
+                      "line": 51
+                    }
+                  },
+                  "span": {
+                    "end": 1865,
+                    "start": 1861
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 13,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1934,
+                    "start": 1930
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:3904d0e60c7c4b9b38ef8e24beeaef196abcbd9b9b844e865caecd3c488952f5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1938,
+                    "start": 1930
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 6,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1927,
+                    "start": 1926
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "definition"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2075,
+                    "start": 2074
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:da9403e8f2aa1d8c0d551bb0df688ac60b71209728e4f0637870cd70803d3dd4",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2075,
+                    "start": 2070
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:f30fc78229a313421d0906f9595d7b76a26f20f17fbe524666f851eae3f5d341",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 34,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2092,
+                    "start": 2070
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:3db4fd1084e0d15597f065db4b1d4db7bcb6b0dceb43c1161a83d79b91e358a1",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 34,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2092,
+                    "start": 2063
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "return"
+              }
+            ],
+            "origin": "argument:jdcal.py::is_leap:0"
+          }
+        },
+        "signature": [
+          {
+            "default": null,
+            "kind": "positional-or-keyword",
+            "name": "year",
+            "site": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+              "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 17,
+                    "line": 51
+                  },
+                  "start": {
+                    "col": 13,
+                    "line": 51
+                  }
+                },
+                "span": {
+                  "end": 1865,
+                  "start": 1861
+                }
+              },
+              "path": "jdcal.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "summary-parameter"
+            }
+          }
+        ],
+        "sinks": {}
+      },
+      "question.py::entry": {
+        "callees": [
+          "jdcal.py::is_leap"
+        ],
+        "evaluations": 3,
+        "exceptional_returns": {},
+        "may_raise": false,
+        "normal_return": true,
+        "parameters": [],
+        "returns": {
+          "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                "id": "fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 50,
+                      "line": 4
+                    },
+                    "start": {
+                      "col": 38,
+                      "line": 4
+                    }
+                  },
+                  "span": {
+                    "end": 98,
+                    "start": 86
+                  }
+                },
+                "path": "question.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "source"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 51
+                    },
+                    "start": {
+                      "col": 13,
+                      "line": 51
+                    }
+                  },
+                  "span": {
+                    "end": 1865,
+                    "start": 1861
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                "id": "fro1:15cc87b6623491f7162b775c6b89d2570c6a859d9f272a1c9e79e1d50ce617d2",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 51
+                    },
+                    "start": {
+                      "col": 13,
+                      "line": 51
+                    }
+                  },
+                  "span": {
+                    "end": 1865,
+                    "start": 1861
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 13,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1934,
+                    "start": 1930
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:3904d0e60c7c4b9b38ef8e24beeaef196abcbd9b9b844e865caecd3c488952f5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 9,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1938,
+                    "start": 1930
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 6,
+                      "line": 53
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 53
+                    }
+                  },
+                  "span": {
+                    "end": 1927,
+                    "start": 1926
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "definition"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2075,
+                    "start": 2074
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:da9403e8f2aa1d8c0d551bb0df688ac60b71209728e4f0637870cd70803d3dd4",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 17,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2075,
+                    "start": 2070
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:f30fc78229a313421d0906f9595d7b76a26f20f17fbe524666f851eae3f5d341",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 34,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2092,
+                    "start": 2070
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "expression"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                "id": "fro1:3db4fd1084e0d15597f065db4b1d4db7bcb6b0dceb43c1161a83d79b91e358a1",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 34,
+                      "line": 59
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 59
+                    }
+                  },
+                  "span": {
+                    "end": 2092,
+                    "start": 2063
+                  }
+                },
+                "path": "jdcal.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "return"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                "id": "fro1:c6ba5a00b9c0defd74be2544e677f916135c8abad3f55d592ea2c5d9f127c836",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 51,
+                      "line": 4
+                    },
+                    "start": {
+                      "col": 32,
+                      "line": 4
+                    }
+                  },
+                  "span": {
+                    "end": 99,
+                    "start": 80
+                  }
+                },
+                "path": "question.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "call-result"
+              },
+              {
+                "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                "id": "fro1:db99912a53ce901c041064017ea17d46dd29824e7beed81cc17bba96704fd082",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 53,
+                      "line": 4
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 4
+                    }
+                  },
+                  "span": {
+                    "end": 101,
+                    "start": 53
+                  }
+                },
+                "path": "question.py",
+                "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                "role": "return"
+              }
+            ],
+            "origin": "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+          }
+        },
+        "signature": [],
+        "sinks": {
+          "fro1:b07910150009e81678f578ffee7f5b8c2cea66f035dca28db74f4f7f468f2bbb": {
+            "flow": {
+              "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992": {
+                "occurrences": [
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                    "id": "fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 50,
+                          "line": 4
+                        },
+                        "start": {
+                          "col": 38,
+                          "line": 4
+                        }
+                      },
+                      "span": {
+                        "end": 98,
+                        "start": 86
+                      }
+                    },
+                    "path": "question.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "source"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                    "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 17,
+                          "line": 51
+                        },
+                        "start": {
+                          "col": 13,
+                          "line": 51
+                        }
+                      },
+                      "span": {
+                        "end": 1865,
+                        "start": 1861
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "summary-parameter"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+                    "id": "fro1:15cc87b6623491f7162b775c6b89d2570c6a859d9f272a1c9e79e1d50ce617d2",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 17,
+                          "line": 51
+                        },
+                        "start": {
+                          "col": 13,
+                          "line": 51
+                        }
+                      },
+                      "span": {
+                        "end": 1865,
+                        "start": 1861
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "parameter"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                    "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 13,
+                          "line": 53
+                        },
+                        "start": {
+                          "col": 9,
+                          "line": 53
+                        }
+                      },
+                      "span": {
+                        "end": 1934,
+                        "start": 1930
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "use"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                    "id": "fro1:3904d0e60c7c4b9b38ef8e24beeaef196abcbd9b9b844e865caecd3c488952f5",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 17,
+                          "line": 53
+                        },
+                        "start": {
+                          "col": 9,
+                          "line": 53
+                        }
+                      },
+                      "span": {
+                        "end": 1938,
+                        "start": 1930
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "expression"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+                    "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 6,
+                          "line": 53
+                        },
+                        "start": {
+                          "col": 5,
+                          "line": 53
+                        }
+                      },
+                      "span": {
+                        "end": 1927,
+                        "start": 1926
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "definition"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                    "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 17,
+                          "line": 59
+                        },
+                        "start": {
+                          "col": 16,
+                          "line": 59
+                        }
+                      },
+                      "span": {
+                        "end": 2075,
+                        "start": 2074
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "use"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                    "id": "fro1:da9403e8f2aa1d8c0d551bb0df688ac60b71209728e4f0637870cd70803d3dd4",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 17,
+                          "line": 59
+                        },
+                        "start": {
+                          "col": 12,
+                          "line": 59
+                        }
+                      },
+                      "span": {
+                        "end": 2075,
+                        "start": 2070
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "expression"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                    "id": "fro1:f30fc78229a313421d0906f9595d7b76a26f20f17fbe524666f851eae3f5d341",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 34,
+                          "line": 59
+                        },
+                        "start": {
+                          "col": 12,
+                          "line": 59
+                        }
+                      },
+                      "span": {
+                        "end": 2092,
+                        "start": 2070
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "expression"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+                    "id": "fro1:3db4fd1084e0d15597f065db4b1d4db7bcb6b0dceb43c1161a83d79b91e358a1",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 34,
+                          "line": 59
+                        },
+                        "start": {
+                          "col": 5,
+                          "line": 59
+                        }
+                      },
+                      "span": {
+                        "end": 2092,
+                        "start": 2063
+                      }
+                    },
+                    "path": "jdcal.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "return"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                    "id": "fro1:c6ba5a00b9c0defd74be2544e677f916135c8abad3f55d592ea2c5d9f127c836",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 51,
+                          "line": 4
+                        },
+                        "start": {
+                          "col": 32,
+                          "line": 4
+                        }
+                      },
+                      "span": {
+                        "end": 99,
+                        "start": 80
+                      }
+                    },
+                    "path": "question.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "call-result"
+                  },
+                  {
+                    "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+                    "id": "fro1:b07910150009e81678f578ffee7f5b8c2cea66f035dca28db74f4f7f468f2bbb",
+                    "location": {
+                      "range": {
+                        "end": {
+                          "col": 53,
+                          "line": 4
+                        },
+                        "start": {
+                          "col": 12,
+                          "line": 4
+                        }
+                      },
+                      "span": {
+                        "end": 101,
+                        "start": 60
+                      }
+                    },
+                    "path": "question.py",
+                    "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+                    "role": "sink"
+                  }
+                ],
+                "origin": "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+              }
+            },
+            "sink": "record_value",
+            "site": {
+              "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+              "id": "fro1:b07910150009e81678f578ffee7f5b8c2cea66f035dca28db74f4f7f468f2bbb",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 53,
+                    "line": 4
+                  },
+                  "start": {
+                    "col": 12,
+                    "line": 4
+                  }
+                },
+                "span": {
+                  "end": 101,
+                  "start": 60
+                }
+              },
+              "path": "question.py",
+              "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+              "role": "sink"
+            }
+          }
+        }
+      }
+    },
+    "mutation_authority": false,
+    "recursion": "monotone least fixed point over finite origin and effect sets.",
+    "rounds": 3,
+    "schema": "fr-function-summaries"
+  },
+  "handle_prefix": "frp1:b57324d57a388ef9aed3288d80ae7cc6:",
+  "initialization": {
+    "by_file": {},
+    "omitted": 0,
+    "sites": []
+  },
+  "input_digest": "a883fc6850e5c26a4cae16dcf8ae5beb648d5283c01eb2684b1c4298f0a04e1f",
+  "inputs": {
+    "analyzer": "ca4b1e811678290431f83489b802073adca8146c2b7c8344d39b753be8cabb72",
+    "assignment_control": {
+      "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+      "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+      "evaluation": "Evaluate the RHS once before writing targets.",
+      "implicit_exceptions": false,
+      "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+      "schema": "fr-scalar-assignment"
+    },
+    "budget": {
+      "bytes": 1048576,
+      "depth": 8,
+      "steps": 4096
+    },
+    "call_binding": {
+      "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+      "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+      "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+      "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+      "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+      "implicit_exceptions": false,
+      "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+      "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+      "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+      "schema": "fr-call-binding",
+      "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+    },
+    "completion_control": {
+      "block_limit": 512,
+      "classes": [
+        "IndexError",
+        "KeyError",
+        "LookupError",
+        "ValueError",
+        "TypeError",
+        "RuntimeError",
+        "StopIteration",
+        "Exception",
+        "BaseException"
+      ],
+      "except": "Ordered builtin handlers; delete local error names on exit.",
+      "finally": "Capture values before cleanup; nested cleanup may replace exits.",
+      "handler_nodes": 128,
+      "implicit_exceptions": false,
+      "integer_conversion": "Known-string base-ten conversion may raise ValueError.",
+      "list_errors": "Known bounds: IndexError; zero step or extended-slice length mismatch: ValueError. Retain earlier mutations.",
+      "local_call_raises": true,
+      "reraise": "Lexically active known error.",
+      "schema": "fr-scalar-completion"
+    },
+    "configuration": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "context": "html",
+    "dependency_scope": "static module closure, import candidates including missing paths, configuration, rules and analyzer.",
+    "expression_control": {
+      "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+      "comparisons": "ordered operands; each comparison result may be true or false.",
+      "effects": "join normal, sink and explicit-raise alternatives.",
+      "evaluation": "left-to-right; each operand once per expression transfer.",
+      "path_feasibility": false,
+      "schema": "fr-expression-control",
+      "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+      "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+    },
+    "modules": {
+      "complete": true,
+      "cutoffs": [],
+      "entry": {
+        "admitted": true,
+        "candidates": {
+          "question": {
+            "status": "missing"
+          },
+          "question.py": {
+            "digest": "e9f4c488111b2c016897cff1b83ab5323350eac32162be8a1e8c8ffec9e7af87",
+            "status": "source"
+          },
+          "question.pyi": {
+            "status": "missing"
+          },
+          "question/__init__.py": {
+            "status": "missing"
+          },
+          "question/__init__.pyi": {
+            "status": "missing"
+          }
+        },
+        "module": "question",
+        "namespaces": [],
+        "opaque_candidates": [],
+        "packages": [],
+        "target": "question.py"
+      },
+      "files": {
+        "jdcal.py": "8bc5ebdc39b00f5b057748d77c1bd99649fbd58985e88595fe482553f6dd12c0",
+        "question.py": "e9f4c488111b2c016897cff1b83ab5323350eac32162be8a1e8c8ffec9e7af87"
+      },
+      "function_aliases": [],
+      "limits": {
+        "binding_chain": 16,
+        "imports": 128,
+        "module_components": 16,
+        "modules": 16,
+        "names_per_import": 128,
+        "source_bytes": 262144
+      },
+      "lookups": [
+        {
+          "admitted": true,
+          "alias": "relay",
+          "binding_chain": [
+            {
+              "name": "is_leap",
+              "path": "jdcal.py"
+            }
+          ],
+          "candidates": {
+            "jdcal": {
+              "status": "missing"
+            },
+            "jdcal.py": {
+              "digest": "8bc5ebdc39b00f5b057748d77c1bd99649fbd58985e88595fe482553f6dd12c0",
+              "status": "source"
+            },
+            "jdcal.pyi": {
+              "status": "missing"
+            },
+            "jdcal/__init__.py": {
+              "status": "missing"
+            },
+            "jdcal/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "exports": null,
+          "future": false,
+          "importer": "question.py",
+          "member": "is_leap",
+          "members": [],
+          "module": "jdcal",
+          "names": [
+            [
+              "relay",
+              "is_leap"
+            ]
+          ],
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "relay",
+          "resolution": "function",
+          "submodule": null,
+          "target": "jdcal.py",
+          "terminal_module": null
+        },
+        {
+          "admitted": false,
+          "alias": "division",
+          "binding_chain": [],
+          "candidates": {
+            "__future__": {
+              "status": "missing"
+            },
+            "__future__.py": {
+              "status": "missing"
+            },
+            "__future__.pyi": {
+              "status": "missing"
+            },
+            "__future__/__init__.py": {
+              "status": "missing"
+            },
+            "__future__/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "exports": null,
+          "future": true,
+          "importer": "jdcal.py",
+          "member": "division",
+          "members": [],
+          "module": "__future__",
+          "names": [
+            [
+              "division",
+              "division"
+            ]
+          ],
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "division",
+          "resolution": "future",
+          "submodule": null,
+          "target": null,
+          "terminal_module": null
+        },
+        {
+          "admitted": false,
+          "alias": "print_function",
+          "binding_chain": [],
+          "candidates": {
+            "__future__": {
+              "status": "missing"
+            },
+            "__future__.py": {
+              "status": "missing"
+            },
+            "__future__.pyi": {
+              "status": "missing"
+            },
+            "__future__/__init__.py": {
+              "status": "missing"
+            },
+            "__future__/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "exports": null,
+          "future": true,
+          "importer": "jdcal.py",
+          "member": "print_function",
+          "members": [],
+          "module": "__future__",
+          "names": [
+            [
+              "print_function",
+              "print_function"
+            ]
+          ],
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "print_function",
+          "resolution": "future",
+          "submodule": null,
+          "target": null,
+          "terminal_module": null
+        }
+      ],
+      "metadata_imports": [],
+      "namespaces": [],
+      "policy": "Single-root modules/packages; local from-import names share a provider search. Child searches use the same budget. Explicit standard model bindings each use one lookup and require absent local candidates. Proved missing sibling imports may select literal metadata handlers. Unused plain module attribute hooks defer; required missing-member hooks stay unchecked. Cycles require available names in execution order. Supported future directives need absent local __future__ candidates. Imported non-entry modules may omit one exact main guard without other __name__ uses or alternatives. Dynamic imports, merged namespaces and search paths stay unchecked.",
+      "schema": "fr-flow-modules",
+      "standard_imports": [
+        {
+          "admitted": false,
+          "alias": "math",
+          "candidates": {
+            "math": {
+              "status": "missing"
+            },
+            "math.py": {
+              "status": "missing"
+            },
+            "math.pyi": {
+              "status": "missing"
+            },
+            "math/__init__.py": {
+              "status": "missing"
+            },
+            "math/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "importer": "jdcal.py",
+          "member": null,
+          "module": "math",
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "math",
+          "target": null
+        }
+      ],
+      "standard_library": {
+        "boundary": "Standard CPython library and builtins, scalars, bounded dictionaries and immutable dates; no replacement import hooks, monkey patching or overloaded protocols. Known-string base-ten integer conversion has a possible ValueError path; other implicit exceptions remain unchecked.",
+        "calls": "Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction and dictionary iter/next; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/StopIteration/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.",
+        "imports": "Explicit selected standard modules; competing local source, package, stub, directory, bytecode and extension candidates must be absent, including transitive standard-library names.",
+        "modules": {
+          "builtins": [
+            "abs",
+            "int",
+            "float",
+            "str",
+            "bool",
+            "round",
+            "min",
+            "max",
+            "ValueError",
+            "IndexError",
+            "KeyError",
+            "dict",
+            "list",
+            "tuple",
+            "LookupError",
+            "TypeError",
+            "RuntimeError",
+            "StopIteration",
+            "iter",
+            "next",
+            "Exception",
+            "BaseException"
+          ],
+          "math": [
+            "ceil",
+            "floor",
+            "trunc",
+            "sqrt",
+            "fabs",
+            "isfinite",
+            "isinf",
+            "isnan",
+            "inf",
+            "nan",
+            "pi",
+            "e",
+            "tau",
+            "modf"
+          ]
+        },
+        "namespace_digest": "d566d3f7ccca2afddbade52d5b5afb71254a383076b78a995dcbc9430b422eb7",
+        "runtime": "CPython 3.14.8",
+        "schema": "fr-python-standard-library",
+        "string_methods": {
+          "arguments": "Positional text arguments only; stripping also accepts None, and replacement counts require literal integers.",
+          "boundary": "Unknown receivers, expanded arguments and unsupported signatures remain incomplete. These calls do not establish runtime exception safety.",
+          "evaluation": "Receiver once, then arguments left-to-right; preserve all possible origins without mutating the receiver.",
+          "methods": [
+            [
+              "lower",
+              0,
+              0
+            ],
+            [
+              "upper",
+              0,
+              0
+            ],
+            [
+              "casefold",
+              0,
+              0
+            ],
+            [
+              "capitalize",
+              0,
+              0
+            ],
+            [
+              "swapcase",
+              0,
+              0
+            ],
+            [
+              "title",
+              0,
+              0
+            ],
+            [
+              "strip",
+              0,
+              1
+            ],
+            [
+              "lstrip",
+              0,
+              1
+            ],
+            [
+              "rstrip",
+              0,
+              1
+            ],
+            [
+              "removeprefix",
+              1,
+              1
+            ],
+            [
+              "removesuffix",
+              1,
+              1
+            ],
+            [
+              "replace",
+              2,
+              3
+            ]
+          ],
+          "receiver": "Plain str from literals, checked str conversions, local bindings and normal helper summaries; annotations do not establish runtime types.",
+          "receiver_nodes": 128
+        }
+      },
+      "standard_shadowing": [],
+      "value_aliases": [],
+      "value_bindings": []
+    },
+    "rule_file": "rules.json",
+    "rules": "d97fd5a879ecad56845158dd93e551c5ded209e1c357f0dae766054e5e663659",
+    "selection": {
+      "name": "entry",
+      "span": {
+        "end": 101,
+        "start": 36
+      }
+    },
+    "source": {
+      "digest": "e9f4c488111b2c016897cff1b83ab5323350eac32162be8a1e8c8ffec9e7af87",
+      "path": "question.py"
+    },
+    "summary_mode": true
+  },
+  "origins": {
+    "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992": {
+      "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+      "id": "fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992",
+      "location": {
+        "range": {
+          "end": {
+            "col": 50,
+            "line": 4
+          },
+          "start": {
+            "col": 38,
+            "line": 4
+          }
+        },
+        "span": {
+          "end": 98,
+          "start": 86
+        }
+      },
+      "path": "question.py",
+      "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+      "role": "source"
+    }
+  },
+  "returns": {
+    "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992": {
+      "occurrences": [
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+          "id": "fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992",
+          "location": {
+            "range": {
+              "end": {
+                "col": 50,
+                "line": 4
+              },
+              "start": {
+                "col": 38,
+                "line": 4
+              }
+            },
+            "span": {
+              "end": 98,
+              "start": 86
+            }
+          },
+          "path": "question.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "source"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+          "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+          "location": {
+            "range": {
+              "end": {
+                "col": 17,
+                "line": 51
+              },
+              "start": {
+                "col": 13,
+                "line": 51
+              }
+            },
+            "span": {
+              "end": 1865,
+              "start": 1861
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "summary-parameter"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+          "id": "fro1:15cc87b6623491f7162b775c6b89d2570c6a859d9f272a1c9e79e1d50ce617d2",
+          "location": {
+            "range": {
+              "end": {
+                "col": 17,
+                "line": 51
+              },
+              "start": {
+                "col": 13,
+                "line": 51
+              }
+            },
+            "span": {
+              "end": 1865,
+              "start": 1861
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "parameter"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+          "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+          "location": {
+            "range": {
+              "end": {
+                "col": 13,
+                "line": 53
+              },
+              "start": {
+                "col": 9,
+                "line": 53
+              }
+            },
+            "span": {
+              "end": 1934,
+              "start": 1930
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "use"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+          "id": "fro1:3904d0e60c7c4b9b38ef8e24beeaef196abcbd9b9b844e865caecd3c488952f5",
+          "location": {
+            "range": {
+              "end": {
+                "col": 17,
+                "line": 53
+              },
+              "start": {
+                "col": 9,
+                "line": 53
+              }
+            },
+            "span": {
+              "end": 1938,
+              "start": 1930
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "expression"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+          "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+          "location": {
+            "range": {
+              "end": {
+                "col": 6,
+                "line": 53
+              },
+              "start": {
+                "col": 5,
+                "line": 53
+              }
+            },
+            "span": {
+              "end": 1927,
+              "start": 1926
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "definition"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+          "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+          "location": {
+            "range": {
+              "end": {
+                "col": 17,
+                "line": 59
+              },
+              "start": {
+                "col": 16,
+                "line": 59
+              }
+            },
+            "span": {
+              "end": 2075,
+              "start": 2074
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "use"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+          "id": "fro1:da9403e8f2aa1d8c0d551bb0df688ac60b71209728e4f0637870cd70803d3dd4",
+          "location": {
+            "range": {
+              "end": {
+                "col": 17,
+                "line": 59
+              },
+              "start": {
+                "col": 12,
+                "line": 59
+              }
+            },
+            "span": {
+              "end": 2075,
+              "start": 2070
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "expression"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+          "id": "fro1:f30fc78229a313421d0906f9595d7b76a26f20f17fbe524666f851eae3f5d341",
+          "location": {
+            "range": {
+              "end": {
+                "col": 34,
+                "line": 59
+              },
+              "start": {
+                "col": 12,
+                "line": 59
+              }
+            },
+            "span": {
+              "end": 2092,
+              "start": 2070
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "expression"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+          "id": "fro1:3db4fd1084e0d15597f065db4b1d4db7bcb6b0dceb43c1161a83d79b91e358a1",
+          "location": {
+            "range": {
+              "end": {
+                "col": 34,
+                "line": 59
+              },
+              "start": {
+                "col": 5,
+                "line": 59
+              }
+            },
+            "span": {
+              "end": 2092,
+              "start": 2063
+            }
+          },
+          "path": "jdcal.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "return"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+          "id": "fro1:c6ba5a00b9c0defd74be2544e677f916135c8abad3f55d592ea2c5d9f127c836",
+          "location": {
+            "range": {
+              "end": {
+                "col": 51,
+                "line": 4
+              },
+              "start": {
+                "col": 32,
+                "line": 4
+              }
+            },
+            "span": {
+              "end": 99,
+              "start": 80
+            }
+          },
+          "path": "question.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "call-result"
+        },
+        {
+          "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+          "id": "fro1:db99912a53ce901c041064017ea17d46dd29824e7beed81cc17bba96704fd082",
+          "location": {
+            "range": {
+              "end": {
+                "col": 53,
+                "line": 4
+              },
+              "start": {
+                "col": 5,
+                "line": 4
+              }
+            },
+            "span": {
+              "end": 101,
+              "start": 53
+            }
+          },
+          "path": "question.py",
+          "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+          "role": "return"
+        }
+      ],
+      "origin": "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+    }
+  },
+  "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+  "rules_digest": "d97fd5a879ecad56845158dd93e551c5ded209e1c357f0dae766054e5e663659",
+  "runtime_effects": {
+    "complete_means": "The value model finished. Shared mutation covers bounded local lists and helpers with checked argument binding. Arbitrary objects and runtime exception safety remain unchecked.",
+    "exception_safety_established": false,
+    "shared_mutable_values_supported": true
+  },
+  "schema": "fr-dataflow-1",
+  "scope": "selected function and static workspace-local module/package closure.",
+  "semantics": "python-scalar-summaries",
+  "summaries": [
+    {
+      "block_visits": 2,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "question.py::entry",
+      "inputs": [],
+      "return_origins": []
+    },
+    {
+      "block_visits": 9,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "jdcal.py::is_leap",
+      "inputs": [
+        [
+          "argument:jdcal.py::is_leap:0"
+        ]
+      ],
+      "return_origins": [
+        "argument:jdcal.py::is_leap:0"
+      ]
+    },
+    {
+      "block_visits": 3,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "question.py::entry",
+      "inputs": [],
+      "return_origins": [
+        "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+      ]
+    },
+    {
+      "block_visits": 9,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "jdcal.py::is_leap",
+      "inputs": [
+        [
+          "argument:jdcal.py::is_leap:0"
+        ]
+      ],
+      "return_origins": [
+        "argument:jdcal.py::is_leap:0"
+      ]
+    },
+    {
+      "block_visits": 3,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "question.py::entry",
+      "inputs": [],
+      "return_origins": [
+        "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+      ]
+    }
+  ],
+  "target": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+  "witnesses": [
+    {
+      "claim": "possible-value-propagation; path feasibility unchecked.",
+      "context": "html",
+      "rules": "package-question",
+      "sink": "record_value",
+      "site": {
+        "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+        "id": "fro1:b07910150009e81678f578ffee7f5b8c2cea66f035dca28db74f4f7f468f2bbb",
+        "location": {
+          "range": {
+            "end": {
+              "col": 53,
+              "line": 4
+            },
+            "start": {
+              "col": 12,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 60
+          }
+        },
+        "path": "question.py",
+        "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+        "role": "sink"
+      },
+      "trace": {
+        "occurrences": [
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+            "id": "fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 50,
+                  "line": 4
+                },
+                "start": {
+                  "col": 38,
+                  "line": 4
+                }
+              },
+              "span": {
+                "end": 98,
+                "start": 86
+              }
+            },
+            "path": "question.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "source"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+            "id": "fro1:5c7509509d7697af2388818953c6e1f9f18f08fb30644087d7923573dac81e2e",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 17,
+                  "line": 51
+                },
+                "start": {
+                  "col": 13,
+                  "line": 51
+                }
+              },
+              "span": {
+                "end": 1865,
+                "start": 1861
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "summary-parameter"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:6",
+            "id": "fro1:15cc87b6623491f7162b775c6b89d2570c6a859d9f272a1c9e79e1d50ce617d2",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 17,
+                  "line": 51
+                },
+                "start": {
+                  "col": 13,
+                  "line": 51
+                }
+              },
+              "span": {
+                "end": 1865,
+                "start": 1861
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "parameter"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+            "id": "fro1:e85f819f6821b48049866b3dfbf54363eaa1c2a640aa0594bde1eeb3fdb52229",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 13,
+                  "line": 53
+                },
+                "start": {
+                  "col": 9,
+                  "line": 53
+                }
+              },
+              "span": {
+                "end": 1934,
+                "start": 1930
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "use"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+            "id": "fro1:3904d0e60c7c4b9b38ef8e24beeaef196abcbd9b9b844e865caecd3c488952f5",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 17,
+                  "line": 53
+                },
+                "start": {
+                  "col": 9,
+                  "line": 53
+                }
+              },
+              "span": {
+                "end": 1938,
+                "start": 1930
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "expression"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:7",
+            "id": "fro1:d5b1fe40d2b30c74165b679adafeb86c0b78da1d60c8ff991928b71d62e3a4f5",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 6,
+                  "line": 53
+                },
+                "start": {
+                  "col": 5,
+                  "line": 53
+                }
+              },
+              "span": {
+                "end": 1927,
+                "start": 1926
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "definition"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+            "id": "fro1:c5e9f182fc263fd1c5e7f76fd7df6f0767ad6428ab0e88ad2c1547569f9a5ad3",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 17,
+                  "line": 59
+                },
+                "start": {
+                  "col": 16,
+                  "line": 59
+                }
+              },
+              "span": {
+                "end": 2075,
+                "start": 2074
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "use"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+            "id": "fro1:da9403e8f2aa1d8c0d551bb0df688ac60b71209728e4f0637870cd70803d3dd4",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 17,
+                  "line": 59
+                },
+                "start": {
+                  "col": 12,
+                  "line": 59
+                }
+              },
+              "span": {
+                "end": 2075,
+                "start": 2070
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "expression"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+            "id": "fro1:f30fc78229a313421d0906f9595d7b76a26f20f17fbe524666f851eae3f5d341",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 34,
+                  "line": 59
+                },
+                "start": {
+                  "col": 12,
+                  "line": 59
+                }
+              },
+              "span": {
+                "end": 2092,
+                "start": 2070
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "expression"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:5",
+            "id": "fro1:3db4fd1084e0d15597f065db4b1d4db7bcb6b0dceb43c1161a83d79b91e358a1",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 34,
+                  "line": 59
+                },
+                "start": {
+                  "col": 5,
+                  "line": 59
+                }
+              },
+              "span": {
+                "end": 2092,
+                "start": 2063
+              }
+            },
+            "path": "jdcal.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "return"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+            "id": "fro1:c6ba5a00b9c0defd74be2544e677f916135c8abad3f55d592ea2c5d9f127c836",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 51,
+                  "line": 4
+                },
+                "start": {
+                  "col": 32,
+                  "line": 4
+                }
+              },
+              "span": {
+                "end": 99,
+                "start": 80
+              }
+            },
+            "path": "question.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "call-result"
+          },
+          {
+            "enclosing": "frp1:b57324d57a388ef9aed3288d80ae7cc6:42",
+            "id": "fro1:b07910150009e81678f578ffee7f5b8c2cea66f035dca28db74f4f7f468f2bbb",
+            "location": {
+              "range": {
+                "end": {
+                  "col": 53,
+                  "line": 4
+                },
+                "start": {
+                  "col": 12,
+                  "line": 4
+                }
+              },
+              "span": {
+                "end": 101,
+                "start": 60
+              }
+            },
+            "path": "question.py",
+            "revision": "b57324d57a388ef9aed3288d80ae7cc680e543fc3de3b83bc7519a91754dfc20",
+            "role": "sink"
+          }
+        ],
+        "origin": "package-question:emit_value:fro1:175a5552b910400e2ac648bc03c867c948f3c8e2902b2c4d3a038f73fe19a992"
+      }
+    }
+  ]
+}
