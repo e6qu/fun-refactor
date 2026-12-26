@@ -54,7 +54,11 @@ fn rust_mutated_names(body: &[Stmt]) -> std::collections::BTreeSet<String> {
         match e {
             Expr::Call { callee, args } => {
                 if let Expr::Field { of, name } = &**callee {
-                    if matches!(name.as_str(), "append" | "push" | "add" | "insert" | "pop") {
+                    let changes = matches!(
+                        name.as_str(),
+                        "append" | "push" | "add" | "insert" | "pop" | "sort" | "reverse"
+                    );
+                    if changes {
                         if let Some(n) = root(of) {
                             found.insert(n.to_string());
                         }
@@ -1398,6 +1402,8 @@ fn written(
                 .insert((sum.name.clone(), variant.name.clone()), spelled);
         }
     }
+    let truthful = exact::truths(&mut out, module);
+    let module = truthful.as_ref().unwrap_or(module);
     exact::audit(&mut out, module);
     // A target without inheritance can still hold what a base in the same module contributed.
     let flattened = match language {
@@ -2581,6 +2587,10 @@ fn rust(out: &mut Out, module: &Module) {
                 let ty = c.ty.as_ref().map(rust_type).unwrap_or_else(|| {
                     rust_literal_type(&c.value).unwrap_or_else(|| "&str".to_string())
                 });
+                let ty = match exact::borrowed(out, &c.value) {
+                    true => "&str".to_string(),
+                    false => ty,
+                };
                 let visibility = if c.exported { "pub " } else { "" };
                 let value = match &c.value {
                     Expr::ListLit(items) => format!(
@@ -3237,6 +3247,9 @@ fn rust_block(out: &mut Out, body: &[Stmt], returns: Option<&Type>) {
                             (true, Expr::Str(_)) => {
                                 format!("{}.to_string()", rust_expr(out, index))
                             }
+                            (true, Expr::Name(_)) if out.source.is_some() => {
+                                format!("{}.clone()", rust_expr(out, index))
+                            }
                             _ => rust_expr(out, index),
                         };
                         let v = rust_expr(out, value);
@@ -3464,13 +3477,20 @@ fn rust_block(out: &mut Out, body: &[Stmt], returns: Option<&Type>) {
                 line,
             } => {
                 // Rust's range counts up by one.
+                let stepped = out.source.is_some();
                 let by_one =
                     counted_range(init.as_deref(), condition.as_ref(), update.as_deref(), body)
-                        .filter(|(_, _, _, step)| *step == 1);
-                if let Some((name, start, bound, _)) = by_one {
+                        .filter(|(_, _, _, step)| *step == 1 || stepped);
+                if let Some((name, start, bound, step)) = by_one {
                     let (start, bound) = (rust_expr(out, start), rust_expr(out, bound));
                     let name = out.name(name);
-                    out.line(&format!("for {name} in {start}..{bound} {{"));
+                    let size = step.unsigned_abs();
+                    let walk = match step {
+                        1 => format!("{start}..{bound}"),
+                        step if step > 0 => format!("({start}..{bound}).step_by({size})"),
+                        _ => format!("(({bound} + 1)..={start}).rev().step_by({size})"),
+                    };
+                    out.line(&format!("for {name} in {walk} {{"));
                     out.open();
                     rust_block(out, body, returns);
                     out.close();
@@ -3837,6 +3857,9 @@ fn rust_path(out: &mut Out, callee: &Expr) -> String {
 }
 
 fn rust_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, rust_expr) {
+        return text;
+    }
     match e {
         Expr::RecordLit { ty, fields } => {
             let rendered: Vec<String> = fields
@@ -3871,6 +3894,7 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
         Expr::Bool(v) => v.to_string(),
         Expr::Str(v) => quoted(Language::Rust, v),
         Expr::Null => "None".to_string(),
+        Expr::Name(n) if exact::fixed_text(out, n) => format!("{}.to_string()", out.value_name(n)),
         Expr::Name(n) => out.value_name(n),
         Expr::Field { of, name } => {
             // A caller reaches a sum's variant through the type, and Rust spells that reach
@@ -3888,6 +3912,9 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
             format!("{object}.{}", out.field(name))
         }
         Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, rust_expr) {
+                return text;
+            }
             format!(
                 "{}[{}]",
                 receiver(rust_expr(out, of), of),
@@ -4172,7 +4199,14 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
             _ => format!("({})", joined(items, |i| rust_expr(out, i))),
         },
         Expr::ListLit(items) => {
-            let rendered: Vec<String> = items.iter().map(|i| rust_expr(out, i)).collect();
+            let owned = out.source.is_some();
+            let rendered: Vec<String> = items
+                .iter()
+                .map(|i| match (owned, i) {
+                    (true, Expr::Str(_)) => format!("{}.to_string()", rust_expr(out, i)),
+                    _ => rust_expr(out, i),
+                })
+                .collect();
             format!("vec![{}]", rendered.join(", "))
         }
         // A set built in place.
@@ -5649,13 +5683,15 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 .get(f.as_str())
                 .cloned()
                 .or_else(|| out.records.contains_key(f).then(|| Type::named(f.clone())))
-                .or_else(|| (f == "float64").then_some(Type::Float)),
+                .or_else(|| (f == "float64").then_some(Type::Float))
+                .or_else(|| exact::figures(out, f, args)),
             // `b.get()` answers what `get` declares.
             (Expr::Field { name, .. }, _) => out
                 .function_returns
                 .get(name.as_str())
                 .cloned()
-                .or_else(|| exact::answered(name)),
+                .or_else(|| exact::answered(name))
+                .or_else(|| out.source.and_then(|_| exact::learned(name))),
             _ => None,
         },
         Expr::Binary {
@@ -5680,7 +5716,8 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 | BinaryOp::Div,
             left,
             right,
-        } => exact::number(static_type(out, left), static_type(out, right)),
+        } => exact::number(static_type(out, left), static_type(out, right))
+            .or_else(|| exact::filled(out, e)),
         Expr::Unary {
             op: UnaryOp::Neg,
             operand,
@@ -7731,6 +7768,9 @@ fn go_int_floor_div(left: &str, right: &str) -> String {
 }
 
 fn go_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, go_expr) {
+        return text;
+    }
     match e {
         // Go has no set.
         Expr::SetLit(items) => {
@@ -7801,11 +7841,16 @@ fn go_expr(out: &mut Out, e: &Expr) -> String {
             }
             format!("{object}.{}", out.field(name))
         }
-        Expr::Index { of, index } => format!(
-            "{}[{}]",
-            receiver(go_expr(out, of), of),
-            go_expr(out, index)
-        ),
+        Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, go_expr) {
+                return text;
+            }
+            format!(
+                "{}[{}]",
+                receiver(go_expr(out, of), of),
+                go_expr(out, index)
+            )
+        }
         Expr::Call { callee, args } => {
             if reaches_super(callee) && !shadows_builtin(out, "super") {
                 let rendered: Vec<String> = args.iter().map(|a| go_expr(out, a)).collect();
@@ -9141,6 +9186,9 @@ fn ts_type(ty: &Type) -> String {
 }
 
 fn ts_expr(out: &mut Out, e: &Expr) -> String {
+    if let Some(text) = exact::binary(out, e, ts_expr) {
+        return text;
+    }
     match e {
         // TypeScript builds a record by calling a constructor, which takes its arguments in the
         // order the class declares its fields.
@@ -9180,11 +9228,16 @@ fn ts_expr(out: &mut Out, e: &Expr) -> String {
             }
             format!("{object}.{}", out.field(name))
         }
-        Expr::Index { of, index } => format!(
-            "{}[{}]",
-            receiver(ts_expr(out, of), of),
-            ts_expr(out, index)
-        ),
+        Expr::Index { of, index } => {
+            if let Some(text) = exact::from_end(out, of, index, ts_expr) {
+                return text;
+            }
+            format!(
+                "{}[{}]",
+                receiver(ts_expr(out, of), of),
+                ts_expr(out, index)
+            )
+        }
         Expr::Call { callee, args } => {
             if let Some(text) = exact::method_call(out, callee, args, ts_expr) {
                 return text;
