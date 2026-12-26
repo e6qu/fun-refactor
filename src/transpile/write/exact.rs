@@ -116,11 +116,23 @@ pub(super) fn numeric(out: &Out, e: &Expr) -> bool {
 pub(super) fn answered(method: &str) -> Option<Type> {
     match method {
         "contains" | "startswith" | "endswith" | "startsWith" | "endsWith" | "HasPrefix"
-        | "HasSuffix" | "Contains" | "equals" | "isEmpty" => Some(Type::Bool),
-        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" | "repeat" | "Repeat"
-        | "ToUpper" | "ToLower" | "TrimSpace" | "charAt" | "substring" => Some(Type::String),
-        "indexOf" => Some(Type::Int),
+        | "HasSuffix" => Some(Type::Bool),
+        "upper" | "lower" | "strip" | "join" | "replace" | "ReplaceAll" | "repeat" => {
+            Some(Type::String)
+        }
         "split" | "Split" => Some(Type::List(Box::new(Type::String))),
+        _ => None,
+    }
+}
+
+pub(super) fn learned(method: &str) -> Option<Type> {
+    match method {
+        "Contains" | "equals" | "isEmpty" => Some(Type::Bool),
+        "Repeat" | "ToUpper" | "ToLower" | "TrimSpace" | "charAt" | "substring" => {
+            Some(Type::String)
+        }
+        "letters" => Some(Type::List(Box::new(Type::String))),
+        "indexOf" => Some(Type::Int),
         _ => None,
     }
 }
@@ -233,6 +245,12 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
             Language::TypeScript => "@of@.replaceAll(@0@, @1@)",
             Language::Go => "strings.ReplaceAll(@of@, @0@, @1@)",
             Language::Rust => "@of@.replace(&*@0@, &*@1@)",
+            _ => return None,
+        },
+        ("letters", 0) if text && from == Language::Python => match to {
+            Language::TypeScript => "[...@of@]",
+            Language::Go => "strings.Split(@of@, \"\")",
+            Language::Rust => "@of@.chars().map(|c| c.to_string()).collect::<Vec<String>>()",
             _ => return None,
         },
         ("repeat", 1) if text && matches!(from, Language::Python | Language::Go) => match to {
@@ -939,6 +957,19 @@ fn conditions(out: &Out, body: &mut [Stmt]) {
     for stmt in body.iter_mut() {
         if let Stmt::If { condition, .. } | Stmt::While { condition, .. } = stmt {
             explicit(out, condition);
+        }
+        if let Stmt::ForEach { iterable, .. } = stmt {
+            let text = static_type(out, iterable) == Some(Type::String);
+            if text && !out.methods.contains("letters") {
+                let held = std::mem::replace(iterable, Expr::Null);
+                *iterable = Expr::Call {
+                    callee: Box::new(Expr::Field {
+                        of: Box::new(held),
+                        name: "letters".to_string(),
+                    }),
+                    args: Vec::new(),
+                };
+            }
         }
         for e in statement_expressions_mut(stmt) {
             repeated(out, e);

@@ -3243,6 +3243,9 @@ fn rust_block(out: &mut Out, body: &[Stmt], returns: Option<&Type>) {
                             (true, Expr::Str(_)) => {
                                 format!("{}.to_string()", rust_expr(out, index))
                             }
+                            (true, Expr::Name(_)) if out.source.is_some() => {
+                                format!("{}.clone()", rust_expr(out, index))
+                            }
                             _ => rust_expr(out, index),
                         };
                         let v = rust_expr(out, value);
@@ -4191,7 +4194,14 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
             _ => format!("({})", joined(items, |i| rust_expr(out, i))),
         },
         Expr::ListLit(items) => {
-            let rendered: Vec<String> = items.iter().map(|i| rust_expr(out, i)).collect();
+            let owned = out.source.is_some();
+            let rendered: Vec<String> = items
+                .iter()
+                .map(|i| match (owned, i) {
+                    (true, Expr::Str(_)) => format!("{}.to_string()", rust_expr(out, i)),
+                    _ => rust_expr(out, i),
+                })
+                .collect();
             format!("vec![{}]", rendered.join(", "))
         }
         // A set built in place.
@@ -5675,7 +5685,8 @@ fn static_type(out: &Out, e: &Expr) -> Option<Type> {
                 .function_returns
                 .get(name.as_str())
                 .cloned()
-                .or_else(|| exact::answered(name)),
+                .or_else(|| exact::answered(name))
+                .or_else(|| out.source.and_then(|_| exact::learned(name))),
             _ => None,
         },
         Expr::Binary {
