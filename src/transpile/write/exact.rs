@@ -125,6 +125,15 @@ pub(super) fn answered(method: &str) -> Option<Type> {
     }
 }
 
+pub(super) fn borrowed(out: &Out, value: &Expr) -> bool {
+    out.source.is_some() && matches!(value, Expr::Str(_))
+}
+
+pub(super) fn fixed_text(out: &Out, name: &str) -> bool {
+    let text = out.constant_types.get(name) == Some(&Type::String);
+    out.source.is_some() && text && !out.binding_types.contains_key(name)
+}
+
 pub(super) fn learned(method: &str) -> Option<Type> {
     match method {
         "Contains" | "equals" | "isEmpty" => Some(Type::Bool),
@@ -217,7 +226,7 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
     let turned = match (name, count, item) {
         ("sort", 0, Some(item)) => {
             let item = sortable(to, &item)?;
-            figured(&format!("sort.{}", suffix(to)?), &item)
+            figured(&ordering(to, &item, "sort"), &item)
         }
         ("reverse", 0, Some(_)) => figured(&format!("reverse.{}", suffix(to)?), &Type::Int),
         _ => None,
@@ -311,8 +320,16 @@ fn figured(key: &str, kind: &Type) -> Option<&'static str> {
 fn sortable(to: Language, item: &Type) -> Option<Type> {
     match item {
         Type::Int | Type::Float => Some(item.clone()),
-        Type::String if to != Language::TypeScript => Some(Type::String),
+        Type::String => Some(Type::String),
         _ => None,
+    }
+    .filter(|_| suffix(to).is_some())
+}
+
+fn ordering(to: Language, item: &Type, word: &str) -> String {
+    match (to, item) {
+        (Language::TypeScript, Type::String) => format!("{word}text.ts"),
+        _ => format!("{word}.{}", suffix(to).unwrap_or_default()),
     }
 }
 
@@ -366,7 +383,7 @@ fn figure(out: &Out, from: Language, name: &str, args: &[Expr]) -> Option<(Strin
     };
     if name == "sorted" {
         let item = ordered?;
-        let text = figured(&format!("sorted.{}", suffix(out.language)?), &item)?;
+        let text = figured(&ordering(out.language, &item, "sorted"), &item)?;
         let spelled = match out.language {
             Language::Go => go_type(&item),
             _ => rust_type(&item),
@@ -1049,7 +1066,8 @@ pub(super) fn audit(out: &mut Out, module: &Module) {
             Item::Record(r) => r.methods.iter().for_each(|m| audit.function(m)),
             Item::Constant(c) => {
                 let text = static_type(audit.out, &c.value) == Some(Type::String);
-                if text && audit.out.language == Language::Rust {
+                let literal = matches!(c.value, Expr::Str(_));
+                if text && !literal && audit.out.language == Language::Rust {
                     audit.flag("text-constant", &c.name);
                 }
                 audit.expr(&c.value);

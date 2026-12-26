@@ -2587,6 +2587,10 @@ fn rust(out: &mut Out, module: &Module) {
                 let ty = c.ty.as_ref().map(rust_type).unwrap_or_else(|| {
                     rust_literal_type(&c.value).unwrap_or_else(|| "&str".to_string())
                 });
+                let ty = match exact::borrowed(out, &c.value) {
+                    true => "&str".to_string(),
+                    false => ty,
+                };
                 let visibility = if c.exported { "pub " } else { "" };
                 let value = match &c.value {
                     Expr::ListLit(items) => format!(
@@ -3890,6 +3894,7 @@ fn rust_expr(out: &mut Out, e: &Expr) -> String {
         Expr::Bool(v) => v.to_string(),
         Expr::Str(v) => quoted(Language::Rust, v),
         Expr::Null => "None".to_string(),
+        Expr::Name(n) if exact::fixed_text(out, n) => format!("{}.to_string()", out.value_name(n)),
         Expr::Name(n) => out.value_name(n),
         Expr::Field { of, name } => {
             // A caller reaches a sum's variant through the type, and Rust spells that reach
