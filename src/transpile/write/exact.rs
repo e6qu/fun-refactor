@@ -151,6 +151,23 @@ fn spelling(out: &Out, from: Language, of: &Expr, name: &str, count: usize) -> O
         _ => None,
     };
     let to = out.language;
+    let item = match static_type(out, of) {
+        Some(Type::List(item)) if matches!(of, Expr::Name(_)) && from == Language::Python => {
+            Some(*item)
+        }
+        _ => None,
+    };
+    let turned = match (name, count, item) {
+        ("sort", 0, Some(item)) => {
+            let item = sortable(to, &item)?;
+            figured(&format!("sort.{}", suffix(to)?), &item)
+        }
+        ("reverse", 0, Some(_)) => figured(&format!("reverse.{}", suffix(to)?), &Type::Int),
+        _ => None,
+    };
+    if let Some(turned) = turned {
+        return Some(turned.to_string());
+    }
     let found = match (name, count) {
         ("startswith", 1) if text => match to {
             Language::Python => "@of@.startswith(@0@)",
@@ -220,6 +237,14 @@ fn figured(key: &str, kind: &Type) -> Option<&'static str> {
     find(&precise).or_else(|| find(key))
 }
 
+fn sortable(to: Language, item: &Type) -> Option<Type> {
+    match item {
+        Type::Int | Type::Float => Some(item.clone()),
+        Type::String if to != Language::TypeScript => Some(Type::String),
+        _ => None,
+    }
+}
+
 fn figure(out: &Out, from: Language, name: &str, args: &[Expr]) -> Option<(String, Type)> {
     if from != Language::Python || shadows_builtin(out, name) || out.functions.contains_key(name) {
         return None;
@@ -230,6 +255,19 @@ fn figure(out: &Out, from: Language, name: &str, args: &[Expr]) -> Option<(Strin
         ([Expr::Name(_)], [Some(Type::List(item))]) if number(item) => Some((**item).clone()),
         _ => None,
     };
+    let ordered = match (args, kinds.as_slice()) {
+        ([Expr::Name(_)], [Some(Type::List(item))]) => sortable(out.language, item),
+        _ => None,
+    };
+    if name == "sorted" {
+        let item = ordered?;
+        let text = figured(&format!("sorted.{}", suffix(out.language)?), &item)?;
+        let spelled = match out.language {
+            Language::Go => go_type(&item),
+            _ => rust_type(&item),
+        };
+        return Some((text.replace("@type@", &spelled), Type::List(Box::new(item))));
+    }
     let (word, kind) = match (name, kinds.as_slice()) {
         ("sum", [_]) => ("sum", listed.filter(|item| *item == Type::Int)?),
         ("min", [_]) => ("least", listed?),
@@ -314,8 +352,10 @@ pub(super) fn method_call(
     };
     let (of, name, args) = renamed(from, of, name, args);
     let mut text = spelling(out, from, of, name, args.len())?;
-    if text.contains("strings.") {
-        out.go_imports.insert("strings");
+    for import in ["strings", "slices"] {
+        if text.contains(&format!("{import}.")) {
+            out.go_imports.insert(import);
+        }
     }
     text = text.replace("@of@", &receiver(render(out, of), of));
     for (at, arg) in args.iter().enumerate() {
@@ -1187,9 +1227,7 @@ impl Audit<'_> {
 
     fn method(&mut self, of: &Expr, name: &str, args: &[Expr]) {
         let (of, name, args) = renamed(self.from, of, name, args);
-        if spelling(self.out, self.from, of, name, args.len()).is_some() {
-            return;
-        }
+        let spelled = spelling(self.out, self.from, of, name, args.len()).is_some();
         let to = self.out.language;
         let kind = self.kind(of);
         let named = matches!(of, Expr::Name(_));
@@ -1204,6 +1242,7 @@ impl Audit<'_> {
             }
         }
         let fine = match (name, args) {
+            _ if spelled => true,
             ("append", [_]) | ("upper" | "lower" | "strip", []) => true,
             ("join", [_]) => to != Language::Rust || matches!(of, Expr::Str(_)),
             ("contains", [needle]) => match to {

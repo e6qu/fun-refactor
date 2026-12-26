@@ -25,3 +25,14 @@ size.rs.float = f64::abs(@0@)
 end.ts = @of@[@of@.length - @n@]
 end.go = @of@[len(@of@)-@n@]
 end.rs = @of@[@of@.len() - @n@]
+sort.ts = @of@.sort((a, b) => a - b)
+sort.go = slices.Sort(@of@)
+sort.rs.whole = @of@.sort()
+sort.rs.float = @of@.sort_by(|a, b| a.partial_cmp(b).unwrap())
+reverse.ts = @of@.reverse()
+reverse.go = slices.Reverse(@of@)
+reverse.rs = @of@.reverse()
+sorted.ts = [...@0@].sort((a, b) => a - b)
+sorted.go = func() []@type@ { sorted := slices.Clone(@0@); slices.Sort(sorted); return sorted }()
+sorted.rs.whole = { let mut sorted = @0@.clone(); sorted.sort(); sorted }
+sorted.rs.float = { let mut sorted = @0@.clone(); sorted.sort_by(|a, b| a.partial_cmp(b).unwrap()); sorted }

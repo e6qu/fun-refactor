@@ -54,7 +54,11 @@ fn rust_mutated_names(body: &[Stmt]) -> std::collections::BTreeSet<String> {
         match e {
             Expr::Call { callee, args } => {
                 if let Expr::Field { of, name } = &**callee {
-                    if matches!(name.as_str(), "append" | "push" | "add" | "insert" | "pop") {
+                    let changes = matches!(
+                        name.as_str(),
+                        "append" | "push" | "add" | "insert" | "pop" | "sort" | "reverse"
+                    );
+                    if changes {
                         if let Some(n) = root(of) {
                             found.insert(n.to_string());
                         }
