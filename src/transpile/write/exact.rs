@@ -326,14 +326,35 @@ fn ended(out: &Out, from: Language, of: &Expr, index: &Expr) -> Option<String> {
     Some(text.replace("@n@", &counted_back(index)?))
 }
 
+fn lettered(out: &Out, from: Language, of: &Expr, index: &Expr) -> Option<String> {
+    let text = static_type(out, of) == Some(Type::String);
+    if from != Language::Python || !text || !matches!(of, Expr::Name(_)) {
+        return None;
+    }
+    let to = suffix(out.language)?;
+    match counted_back(index) {
+        Some(n) => Some(figured(&format!("last.{to}"), &Type::Int)?.replace("@n@", &n)),
+        None => {
+            let whole = static_type(out, index) == Some(Type::Int);
+            let found = figured(&format!("letter.{to}"), &Type::Int)?;
+            whole.then(|| found.to_string())
+        }
+    }
+}
+
 pub(super) fn from_end(
     out: &mut Out,
     of: &Expr,
     index: &Expr,
     render: fn(&mut Out, &Expr) -> String,
 ) -> Option<String> {
-    let text = ended(out, out.source?, of, index)?;
-    Some(text.replace("@of@", &render(out, of)))
+    let from = out.source?;
+    let text = ended(out, from, of, index).or_else(|| lettered(out, from, of, index))?;
+    let at = match text.contains("@i@") {
+        true => render(out, index),
+        false => String::new(),
+    };
+    Some(text.replace("@of@", &render(out, of)).replace("@i@", &at))
 }
 
 pub(super) fn method_call(
@@ -1176,6 +1197,9 @@ impl Audit<'_> {
     }
 
     fn index(&mut self, of: &Expr, index: &Expr) {
+        if lettered(self.out, self.from, of, index).is_some() {
+            return;
+        }
         if ended(self.out, self.from, of, index).is_none() {
             self.bound_of(index);
         }
