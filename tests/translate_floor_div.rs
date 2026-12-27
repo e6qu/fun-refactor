@@ -90,8 +90,8 @@ fn a_float_floor_division_floors_the_quotient_in_rust() {
     let source = "def half(x: float, y: float) -> float:\n    return x // y\n";
     let out = translated(tmp.path(), "half.py", source, Language::Rust);
     assert!(
-        out.contains("(x / y).floor()"),
-        "a float floors through its own method.\n{out}"
+        out.contains("let rest = a % b;") && out.contains("((x) as f64, (y) as f64)"),
+        "a float floors the way the source rounds.\n{out}"
     );
 }
 

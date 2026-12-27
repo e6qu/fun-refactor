@@ -83,7 +83,7 @@ const JAVA_STYLE: Style = Style {
     zero: "0.0",
     minus_zero: "-0.0",
     two_digits: true,
-    list: None,
+    list: Some((", ", "true", "false", true)),
 };
 
 const PYTHON_HELPER: &str = include_str!("float_text/python.txt");
