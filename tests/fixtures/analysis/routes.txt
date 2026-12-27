@@ -524,6 +524,64 @@ async def more(data: Annotated[Login, Form()], extra: str = Form()):
 async def filed(data: Annotated[Login, Form()], file: UploadFile):
     return 1
 
+##### py: routes added in a loop over a written list
+from fastapi import FastAPI
+
+import handlers
+from handlers import PLACES, far
+
+app = FastAPI()
+
+NAMES = ["first", "second"]
+
+
+async def shown(name: str):
+    return 1
+
+
+async def saved(count: int = 1):
+    return 1
+
+
+for path in ["/a", "/b"]:
+    app.add_api_route(path, shown)
+
+for name in NAMES:
+    app.add_api_route("/named/" + name, shown, methods=["POST"])
+
+for path, handler, verb in [("/shown", shown, "GET"), ("/saved", saved, "PUT")]:
+    app.add_api_route(f"/pairs{path}", handler, methods=[verb])
+
+for place in PLACES:
+    app.add_api_route(place, far)
+
+for path, handler in handlers.TABLE:
+    app.add_api_route(path, endpoint=handler, methods=["DELETE"])
+=== handlers.py
+PLACES = ("/far", "/farther")
+
+
+async def far(deep: bool = False):
+    return 1
+
+
+async def gone(item: int):
+    return 1
+
+
+TABLE = [("/gone/{item}", gone)]
+##### py: routes added in a loop the program computes | limit
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+async def shown(name: str):
+    return 1
+
+
+for count in range(2):
+    app.add_api_route(f"/numbered/{count}", shown)
 ##### py: a prefix read from the environment | limit
 import os
 

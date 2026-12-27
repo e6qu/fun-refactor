@@ -4,6 +4,7 @@ use crate::parse::{Parsed, Parsers};
 use crate::transpile::nextjs;
 use anyhow::Result;
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
@@ -56,8 +57,16 @@ struct File {
     imports: BTreeMap<String, (String, String)>,
 }
 
+struct Held {
+    name: String,
+    file: usize,
+    from: usize,
+    to: usize,
+}
+
 struct Project {
     files: Vec<File>,
+    held: RefCell<Vec<Held>>,
 }
 
 fn last_segment(written: &str) -> &str {
@@ -239,7 +248,10 @@ impl Project {
                 imports,
             });
         }
-        Project { files: found }
+        Project {
+            files: found,
+            held: RefCell::new(Vec::new()),
+        }
     }
 
     fn text(&self, at: usize, node: Node<'_>) -> &str {
@@ -326,6 +338,76 @@ impl Project {
         }
     }
 
+    fn held(&self, name: &str) -> Option<(usize, Node<'_>)> {
+        let all = self.held.borrow();
+        let one = all.iter().find(|one| one.name == name)?;
+        let root = self.files[one.file].parsed.root();
+        let node = root.descendant_for_byte_range(one.from, one.to)?;
+        Some((one.file, node))
+    }
+
+    fn rounds(&self, at: usize, call: Node<'_>) -> Option<Vec<Vec<Held>>> {
+        let mut outer = call.parent();
+        let stops = ["function_definition", "class_definition", "for_statement"];
+        while let Some(node) = outer.filter(|node| !stops.contains(&node.kind())) {
+            outer = node.parent();
+        }
+        let Some(lap) = outer.filter(|node| node.kind() == "for_statement") else {
+            return Some(vec![Vec::new()]);
+        };
+        let left = lap.child_by_field_name("left")?;
+        let mut cursor = left.walk();
+        let names: Vec<Node<'_>> = match left.kind() {
+            "identifier" => vec![left],
+            "pattern_list" | "tuple_pattern" => left.named_children(&mut cursor).collect(),
+            _ => return None,
+        };
+        if names.iter().any(|name| name.kind() != "identifier") {
+            return None;
+        }
+        let several = left.kind() != "identifier";
+        let right = lap.child_by_field_name("right")?;
+        let (there, listed) = match right.kind() {
+            "identifier" | "attribute" => {
+                let (there, name) = self.resolve(at, self.text(at, right), 0)?;
+                let all = self.top_level(there).into_iter();
+                let mut assigned = all.filter(|node| {
+                    node.kind() == "assignment" && self.field(there, *node, "left") == name
+                });
+                let only = assigned.next().filter(|_| assigned.next().is_none())?;
+                (there, only.child_by_field_name("right")?)
+            }
+            _ => (at, right),
+        };
+        if !["list", "tuple"].contains(&listed.kind()) {
+            return None;
+        }
+        let mut cursor = listed.walk();
+        let items: Vec<Node<'_>> = listed.named_children(&mut cursor).collect();
+        let mut rounds = Vec::new();
+        for item in items {
+            let mut cursor = item.walk();
+            let parts: Vec<Node<'_>> = match several {
+                true if ["list", "tuple"].contains(&item.kind()) => {
+                    item.named_children(&mut cursor).collect()
+                }
+                true => return None,
+                false => vec![item],
+            };
+            if parts.len() != names.len() {
+                return None;
+            }
+            let held = names.iter().zip(parts).map(|(name, part)| Held {
+                name: self.text(at, *name).to_string(),
+                file: there,
+                from: part.start_byte(),
+                to: part.end_byte(),
+            });
+            rounds.push(held.collect());
+        }
+        Some(rounds)
+    }
+
     fn value(&self, at: usize, node: Node<'_>, depth: usize) -> Option<String> {
         if depth >= DEPTH {
             return None;
@@ -385,7 +467,10 @@ impl Project {
                     .all(|c| c.is_ascii_digit())
                     .then(|| text.to_string())
             }
-            "identifier" | "attribute" => self.constant(at, self.text(at, node), depth),
+            "identifier" | "attribute" => match self.held(self.text(at, node)) {
+                Some((there, held)) => self.value(there, held, depth + 1),
+                None => self.constant(at, self.text(at, node), depth),
+            },
             "call" => {
                 let arguments = node.child_by_field_name("arguments")?;
                 let called = self.field(at, node, "function");
@@ -1130,6 +1215,41 @@ impl Contract<'_> {
         }
     }
 
+    fn added(&mut self, at: usize, node: Node<'_>) -> bool {
+        let project = self.project;
+        let handler = project
+            .placed(node, 1)
+            .or_else(|| project.argument(at, node, "endpoint"));
+        let Some(handler) = handler else {
+            return false;
+        };
+        let written = project.text(at, handler);
+        let (from, name) = match project.held(written) {
+            Some((there, held)) => (there, project.text(there, held)),
+            None => (at, written),
+        };
+        let defined = project.defined(from, name, "function_definition");
+        let read = offer(project, at, node, self.root, &mut self.notes);
+        match (read, defined) {
+            (Some(offer), Some((there, function))) => {
+                self.serve(at, &offer, there, function);
+                true
+            }
+            (Some(_), None) => {
+                let file = relative(self.root, &project.files[at].path);
+                let note = format!(
+                    "{file}: these files do not define the handler `{name}`, so this view \
+                     leaves its route out"
+                );
+                if !self.notes.contains(&note) {
+                    self.notes.push(note);
+                }
+                false
+            }
+            (None, _) => false,
+        }
+    }
+
     fn file(&mut self, at: usize) -> bool {
         let project = self.project;
         let mut found_here = false;
@@ -1165,27 +1285,12 @@ impl Contract<'_> {
                     if added != Some("add_api_route") {
                         continue;
                     }
-                    let handler = project
-                        .placed(node, 1)
-                        .or_else(|| project.argument(at, node, "endpoint"));
-                    let Some(handler) = handler else {
-                        continue;
-                    };
-                    let name = project.text(at, handler);
-                    let defined = project.defined(at, name, "function_definition");
-                    let read = offer(project, at, node, self.root, &mut self.notes);
-                    match (read, defined) {
-                        (Some(offer), Some((there, function))) => {
-                            found_here = true;
-                            self.serve(at, &offer, there, function);
-                        }
-                        (Some(_), None) => self.notes.push(format!(
-                            "{}: these files do not define the handler `{name}`, so this view \
-                             leaves its route out",
-                            relative(self.root, &project.files[at].path)
-                        )),
-                        (None, _) => {}
+                    let rounds = project.rounds(at, node);
+                    for round in rounds.unwrap_or_else(|| vec![Vec::new()]) {
+                        project.held.replace(round);
+                        found_here |= self.added(at, node);
                     }
+                    project.held.replace(Vec::new());
                 }
                 _ => {}
             }
