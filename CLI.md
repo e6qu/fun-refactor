@@ -1186,7 +1186,9 @@ routers too. A prefix or path may be text, or text built from constants with `+`
 So may the text a function returns, when a `return` is all the function holds.
 A prefix read at run time gets a note, and its routes appear without it.
 `add_api_route` with a named handler counts as a route.
-Form fields, uploaded files and routes added in a loop are outside this view.
+Form fields and uploaded files become the request body too, as a form or as a multipart form.
+A model marked `Form()` sends its fields as the form.
+Routes added in a loop are outside this view.
 
 ## Housekeeping
 

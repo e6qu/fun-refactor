@@ -44,6 +44,10 @@ const SINGLE: &[&str] = &[
     "Path",
 ];
 const DEPTH: usize = 6;
+const JSON: &str = "application/json";
+const FORM: &str = "application/x-www-form-urlencoded";
+const PARTS: &str = "multipart/form-data";
+const BYTES: &str = "application/octet-stream";
 
 struct File {
     path: PathBuf,
@@ -630,6 +634,7 @@ struct Sent {
     name: String,
     required: bool,
     alone: bool,
+    carried: &'static str,
     schema: Value,
 }
 
@@ -712,14 +717,20 @@ impl Reading<'_> {
             self.take(name.to_string(), "path", true, schema);
             return;
         }
-        if let Some("Form" | "File") = place {
-            let said = format!("`{name}` is a form field, and this view leaves form fields out");
-            self.note(at, said);
-            return;
-        }
-        if head == "UploadFile" {
-            let said = format!("`{name}` is an uploaded file, and this view leaves uploads out");
-            self.note(at, said);
+        let uploads = what.kinds.iter().any(|kind| uploaded(kind));
+        if uploads || matches!(place, Some("Form" | "File")) {
+            let carried = match uploads || place == Some("File") {
+                true => PARTS,
+                false => FORM,
+            };
+            let alone = !uploads && self.modelled(at, &what);
+            self.sent.push(Sent {
+                name: alias.unwrap_or(name.to_string()),
+                required: !has_default,
+                alone,
+                carried,
+                schema,
+            });
             return;
         }
         match place {
@@ -751,6 +762,7 @@ impl Reading<'_> {
                     name: alias.unwrap_or(name.to_string()),
                     required: !has_default,
                     alone: !embedded,
+                    carried: JSON,
                     schema,
                 });
             }
@@ -759,6 +771,7 @@ impl Reading<'_> {
                     name: name.to_string(),
                     required: !has_default,
                     alone: true,
+                    carried: JSON,
                     schema,
                 }),
                 false => self.take(name.to_string(), "query", !has_default, schema),
@@ -777,6 +790,14 @@ impl Reading<'_> {
                 schema,
             }),
         }
+    }
+
+    fn modelled(&self, at: usize, what: &Stated) -> bool {
+        let project = self.project;
+        what.kinds.iter().any(|kind| {
+            let found = project.defined(at, headed(kind).0, "class_definition");
+            found.is_some_and(|(there, class)| project.is_model(there, class, 0))
+        })
     }
 
     fn whole(&mut self, at: usize, annotation: &str) -> bool {
@@ -870,6 +891,7 @@ impl Reading<'_> {
             "float" => json!({ "type": "number" }),
             "bool" => json!({ "type": "boolean" }),
             "str" => json!({ "type": "string" }),
+            "bytes" | "UploadFile" => json!({ "type": "string", "contentMediaType": BYTES }),
             _ if MANY.contains(&name) => match inner.as_slice() {
                 [only] => json!({ "type": "array", "items": self.schema(at, only) }),
                 _ => json!({ "type": "array" }),
@@ -973,12 +995,22 @@ impl Reading<'_> {
                 schema
             }
         };
-        let mut body = json!({ "content": { "application/json": { "schema": schema } } });
+        let carried = [PARTS, FORM].into_iter().find(|kind| {
+            let mut sent = self.sent.iter();
+            sent.any(|one| one.carried == *kind)
+        });
+        let carried = carried.unwrap_or(JSON);
+        let mut body = json!({ "content": { carried: { "schema": schema } } });
         if self.sent.iter().any(|one| one.required) {
             body["required"] = json!(true);
         }
         Some(body)
     }
+}
+
+fn uploaded(kind: &str) -> bool {
+    let (head, inner) = headed(kind);
+    last_segment(head) == "UploadFile" || inner.into_iter().any(uploaded)
 }
 
 fn headed_call(written: &str) -> &str {
