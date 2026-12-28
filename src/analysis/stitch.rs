@@ -10,6 +10,8 @@ use anyhow::Result;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod reads;
+
 /// One end-to-end route from configuration into code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chain {
@@ -123,7 +125,7 @@ fn analyze_with(
     read: &impl Fn(&Path) -> Option<String>,
     available: &impl Fn(&Path) -> bool,
 ) -> Result<Analysis> {
-    let mut declarations = env_declarations(index, read)?;
+    let mut declarations = env_declarations(index, read, available)?;
     declarations.extend(compose_declarations(index, read)?);
     let reads = env_reads(index, read)?;
 
@@ -181,6 +183,7 @@ struct Declaration {
 fn env_declarations(
     index: &Index,
     read: &impl Fn(&Path) -> Option<String>,
+    available: &impl Fn(&Path) -> bool,
 ) -> Result<Vec<Declaration>> {
     let parsers = Parsers::new();
     let mut found = Vec::new();
@@ -216,6 +219,24 @@ fn env_declarations(
             let line = line_index.line_col(name_key.name_span.start, &source).line;
 
             let values = value_keys(&keys, name_key, source.len());
+            if variable.contains("{{") {
+                let conditional_on = describe(&template.conditions_at(name_key.name_span.start));
+                let place = Place {
+                    template: &template,
+                    lines: &line_index,
+                    source: &source,
+                };
+                for (name, values_path) in place.ranged(index, path, name_key, &values, available) {
+                    found.push(Declaration {
+                        name,
+                        file: path.clone(),
+                        line,
+                        values_path,
+                        conditional_on: conditional_on.clone(),
+                    });
+                }
+                continue;
+            }
             if values.is_empty() {
                 // `valueFrom:`, or a variable whose value the manifest does not set.
                 found.push(Declaration {
@@ -345,6 +366,104 @@ fn value_keys<'a>(keys: &[&'a Symbol], name_key: &Symbol, end_of_file: usize) ->
         .collect()
 }
 
+struct Place<'a> {
+    template: &'a helm::Template,
+    lines: &'a LineIndex,
+    source: &'a str,
+}
+
+impl Place<'_> {
+    fn named(&self, key: &Symbol) -> Vec<&str> {
+        let line = self.lines.line_col(key.name_span.start, self.source).line;
+        let Some(whole) = self.lines.line_span(line) else {
+            return Vec::new();
+        };
+        let after = Span::new(key.name_span.end, whole.end.max(key.name_span.end));
+        let mut names = Vec::new();
+        for (_, action) in self.template.actions_in(after) {
+            for reference in &action.refs {
+                if let (helm::RefRoot::Variable(name), true) =
+                    (&reference.root, reference.path.is_empty())
+                {
+                    names.push(name.as_str());
+                }
+            }
+        }
+        names
+    }
+
+    fn ranged(
+        &self,
+        index: &Index,
+        file: &Path,
+        name_key: &Symbol,
+        values: &[&Symbol],
+        available: &impl Fn(&Path) -> bool,
+    ) -> Vec<(String, Option<Vec<String>>)> {
+        let guards = self.template.guards_at(name_key.name_span.start);
+        let Some(guard) = guards
+            .iter()
+            .rev()
+            .find(|guard| guard.kind == helm::RegionKind::Range)
+        else {
+            return Vec::new();
+        };
+        let open = self.template.regions[guard.region].open;
+        let opener = &self.template.actions[open];
+        let helm::ActionKind::Range { variables, .. } = &opener.kind else {
+            return Vec::new();
+        };
+        let [key, value] = variables.as_slice() else {
+            return Vec::new();
+        };
+        if self.named(name_key) != [key.as_str()] {
+            return Vec::new();
+        }
+        let path = opener
+            .refs
+            .iter()
+            .find_map(|reference| self.template.values_path_of(open, reference));
+        let Some(path) = path.filter(|path| !path.is_empty()) else {
+            return Vec::new();
+        };
+        let Some(defined) = values_file_defining(index, file, &path, available) else {
+            return Vec::new();
+        };
+        let keys: Vec<&Symbol> = index
+            .files()
+            .filter(|(at, _)| **at == defined)
+            .flat_map(|(_, info)| info.symbols.iter())
+            .filter_map(|id| index.symbol(*id))
+            .filter(|symbol| symbol.kind == SymbolKind::Key)
+            .collect();
+        let supplied = values
+            .iter()
+            .any(|one| self.named(one).contains(&value.as_str()));
+        let mut found = Vec::new();
+        for map in keys.iter().filter(|one| at_path(&keys, one, &path)) {
+            for entry in keys.iter().filter(|one| one.container == Some(map.id)) {
+                let mut whole = path.clone();
+                whole.push(entry.name.clone());
+                found.push((entry.name.clone(), supplied.then_some(whole)));
+            }
+        }
+        found
+    }
+}
+
+fn at_path(keys: &[&Symbol], key: &Symbol, path: &[String]) -> bool {
+    let Some((last, before)) = path.split_last() else {
+        return false;
+    };
+    let parent = keys.iter().find(|one| Some(one.id) == key.container);
+    key.name == *last
+        && match (parent, before.is_empty()) {
+            (None, top) => top,
+            (Some(_), true) => false,
+            (Some(parent), false) => at_path(keys, parent, before),
+        }
+}
+
 /// The `.Values` path a `value:` takes its content from.
 fn templated_values_path(
     template: &helm::Template,
@@ -383,36 +502,18 @@ fn describe(guards: &[helm::Guard]) -> Option<String> {
 fn under_env_list(keys: &[&Symbol], key: &Symbol) -> bool {
     // The extractor qualifies a nested key by its parent, and an `env:` list's entries qualify
     // as `env`.
-    if key.qualifier.as_deref() == Some("env") {
-        return true;
-    }
-    let mut current = key.container;
-    for _ in 0..8 {
-        let Some(id) = current else { return false };
-        let Some(parent) = keys.iter().find(|s| s.id == id) else {
-            return false;
-        };
-        if parent.name == "env" {
-            return true;
-        }
-        current = parent.container;
-    }
-    false
+    let parent = keys.iter().find(|one| Some(one.id) == key.container);
+    key.qualifier.as_deref() == Some("env") || parent.is_some_and(|parent| parent.name == "env")
 }
 
 /// The scalar written after a key's colon.
 fn value_of(key: &Symbol, source: &str) -> Option<String> {
-    let pair = key.full_span.text(source);
-    let after = pair.find(':').map(|i| &pair[i + 1..])?;
-    Some(
-        after
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .trim_matches(['"', '\''])
-            .to_string(),
-    )
+    let line = source[key.name_span.end..]
+        .lines()
+        .next()
+        .unwrap_or_default();
+    let after = line.find(':').map(|i| &line[i + 1..])?;
+    Some(after.trim().trim_matches(['"', '\'']).to_string())
 }
 
 /// The values file defining a `.Values` path, searched from the template outwards.
@@ -463,7 +564,7 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
 
     for (path, info) in index.files() {
         let accessors = accessors_for(info.language);
-        if accessors.is_empty() {
+        if accessors.is_empty() && !reads::follows(info.language) {
             continue;
         }
         let Some(source) = read(path) else {
@@ -471,7 +572,13 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
         };
         let line_index = LineIndex::new(&source);
         let mut parsed = None;
+        let mut found = Vec::new();
 
+        if reads::follows(info.language) {
+            if let Ok(tree) = parsers.parse(info.language, &source) {
+                found = reads::named(info.language, &source, &tree);
+            }
+        }
         for accessor in accessors {
             for (offset, _) in source.match_indices(accessor.prefix) {
                 let rest = &source[offset + accessor.prefix.len()..];
@@ -482,23 +589,26 @@ fn env_reads(index: &Index, read: &impl Fn(&Path) -> Option<String>) -> Result<V
                 if tree.as_ref().is_some_and(|tree| in_a_comment(tree, offset)) {
                     continue;
                 }
-                let line = line_index.line_col(offset, &source).line;
-                let text = line_index
-                    .line_span(line)
-                    .map(|s| s.text(&source).trim().to_string())
-                    .unwrap_or_default();
-                reads.push(NamedRead {
-                    name,
-                    read: EnvRead {
-                        file: path.clone(),
-                        line,
-                        language: info.language,
-                        text,
-                        // The link is a string match, never a resolved reference.
-                        confidence: Confidence::NameOnly,
-                    },
-                });
+                found.push((offset, name));
             }
+        }
+        for (offset, name) in found {
+            let line = line_index.line_col(offset, &source).line;
+            let text = line_index
+                .line_span(line)
+                .map(|s| s.text(&source).trim().to_string())
+                .unwrap_or_default();
+            reads.push(NamedRead {
+                name,
+                read: EnvRead {
+                    file: path.clone(),
+                    line,
+                    language: info.language,
+                    text,
+                    // The link is a string match, never a resolved reference.
+                    confidence: Confidence::NameOnly,
+                },
+            });
         }
     }
     Ok(reads)
@@ -537,18 +647,6 @@ const fn past(prefix: &'static str, skip_arguments: usize) -> Accessor {
     }
 }
 
-const PYTHON: &[Accessor] = &[
-    first("os.environ.get("),
-    first("os.environ["),
-    first("os.getenv("),
-];
-const GO: &[Accessor] = &[first("os.Getenv("), first("os.LookupEnv(")];
-const RUST: &[Accessor] = &[
-    first("env::var("),
-    first("std::env::var("),
-    first("env::var_os("),
-];
-const JAVA: &[Accessor] = &[first("System.getenv("), first("System.getenv().get(")];
 const ZIG: &[Accessor] = &[
     past("std.process.getEnvVarOwned(", 1),
     past("std.process.hasEnvVar(", 1),
@@ -556,20 +654,20 @@ const ZIG: &[Accessor] = &[
     first("std.posix.getenv("),
     first("std.c.getenv("),
 ];
-const TYPESCRIPT: &[Accessor] = &[first("process.env."), first("process.env[")];
 const BASH: &[Accessor] = &[first("${"), first("$")];
 
 /// The accessors that introduce an environment variable name.
 fn accessors_for(language: Language) -> &'static [Accessor] {
     match language {
-        Language::Python => PYTHON,
-        Language::Go => GO,
-        Language::Rust => RUST,
-        Language::Java => JAVA,
         Language::Zig => ZIG,
-        Language::TypeScript | Language::Tsx => TYPESCRIPT,
         Language::Bash => BASH,
-        Language::Html
+        Language::Python
+        | Language::Go
+        | Language::Rust
+        | Language::Java
+        | Language::TypeScript
+        | Language::Tsx
+        | Language::Html
         | Language::Css
         | Language::Scss
         | Language::Sass
@@ -585,7 +683,7 @@ fn accessors_for(language: Language) -> &'static [Accessor] {
 
 /// Does any program written in this language read the environment in a way stitch sees?
 pub fn reads_environment(language: Language) -> bool {
-    !accessors_for(language).is_empty()
+    reads::follows(language) || !accessors_for(language).is_empty()
 }
 
 /// Read the variable name following an accessor, past any arguments before it.
