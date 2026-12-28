@@ -79,3 +79,124 @@ kind: ConfigMap
 data:
   c: "{{ .Values.src }}"  #2 c
   b: "fixed"  #3 b
+##### tf: picked from a list
+locals {
+  src = 7  #src src
+  a = [local.src, 1][0]  #1 a
+  b = [3, 1][0]  #2 b
+}
+##### tf: an attribute of an object
+locals {
+  src = 7  #src src
+  box = { n = local.src, m = 2 }
+  a = local.box.n  #1 a
+  b = local.box.m  #2 b
+}
+##### tf: through a for expression
+locals {
+  src = 7  #src src
+  a = [for n in [local.src, 2] : n * 2]  #1 a
+  b = [for n in [1, 2] : n * 2]  #2 b
+}
+##### tf: looked up in a map
+locals {
+  src = 7  #src src
+  a = lookup({ k = local.src }, "k", 0)  #1 a
+  b = lookup({ k = 1 }, "k", 0)  #2 b
+}
+##### tf: set in terraform.tfvars
+variable "src" {}
+locals {
+  a = var.src + 1  #1 a
+  b = 2  #2 b
+}
+=== terraform.tfvars
+src = 7  #src src
+##### tf: a nested attribute
+locals {
+  src = 7  #src src
+  box = { inner = { n = local.src } }
+  a = local.box.inner.n  #1 a
+  b = { inner = { n = 1 } }.inner.n  #2 b
+}
+##### yaml: alias of a mapping
+base: &base {size: 7}  #src size
+a: *base  #1 a
+b: {size: 5}  #2 b
+##### yaml: one anchor read twice
+src: &base 7  #src src
+a: *base  #1 a
+c: {inner: *base}  #2 c
+b: {inner: 5}  #3 b
+##### helm: through a default and a pipeline
+src: 7  #src src
+other: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: {{ .Values.src | default 3 | quote }}  #1 a
+  b: {{ .Values.other | default 3 | quote }}  #2 b
+##### helm: held in a template variable
+src: 7  #src src
+other: 5
+=== templates/d.yaml
+{{- $held := .Values.src }}
+{{- $rest := .Values.other }}
+kind: ConfigMap
+data:
+  a: "{{ $held }}"  #1 a
+  b: "{{ $rest }}"  #2 b
+##### helm: read under with
+size:
+  src: 7  #src src
+  other: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  {{- with .Values.size }}
+  a: "{{ .src }}"  #1 a
+  b: "{{ .other }}"  #2 b
+  {{- end }}
+##### helm: through a named template
+src: 7  #src src
+other: 5
+=== templates/_helpers.tpl
+{{- define "app.size" -}}
+{{ .Values.src }}
+{{- end }}
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: "{{ include "app.size" . }}"  #1 a
+  b: "{{ .Values.other }}"  #2 b
+##### helm: decides whether a line renders
+src: 7  #src src
+other: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  {{- if lt (int .Values.src) 8 }}
+  a: "small"  #1 a
+  {{- end }}
+  {{- if lt (int .Values.other) 8 }}
+  b: "small"  #2 b
+  {{- end }}
+##### helm: the parent map is read whole
+size:
+  src: 7  #src src
+other:
+  count: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: {{ toJson .Values.size | quote }}  #1 a
+  b: {{ toJson .Values.other | quote }}  #2 b
+##### helm: two values in one line and a read by index
+src: 7  #src src
+other: 5
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  a: {{ printf "%v-%v" .Values.other .Values.src | quote }}  #1 a
+  c: "{{ index .Values "src" }}"  #2 c
+  b: {{ printf "%v-%v" .Values.other .Values.other | quote }}  #3 b

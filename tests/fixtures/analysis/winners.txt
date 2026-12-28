@@ -47,3 +47,69 @@ image:
 kind: ConfigMap
 data:
   tag: {{ .Values.image.tag | quote }}  #out tag
+##### tf: terraform.tfvars.json beats terraform.tfvars
+variable "env" { default = "dev-1" }  #ask env
+=== terraform.tfvars
+env = "staging-2"
+=== terraform.tfvars.json
+{"env": "json-3"}
+##### tf: an auto json file takes its place in the order
+variable "env" { default = "dev-1" }  #ask env
+=== aa.auto.tfvars.json
+{"env": "first-2"}
+=== bb.auto.tfvars
+env = "second-3"
+##### tf: a file that sets another variable leaves the default
+variable "env" { default = "dev-1" }  #ask env
+variable "size" { default = 1 }
+=== terraform.tfvars
+size = 2
+##### helm: a file that sets a sibling leaves the chart's value | -f prod.yaml
+image:
+  tag: "one-1"  #ask tag
+  name: "app"
+=== prod.yaml
+image:
+  name: "other"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: the later --set wins | --set image.tag=two-2 --set image.tag=three-3
+image:
+  tag: "one-1"  #ask tag
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: --set-string and the long file flag | --values prod.yaml --set-string image.tag=three-3
+image:
+  tag: "one-1"  #ask tag
+=== prod.yaml
+image:
+  tag: "two-2"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: one --set with two values | -f prod.yaml --set image.name=other,image.tag=three-3
+image:
+  tag: "one-1"  #ask tag
+  name: "app"
+=== prod.yaml
+image:
+  tag: "two-2"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
+##### helm: --set wins over a file given after it | --set image.tag=three-3 -f prod.yaml
+image:
+  tag: "one-1"  #ask tag
+=== prod.yaml
+image:
+  tag: "two-2"
+=== templates/d.yaml
+kind: ConfigMap
+data:
+  tag: {{ .Values.image.tag | quote }}  #out tag
