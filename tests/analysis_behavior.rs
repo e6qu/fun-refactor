@@ -692,15 +692,24 @@ fn plain_type(written: &str) -> String {
     if lower.ends_with("[]") {
         return "array".to_owned();
     }
-    let last = lower.rsplit("::").next().unwrap_or(&lower);
-    let cut = last
+    let cut = lower
         .find(['[', '<'])
         .filter(|at| *at > 0)
-        .unwrap_or(last.len());
-    match &last[..cut] {
-        "integer" => "int".to_owned(),
-        other => other.to_owned(),
-    }
+        .unwrap_or(lower.len());
+    let (sigil, rest) = match lower[..cut].strip_prefix('&') {
+        Some(rest) => ("&", rest),
+        None => ("", &lower[..cut]),
+    };
+    let last = rest.rsplit("::").next().unwrap_or(rest);
+    let known = match last {
+        "integer" => "int",
+        "character" => "char",
+        "rune" => "int32",
+        "byte" => "uint8",
+        "none" => "nonetype",
+        other => other,
+    };
+    format!("{sigil}{known}")
 }
 
 fn wrong_types(entry: &str) -> Vec<String> {
