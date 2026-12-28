@@ -365,7 +365,7 @@ fn wrong_links(entry: &str) -> Vec<String> {
             .collect();
         if found.is_empty() {
             failures.push(format!(
-                "{name}: the chart sets {variable}, and fr has no chain for it"
+                "{name}: the chart sets {variable}, and fr has no chain for it\n{chains:#?}"
             ));
             continue;
         }
