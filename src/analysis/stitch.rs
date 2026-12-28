@@ -406,28 +406,28 @@ impl Place<'_> {
             .rev()
             .find(|guard| guard.kind == helm::RegionKind::Range)
         else {
-            return vec![(format!("DEBUG1 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG1 {:?} {:?}", self.named(name_key), guards.len()), None)];
         };
         let open = self.template.regions[guard.region].open;
         let opener = &self.template.actions[open];
         let helm::ActionKind::Range { variables, .. } = &opener.kind else {
-            return vec![(format!("DEBUG2 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG2 {:?} {:?}", self.named(name_key), guards.len()), None)];
         };
         let [key, value] = variables.as_slice() else {
-            return vec![(format!("DEBUG3 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG3 {:?} {:?}", self.named(name_key), guards.len()), None)];
         };
         if self.named(name_key) != [key.as_str()] {
-            return vec![(format!("DEBUG4 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG4 {:?} {:?}", self.named(name_key), guards.len()), None)];
         }
         let path = opener
             .refs
             .iter()
             .find_map(|reference| self.template.values_path_of(open, reference));
         let Some(path) = path.filter(|path| !path.is_empty()) else {
-            return vec![(format!("DEBUG5 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG5 {:?} {:?}", self.named(name_key), guards.len()), None)];
         };
         let Some(defined) = values_file_defining(index, file, &path, available) else {
-            return vec![(format!("DEBUG6 {{:?}} {{:?}}", self.named(name_key), guards.len()), None)];
+            return vec![(format!("DEBUG6 {:?} {:?}", self.named(name_key), guards.len()), None)];
         };
         let keys: Vec<&Symbol> = index
             .files()
