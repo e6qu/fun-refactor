@@ -184,7 +184,7 @@ Previously, eleven jobs each asked the package index which files to use.
 A [recorded failure](https://github.com/e6qu/fun-refactor/actions/runs/39214145764/job/117933990993) stopped during a FastAPI metadata download after the connection reset.
 Metadata describes a package before installation; no test had started in that job.
 
-The [current file list](../.github/actions/native-tools/python-wheels.txt) pins all nineteen packages from a passing job, including their dependencies.
+The [current file list](../.github/actions/native-tools/python-wheels.txt) pins twenty packages with their dependencies. Nineteen come from a passing job, and `python-multipart` lets FastAPI read forms.
 Jobs share a cache of those exact wheels, which are installable Python package archives.
 A cold cache downloads the pinned files directly, without package-index searches or separate metadata requests.
 Downloads have a two-minute bound. Every install reads local files, checks their fingerprints and verifies dependency consistency.

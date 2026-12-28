@@ -386,6 +386,207 @@ app.add_api_route(path="/named", endpoint=late, methods=["POST"])
 === handlers.py
 async def both(name: str, deep: bool = False):
     return 1
+##### py: form fields, with a default, a new name, a list and a dependency
+from typing import Annotated, Optional
+
+from fastapi import Body, Depends, FastAPI, Form
+
+app = FastAPI()
+
+
+def token(secret: str = Form()):
+    return secret
+
+
+@app.post("/login")
+async def login(name: str = Form(), password: str = Form(...), keep: bool = Form(False)):
+    return 1
+
+
+@app.put("/login")
+async def again(name: str = Form(), tags: list[str] = Form([])):
+    return 1
+
+
+@app.post("/named")
+async def named(
+    name: Annotated[str, Form(alias="user-name")],
+    age: Annotated[Optional[int], Form()] = None,
+):
+    return 1
+
+
+@app.post("/quiet")
+async def quiet(name: str = Form("a"), keep: Optional[bool] = Form(None)):
+    return 1
+
+
+@app.post("/mixed")
+async def mixed(name: str = Form(), page: int = 3, count: int = Body(1)):
+    return 1
+
+
+@app.post("/guarded")
+async def guarded(found: str = Depends(token), other: str = Form("x")):
+    return 1
+
+##### py: uploaded files, alone, in a list, optional and beside form fields
+from typing import Annotated
+
+import fastapi
+from fastapi import FastAPI, File, Form, UploadFile
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    count: int
+
+
+@app.post("/one")
+async def one(file: UploadFile):
+    return 1
+
+
+@app.post("/noted")
+async def noted(file: UploadFile, note: str = Form("")):
+    return 1
+
+
+@app.post("/raw")
+async def raw(data: bytes = File(), more: Annotated[bytes, File()] = b""):
+    return 1
+
+
+@app.post("/many")
+async def many(
+    files: list[UploadFile],
+    maybe: UploadFile | None = None,
+    marked: UploadFile = File(...),
+):
+    return 1
+
+
+@app.post("/marked")
+async def marked(
+    first: Annotated[UploadFile, File()],
+    second: Annotated[bytes, File(alias="other")],
+    rest: Annotated[list[bytes], File()] = [],
+):
+    return 1
+
+
+@app.post("/spare")
+async def spare(file: UploadFile | None = None):
+    return 1
+
+
+@app.post("/dotted")
+async def dotted(file: fastapi.UploadFile, note: str = fastapi.Form()):
+    return 1
+
+
+@app.post("/beside")
+async def beside(item: Item, file: UploadFile):
+    return 1
+
+##### py: a model sent as a form
+from typing import Annotated
+
+from fastapi import FastAPI, Form, UploadFile
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Login(BaseModel):
+    user: str
+    remember: bool = False
+
+
+@app.post("/whole")
+async def whole(data: Annotated[Login, Form()]):
+    return 1
+
+
+@app.post("/spare")
+async def spare(data: Annotated[Login, Form()] = None):
+    return 1
+
+
+@app.post("/more")
+async def more(data: Annotated[Login, Form()], extra: str = Form()):
+    return 1
+
+
+@app.post("/filed")
+async def filed(data: Annotated[Login, Form()], file: UploadFile):
+    return 1
+
+##### py: routes added in a loop over a written list
+from fastapi import FastAPI
+
+import handlers
+from handlers import PLACES, far
+
+app = FastAPI()
+
+NAMES = ["first", "second"]
+
+
+async def shown(name: str):
+    return 1
+
+
+async def saved(count: int = 1):
+    return 1
+
+
+for path in ["/a", "/b"]:
+    app.add_api_route(path, shown)
+
+for name in NAMES:
+    app.add_api_route("/named/" + name, shown, methods=["POST"])
+
+for path, handler, verb in [("/shown", shown, "GET"), ("/saved", saved, "PUT")]:
+    app.add_api_route(f"/pairs{path}", handler, methods=[verb])
+
+for place in PLACES:
+    app.add_api_route(place, far)
+
+for path, handler in handlers.TABLE:
+    app.add_api_route(path, endpoint=handler, methods=["DELETE"])
+=== handlers.py
+PLACES = ("/far", "/farther")
+
+
+async def far(deep: bool = False):
+    return 1
+
+
+async def gone(item: int):
+    return 1
+
+
+TABLE = [("/gone/{item}", gone)]
+##### py: routes added in a loop the program computes | limit
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+async def shown(name: str):
+    return 1
+
+
+@app.get("/plain")
+async def plain(name: str):
+    return 1
+
+
+for count in range(2):
+    app.add_api_route(f"/numbered/{count}", shown)
 ##### py: a prefix read from the environment | limit
 import os
 

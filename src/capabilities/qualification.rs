@@ -167,7 +167,7 @@ impl Capability {
                 },
                 C::Openapi => IndependentCheck {
                     target: "tests/link_behavior.rs",
-                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. The comparison covers parameters, request bodies, what dependencies read, routes added by a call, and prefixes built from text constants. Prefixes read at run time, form fields and uploads stay open.",
+                    scope: "Selected FastAPI apps compared with the document FastAPI serves, and Next.js route files compared with the answers of a running Next.js. The comparison covers parameters, request bodies, form fields, uploads, what dependencies read and prefixes built from text constants. Routes added by a call count, also in a loop over a written list. Prefixes read at run time and loops over computed values stay open.",
                 },
             },
             driver: "tests/capability_claims.rs",
