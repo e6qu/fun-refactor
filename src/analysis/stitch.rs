@@ -406,28 +406,28 @@ impl Place<'_> {
             .rev()
             .find(|guard| guard.kind == helm::RegionKind::Range)
         else {
-            return vec![(format!("DEBUG1 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         };
         let open = self.template.regions[guard.region].open;
         let opener = &self.template.actions[open];
         let helm::ActionKind::Range { variables, .. } = &opener.kind else {
-            return vec![(format!("DEBUG2 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         };
         let [key, value] = variables.as_slice() else {
-            return vec![(format!("DEBUG3 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         };
         if self.named(name_key) != [key.as_str()] {
-            return vec![(format!("DEBUG4 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         }
         let path = opener
             .refs
             .iter()
             .find_map(|reference| self.template.values_path_of(open, reference));
         let Some(path) = path.filter(|path| !path.is_empty()) else {
-            return vec![(format!("DEBUG5 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         };
         let Some(defined) = values_file_defining(index, file, &path, available) else {
-            return vec![(format!("DEBUG6 {:?} {:?}", self.named(name_key), guards.len()), None)];
+            return Vec::new();
         };
         let keys: Vec<&Symbol> = index
             .files()
@@ -447,7 +447,6 @@ impl Place<'_> {
                 found.push((entry.name.clone(), supplied.then_some(whole)));
             }
         }
-        if found.is_empty() { return vec![(format!("DEBUG9 {:?} {:?}", path, keys.iter().map(|k| (&k.name, k.container, k.id)).collect::<Vec<_>>()), None)]; }
         found
     }
 }
@@ -509,17 +508,12 @@ fn under_env_list(keys: &[&Symbol], key: &Symbol) -> bool {
 
 /// The scalar written after a key's colon.
 fn value_of(key: &Symbol, source: &str) -> Option<String> {
-    let pair = key.full_span.text(source);
-    let after = pair.find(':').map(|i| &pair[i + 1..])?;
-    Some(
-        after
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .trim_matches(['"', '\''])
-            .to_string(),
-    )
+    let line = source[key.name_span.end..]
+        .lines()
+        .next()
+        .unwrap_or_default();
+    let after = line.find(':').map(|i| &line[i + 1..])?;
+    Some(after.trim().trim_matches(['"', '\'']).to_string())
 }
 
 /// The values file defining a `.Values` path, searched from the template outwards.
