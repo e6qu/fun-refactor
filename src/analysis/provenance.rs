@@ -556,7 +556,7 @@ pub fn consumers_with_inputs(
         inputs.resolve(index)?,
     );
     match sym.language {
-        Language::Hcl => ctx.hcl_forward(sym, EdgeKind::Declaration, 0)?,
+        Language::Hcl => ctx.hcl_forward(sym, EdgeKind::Declaration, 0, &[])?,
         Language::Yaml | Language::Helm => ctx.yaml_forward(sym, 0)?,
         Language::Css | Language::Scss | Language::Sass => ctx.css_forward(sym, 0)?,
         other => {
@@ -871,35 +871,7 @@ impl Ctx<'_> {
             return self.hcl_child_module_sources(sym, sources, callers, depth);
         }
 
-        // Terraform's order, lowest first: default < TF_VAR_* < terraform.tfvars <
-        // *.auto.tfvars (alphabetical) < -var/-var-file.
-        let dir = sym.file.parent().map(Path::to_path_buf);
-        let tfvars: Vec<PathBuf> = self
-            .index
-            .files()
-            .map(|(p, _)| p.clone())
-            .filter(|p| p.parent().map(Path::to_path_buf) == dir)
-            .filter(|p| file_name(p).ends_with(".tfvars"))
-            .collect();
-        for path in tfvars {
-            let name = file_name(&path);
-            let rank = if name == "terraform.tfvars" { 2 } else { 3 };
-            let label = if rank == 2 {
-                "terraform.tfvars".to_string()
-            } else {
-                format!("{name} (auto-loaded)")
-            };
-            let text = self.source(&path)?;
-            if let Some((span, value)) = tfvars_entry(&text, &sym.name)? {
-                sources.push((
-                    rank,
-                    label,
-                    path.clone(),
-                    span,
-                    format!("{} = {}", sym.name, snippet(&value)),
-                ));
-            }
-        }
+        sources.extend(self.hcl_file_sources(&sym.file, &sym.name)?);
 
         let required = sources.is_empty();
         if !sources.is_empty() {
@@ -937,7 +909,7 @@ impl Ctx<'_> {
             }
             self.out.competitions.push(Competition {
                 subject: format!("input variable var.{}", sym.name),
-                model: "terraform: default < TF_VAR_* < terraform.tfvars < *.auto.tfvars < -var/-var-file"
+                model: "terraform: default < TF_VAR_* < terraform.tfvars < terraform.tfvars.json < *.auto.tfvars and *.auto.tfvars.json < -var/-var-file"
                     .to_string(),
                 // `TF_VAR_*` ranks *between* the sources listed here, so it can
                 // change which of them supplies the value, not replace it.
@@ -957,6 +929,85 @@ impl Ctx<'_> {
             },
         );
         Ok(())
+    }
+
+    fn hcl_file_sources(
+        &mut self,
+        beside: &Path,
+        name: &str,
+    ) -> Result<Vec<(u32, String, PathBuf, Span, String)>> {
+        let dir = beside.parent().map(Path::to_path_buf);
+        let files: Vec<PathBuf> = self
+            .index
+            .files()
+            .map(|(p, _)| p.clone())
+            .filter(|p| p.parent().map(Path::to_path_buf) == dir)
+            .collect();
+        let mut sources = Vec::new();
+        for path in files {
+            let Some((rank, label)) = tfvars_rank(&file_name(&path)) else {
+                continue;
+            };
+            let text = self.source(&path)?;
+            let entry = match file_name(&path).ends_with(".json") {
+                true => json_entry(&text, name)?,
+                false => tfvars_entry(&text, name)?,
+            };
+            if let Some((span, value)) = entry {
+                let text = format!("{name} = {}", snippet(&value));
+                sources.push((rank, label, path.clone(), span, text));
+            }
+        }
+        Ok(sources)
+    }
+
+    fn hcl_from_tfvars(&mut self, sym: &Symbol, depth: usize) -> Result<()> {
+        let mut sources = self.hcl_file_sources(&sym.file, &sym.name)?;
+        sources.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| file_name(&a.2).cmp(&file_name(&b.2)))
+        });
+        if let Some(winner) = sources.last().filter(|winner| winner.2 != sym.file) {
+            self.stop(
+                depth,
+                StopReason::Origin(format!(
+                    "'{}' sets {} after this file, so this entry reaches nothing",
+                    winner.1, sym.name
+                )),
+            );
+            return Ok(());
+        }
+        let dir = sym.file.parent().map(Path::to_path_buf);
+        let named: Vec<SymbolId> = self
+            .index
+            .symbols
+            .iter()
+            .filter(|s| s.language == Language::Hcl && s.name == sym.name)
+            .filter(|s| s.file.parent().map(Path::to_path_buf) == dir && s.file != sym.file)
+            .map(|s| s.id)
+            .collect();
+        let mut declared = None;
+        for id in named {
+            let candidate = self.index.symbol(id).expect("symbol exists");
+            let source = self.source(&candidate.file)?;
+            if hcl_role(candidate, &source) == HclRole::InputVariable {
+                declared = Some(candidate);
+            }
+        }
+        match declared {
+            Some(variable) => self.hcl_forward(variable, EdgeKind::Override, depth + 1, &[]),
+            None => {
+                self.stop(
+                    depth,
+                    StopReason::Origin(format!(
+                        "no variable \"{}\" block beside {} takes this entry",
+                        sym.name,
+                        short(&sym.file)
+                    )),
+                );
+                Ok(())
+            }
+        }
     }
 
     /// Every `module` block in the workspace that instantiates the module this
@@ -1348,7 +1399,13 @@ impl Ctx<'_> {
     }
 
     /// Forward: which Terraform expressions read this declaration?
-    fn hcl_forward(&mut self, sym: &Symbol, edge: EdgeKind, depth: usize) -> Result<()> {
+    fn hcl_forward(
+        &mut self,
+        sym: &Symbol,
+        edge: EdgeKind,
+        depth: usize,
+        within: &[String],
+    ) -> Result<()> {
         if self.over_depth(depth) {
             return Ok(());
         }
@@ -1357,7 +1414,11 @@ impl Ctx<'_> {
         }
         let source = self.source(&sym.file)?;
         let role = hcl_role(sym, &source);
-        let address = hcl_address(sym, role);
+        let loaded = tfvars_rank(&file_name(&sym.file)).is_some();
+        let address = match loaded {
+            true => sym.name.clone(),
+            false => hcl_address(sym, role),
+        };
         let hop = self.hop(
             Some(sym.id),
             edge,
@@ -1367,6 +1428,9 @@ impl Ctx<'_> {
             depth,
         )?;
         self.push_hop(hop);
+        if loaded {
+            return self.hcl_from_tfvars(sym, depth);
+        }
 
         let namespace = match role {
             HclRole::InputVariable => "var",
@@ -1401,7 +1465,12 @@ impl Ctx<'_> {
                 continue;
             }
             found += 1;
-            self.hcl_use_site(&file, span, depth + 1)?;
+            let read = attributes_after(&text, span);
+            if within.iter().zip(&read).any(|(held, asked)| held != asked) {
+                continue;
+            }
+            let rest = within.get(read.len()..).unwrap_or_default();
+            self.hcl_use_site(&file, span, depth + 1, rest)?;
         }
         if found == 0 {
             self.stop(
@@ -1413,7 +1482,13 @@ impl Ctx<'_> {
     }
 
     /// Record a use site and, when it sits inside another declaration, keep going.
-    fn hcl_use_site(&mut self, file: &Path, span: Span, depth: usize) -> Result<()> {
+    fn hcl_use_site(
+        &mut self,
+        file: &Path,
+        span: Span,
+        depth: usize,
+        rest: &[String],
+    ) -> Result<()> {
         let text = self.source(file)?;
         let line = LineIndex::new(&text).line_col(span.start, &text).line;
         let line_text = LineIndex::new(&text)
@@ -1440,7 +1515,9 @@ impl Ctx<'_> {
             let symbol = self.index.symbol(id).expect("container exists");
             let source = self.source(&symbol.file)?;
             if matches!(hcl_role(symbol, &source), HclRole::Local | HclRole::Output) {
-                self.hcl_forward(symbol, EdgeKind::Substitution, depth + 1)?;
+                let mut within = hcl_keys_around(&source, span, symbol.full_span)?;
+                within.extend(rest.iter().cloned());
+                self.hcl_forward(symbol, EdgeKind::Substitution, depth + 1, &within)?;
             }
         }
         Ok(())
@@ -1506,7 +1583,7 @@ impl Ctx<'_> {
                 );
             }
             for span in uses {
-                self.hcl_use_site(&caller, span, depth + 1)?;
+                self.hcl_use_site(&caller, span, depth + 1, &[])?;
             }
         }
         Ok(())
@@ -1545,6 +1622,80 @@ fn block_attribute<'t>(block: Node<'t>, source: &str, name: &str) -> Option<Node
         }
     }
     None
+}
+
+fn tfvars_rank(name: &str) -> Option<(u32, String)> {
+    let auto = name.ends_with(".auto.tfvars") || name.ends_with(".auto.tfvars.json");
+    match name {
+        "terraform.tfvars" => Some((2, name.to_string())),
+        "terraform.tfvars.json" => Some((3, name.to_string())),
+        _ if auto => Some((4, format!("{name} (auto-loaded)"))),
+        _ => None,
+    }
+}
+
+fn json_entry(source: &str, name: &str) -> Result<Option<(Span, String)>> {
+    let parsed = Parsers::new().parse(Language::Json, source)?;
+    let Some(object) = child_of_kind(parsed.root(), "object") else {
+        return Ok(None);
+    };
+    let mut cursor = object.walk();
+    for pair in object.named_children(&mut cursor) {
+        let (Some(key), Some(value)) = (
+            pair.child_by_field_name("key"),
+            pair.child_by_field_name("value"),
+        ) else {
+            continue;
+        };
+        if Span::from(key).text(source).trim_matches('"') == name {
+            let value = Span::from(value).text(source).to_string();
+            return Ok(Some((Span::from(pair), value)));
+        }
+    }
+    Ok(None)
+}
+
+fn hcl_keys_around(source: &str, span: Span, within: Span) -> Result<Vec<String>> {
+    const PLAIN: [&str; 4] = ["expression", "collection_value", "object", "object_elem"];
+    let parsed = Parsers::new().parse(Language::Hcl, source)?;
+    let mut keys = Vec::new();
+    let mut current = parsed
+        .root()
+        .descendant_for_byte_range(span.start, span.end);
+    while let Some(node) = current {
+        let Some(parent) = node
+            .parent()
+            .filter(|parent| within.contains(Span::from(*parent)))
+        else {
+            break;
+        };
+        let key = parent.child_by_field_name("key");
+        let value = parent.child_by_field_name("val");
+        if parent.kind() == "object_elem" && value.is_some_and(|value| value.id() == node.id()) {
+            let key = key.map(|key| Span::from(key).text(source).trim().trim_matches('"'));
+            keys.push(key.unwrap_or_default().to_string());
+        } else if !PLAIN.contains(&parent.kind()) && parent.kind() != "attribute" {
+            keys.clear();
+        }
+        current = Some(parent);
+    }
+    keys.reverse();
+    Ok(keys)
+}
+
+fn attributes_after(source: &str, span: Span) -> Vec<String> {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    let mut rest = &source[span.end.min(source.len())..];
+    let mut names = Vec::new();
+    while let Some(after) = rest.strip_prefix('.') {
+        let end = after.find(|c: char| !word(c)).unwrap_or(after.len());
+        if end == 0 || after.starts_with(|c: char| c.is_ascii_digit()) {
+            break;
+        }
+        names.push(after[..end].to_string());
+        rest = &after[end..];
+    }
+    names
 }
 
 /// A top-level `name = value` entry of a `.tfvars` file.
@@ -1794,8 +1945,18 @@ impl Ctx<'_> {
             self.stop(depth, StopReason::Unresolved(format!("{text}: {problem}")));
         }
 
+        let decides = helm_decides(&action.kind);
         for path in template.values_paths_of(index) {
-            self.helm_values_key(file, &path, depth + 1)?;
+            self.helm_values_key(file, &path, depth + 1, !decides)?;
+        }
+        for name in helm_held(action) {
+            let sets = |at: &usize| {
+                matches!(&template.actions[*at].kind,
+                    helm::ActionKind::Assignment { variable } if *variable == name)
+            };
+            if let Some(setter) = (0..index).rev().find(sets) {
+                self.helm_action(file, template, setter, depth + 1)?;
+            }
         }
         for builtin in action.builtins() {
             self.stop(
@@ -1917,7 +2078,13 @@ impl Ctx<'_> {
     }
 
     /// Resolve a dotted `.Values` path against the chart's values files.
-    fn helm_values_key(&mut self, from: &Path, path: &[String], depth: usize) -> Result<()> {
+    fn helm_values_key(
+        &mut self,
+        from: &Path,
+        path: &[String],
+        depth: usize,
+        whole: bool,
+    ) -> Result<()> {
         let Some(chart) = chart_root(from) else {
             self.stop(
                 depth,
@@ -1957,7 +2124,27 @@ impl Ctx<'_> {
             return Ok(());
         };
         let target = self.index.symbol(symbol).expect("key exists");
-        self.keyed_backward(target, EdgeKind::Substitution, depth)
+        self.keyed_backward(target, EdgeKind::Substitution, depth)?;
+        if whole {
+            self.helm_entries(symbol, depth + 1)?;
+        }
+        Ok(())
+    }
+
+    fn helm_entries(&mut self, map: SymbolId, depth: usize) -> Result<()> {
+        let entries: Vec<SymbolId> = self
+            .index
+            .symbols
+            .iter()
+            .filter(|s| s.kind == SymbolKind::Key && s.container == Some(map))
+            .map(|s| s.id)
+            .collect();
+        for entry in entries {
+            let key = self.index.symbol(entry).expect("key exists");
+            self.keyed_backward(key, EdgeKind::Substitution, depth)?;
+            self.helm_entries(entry, depth + 1)?;
+        }
+        Ok(())
     }
 
     /// A key no values file in the chart declares, which the supplied inputs nonetheless set.
@@ -2159,7 +2346,8 @@ impl Ctx<'_> {
         depth: usize,
     ) -> Result<bool> {
         let supplied = !self.inputs.is_empty();
-        if candidates.len() < 2 && !candidates.iter().any(|c| c.rank >= USER_SUPPLIED) {
+        let lone = candidates.len() < 2 && !candidates.iter().any(|c| c.rank >= USER_SUPPLIED);
+        if lone && !(supplied && candidates.len() == 1) {
             // A single source is not a competition; the key stands as written.
             if supplied {
                 self.stop(
@@ -2539,15 +2727,61 @@ impl Ctx<'_> {
             let text = self.source(&file)?;
             let parsed = Parsers::new().parse(Language::Helm, &text)?;
             let template = helm::Template::of(&text, &parsed);
-            let matching: Vec<usize> = (0..template.actions.len())
+            let mut reading: Vec<usize> = (0..template.actions.len())
                 .filter(|index| {
-                    template
-                        .values_paths_of(*index)
-                        .iter()
-                        .any(|p| p.join(".") == dotted)
+                    let whole = !helm_decides(&template.actions[*index].kind);
+                    template.values_paths_of(*index).iter().any(|p| {
+                        let above = whole && !p.is_empty() && path.starts_with(p);
+                        p.join(".") == dotted || above
+                    })
                 })
                 .collect();
-            for index in matching {
+            let mut at = 0;
+            while at < reading.len() {
+                let from = reading[at];
+                at += 1;
+                let helm::ActionKind::Assignment { variable } = &template.actions[from].kind else {
+                    continue;
+                };
+                for later in from + 1..template.actions.len() {
+                    let reads = helm_held(&template.actions[later]).contains(variable);
+                    if reads && !reading.contains(&later) {
+                        reading.push(later);
+                    }
+                }
+            }
+            for index in reading.clone() {
+                if !helm_decides(&template.actions[index].kind) {
+                    continue;
+                }
+                let governed: Vec<Span> = template
+                    .regions
+                    .iter()
+                    .filter(|region| region.open == index || region.branches.contains(&index))
+                    .map(|region| region.body)
+                    .collect();
+                let keys: Vec<Span> = self
+                    .index
+                    .file(&file)
+                    .into_iter()
+                    .flat_map(|info| info.symbols.iter())
+                    .filter_map(|id| self.index.symbol(*id))
+                    .filter(|s| s.kind == SymbolKind::Key)
+                    .map(|s| s.name_span)
+                    .filter(|span| governed.iter().any(|body| body.contains_offset(span.start)))
+                    .collect();
+                let lines = LineIndex::new(&text);
+                for key in keys {
+                    let line = lines.line_col(key.start, &text).line;
+                    let shown = lines
+                        .line_span(line)
+                        .map(|s| s.text(&text).trim().to_string())
+                        .unwrap_or_default();
+                    let hop = self.hop(None, EdgeKind::Use, shown, &file, key, depth + 2)?;
+                    self.push_hop(hop);
+                }
+            }
+            for index in reading {
                 readers += 1;
                 let action = &template.actions[index];
                 let action_text = action.text.clone();
@@ -2606,6 +2840,28 @@ impl Ctx<'_> {
         }
         Ok(())
     }
+}
+
+fn helm_decides(kind: &helm::ActionKind) -> bool {
+    matches!(
+        kind,
+        helm::ActionKind::If { .. }
+            | helm::ActionKind::ElseIf { .. }
+            | helm::ActionKind::With { .. }
+            | helm::ActionKind::Range { .. }
+    )
+}
+
+fn helm_held(action: &helm::Action) -> Vec<String> {
+    let mut names = Vec::new();
+    for reference in &action.refs {
+        if let helm::RefRoot::Variable(name) = &reference.root {
+            if !name.is_empty() && !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+    }
+    names
 }
 
 /// The scalar text a `key: value` pair binds, when the pair holds one.
