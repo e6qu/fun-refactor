@@ -220,3 +220,336 @@ spec:
             - name: DEBUG
               value: "1"
             {{- end }}
+##### py: names imported from os and held in variables
+import os as system
+from os import environ, getenv as read
+
+KEY = "LEVEL"
+settings = system.environ
+print(environ["DATABASE_URL"], read("MODE"), settings.get("REGION"))
+print(system.getenv(KEY), environ.get("db_user"), settings.pop("PORT"))
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### py: a name in text, a name that changes and a default argument | dynamic: LEVEL | dynamic: PORT
+import os
+
+key = "MODE"
+key = "LEVEL"
+
+
+def port(name="PORT"):
+    return os.getenv(name)
+
+
+print('call os.getenv("UNUSED") to read it')
+print(os.getenv(key), os.environ.get("REGION", "none"), port())
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### ts: names unpacked from process.env and read through a held object
+const { env } = require("node:process")
+const { DATABASE_URL, MODE: mode, LEVEL = "info" } = process.env
+const key = "REGION"
+console.log(DATABASE_URL, mode, LEVEL, env.PORT, env[key], process.env?.db_user)
+console.log("process.env.UNUSED")
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### ts: the process module imported under other names
+import held, { env as settings } from "node:process"
+
+console.log(settings.MODE, held.env[`REGION`], settings["PORT"])
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### go: a renamed package, constants and a second package
+package main
+
+import (
+	"fmt"
+	env "os"
+	"syscall"
+)
+
+const key = "REGION"
+
+func main() {
+	level := "LEVEL"
+	port, _ := syscall.Getenv("PORT")
+	mode, _ := env.LookupEnv("MODE")
+	fmt.Println(env.Getenv("DATABASE_URL"), mode, env.Getenv(key), env.Getenv(level), port)
+	fmt.Println(env.Getenv("db_user"), "os.Getenv(\"UNUSED\")")
+}
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### java: a static import, the held map and constants
+import java.util.Map;
+import static java.lang.System.getenv;
+
+public class Main {
+    static final String KEY = "REGION";
+
+    public static void main(String[] args) {
+        Map<String, String> env = System.getenv();
+        String level = "LEVEL";
+        System.out.println(getenv("DATABASE_URL") + " " + env.get("MODE") + " " + System.getenv(KEY));
+        System.out.println(env.getOrDefault(level, "info") + " " + System.getenv().getOrDefault("PORT", "0"));
+        System.out.println(getenv("db_user") + " System.getenv(\"UNUSED\")");
+    }
+}
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### rs: functions imported under other names and constants
+use std::env::{self as settings, var, var_os as raw};
+
+const KEY: &str = "REGION";
+
+fn main() {
+    let name = "LEVEL";
+    let url = var("DATABASE_URL").unwrap_or_default();
+    let mode = settings::var("MODE").unwrap_or_default();
+    let region = var(KEY).unwrap_or_default();
+    let level = std::env::var(name).unwrap_or_default();
+    let port = raw("PORT").unwrap_or_default();
+    let user = var(&"db_user").unwrap_or_default();
+    println!("{url} {mode} {region} {level} {port:?} {user} env::var(\"UNUSED\")");
+}
+=== chart/values.yaml
+db:
+  url: db-one
+region: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url }}
+            - name: MODE
+              value: fixed
+            - name: REGION
+              value: {{ .Values.region | quote }}
+            - name: LEVEL
+              value: info
+            - name: PORT
+              value: "8080"
+            - name: db_user
+              value: app
+            - name: UNUSED
+              value: nothing
+##### py: values through pipelines, a default, a named template and a branch
+import os
+
+print(os.getenv("DATABASE_URL"), os.getenv("MODE"), os.getenv("REGION"))
+print(os.getenv("LEVEL"), os.getenv("PORT"), os.getenv("TOKEN"))
+=== chart/values.yaml
+db:
+  url: db-one
+  port: 5432
+region: north
+log:
+  level: info
+  format: json
+debug: false
+modes:
+  debug: loud
+  usual: quiet
+=== chart/templates/_helpers.tpl
+{{- define "app.region" -}}
+{{ .Values.region }}
+{{- end }}
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: DATABASE_URL
+              value: {{ .Values.db.url | quote }}
+            - name: MODE
+              {{- if .Values.debug }}
+              value: {{ .Values.modes.debug }}
+              {{- else }}
+              value: {{ .Values.modes.usual }}
+              {{- end }}
+            - name: REGION
+              value: {{ include "app.region" . }}
+            - name: LEVEL
+              value: "{{ default "warn" .Values.log.level }}-{{ .Values.log.format }}"
+            {{- with .Values.db }}
+            - name: PORT
+              value: {{ .port | quote }}
+            {{- end }}
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: app
+                  key: token
+##### py: variables written by a loop over values
+import os
+
+print(os.getenv("DATABASE_URL"), os.getenv("MODE"))
+=== chart/values.yaml
+env:
+  DATABASE_URL: db-one
+  REGION: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: MODE
+              value: fixed

@@ -359,15 +359,25 @@ fn wrong_links(entry: &str) -> Vec<String> {
         let mut other = given.clone();
         other[at].1 = format!("{value}-moved");
         let matters = printed(&other) != usual;
-        let Some(chain) = chains.iter().find(|chain| chain["env_var"] == *variable) else {
+        let found: Vec<&Value> = chains
+            .iter()
+            .filter(|chain| chain["env_var"] == *variable)
+            .collect();
+        if found.is_empty() {
             failures.push(format!(
                 "{name}: the chart sets {variable}, and fr has no chain for it"
             ));
             continue;
-        };
-        let reads = chain["reads"].as_array().unwrap();
+        }
         let here = |read: &&Value| read["file"].as_str().is_some_and(|at| at.ends_with(file));
-        let linked = reads.iter().filter(here).count() > 0;
+        let reads = |chain: &&Value| {
+            chain["reads"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|read| here(&read))
+        };
+        let linked = found.iter().any(reads);
         let expected = match (matters, linked) {
             (true, false) => excused("dynamic", variable),
             (false, true) => excused("by text", variable),
@@ -375,27 +385,38 @@ fn wrong_links(entry: &str) -> Vec<String> {
         };
         if !expected {
             failures.push(format!(
-                "{name}: changing {variable} {} what the program prints, and fr {} a read\n{chain:#}",
+                "{name}: changing {variable} {} what the program prints, and fr {} a read\n{found:#?}",
                 if matters { "changes" } else { "keeps" },
                 if linked { "lists" } else { "lists no" },
             ));
         }
-        let path: Vec<&str> = chain["values_path"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect();
-        if !path.is_empty() {
+        let mut supplied = Vec::new();
+        for chain in &found {
+            let path: Vec<&str> = chain["values_path"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            if path.is_empty() {
+                continue;
+            }
             let set = format!("{}=probe-41", path.join("."));
             let moved = declared(&chart, &["--set-string", &set]);
-            if !moved[at].1.contains("probe-41") {
+            let moves = moved[at].1.contains("probe-41");
+            supplied.push(moves);
+            if !moves && chain["conditional_on"].is_null() {
                 failures.push(format!(
                     "{name}: fr says {} supplies {variable}, and setting it gives {}",
                     path.join("."),
                     moved[at].1
                 ));
             }
+        }
+        if supplied.len() == found.len() && !supplied.contains(&true) {
+            failures.push(format!(
+                "{name}: no path fr names for {variable} changes its value\n{found:#?}"
+            ));
         }
     }
     for chain in chains {
