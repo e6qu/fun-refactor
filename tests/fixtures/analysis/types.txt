@@ -225,3 +225,620 @@ fn main() {
     show(15, &p);
     show(16, &q);
 }
+##### py: built-in calls, operators, indexing and unpacked names
+class Box:
+    def __init__(self, v: int):
+        self.v = v
+
+    def get(self) -> int:
+        return self.v
+
+a = 7
+b = "x"
+b2 = "4"
+c = 1.5
+d = True
+e = [1, 2]
+f = {"k": 1}
+g = Box(3)
+n = (1, 2)
+e0 = e[0]  #21 e0
+b0 = b[0]  #22 b0
+fk = f["k"]  #23 fk
+up = b.upper()  #24 up
+parts = b.split(",")  #25 parts
+starts = b.startswith("x")  #26 starts
+more = a > 1  #27 more
+flip = not d  #28 flip
+pick = a if d else 2  #29 pick
+text = str(a)  #30 text
+whole = int(b2)  #31 whole
+real = float(a)  #32 real
+size = abs(a)  #33 size
+ordered = sorted(e)  #34 ordered
+total = sum(e)  #35 total
+top = max(e)  #36 top
+truth = bool(a)  #37 truth
+made = list(n)  #38 made
+uniq = set(e)  #39 uniq
+fixed = tuple(e)  #40 fixed
+near = round(c)  #41 near
+shown = f"{a}"  #42 shown
+half = a // 2  #43 half
+square = a ** 2  #44 square
+scaled = a * c  #45 scaled
+rest = a % 2  #46 rest
+minus = -a  #47 minus
+twice = b * 2  #48 twice
+joined = e + e  #49 joined
+cut = b[0:1]  #50 cut
+some = e[0:1]  #51 some
+held = g.v  #52? held
+inside = a in e  #53 inside
+empty = a is None  #54 empty
+chained = Box(3).get()  #55 chained
+nothing = None  #56 nothing
+span = range(3)  #57 span
+count = len(b)  #58 count
+where = b.find("x")  #59 where
+glued = ",".join([b])  #60 glued
+copied = e.copy()  #61 copied
+keys = f.keys()  #62? keys
+same = a == 2  #63 same
+both = d and flip  #64 both
+bumped = c + 1  #65 bumped
+mixed = str(a) + b  #66 mixed
+first, second = 1, "s"  #67 first
+for item in e:  #68 item
+    pass
+for letter in b:  #69 letter
+    pass
+for at, each in enumerate(e):  #70 each
+    pass
+grown = 1  #71 grown
+grown += 1
+def taking(given: int, spare=3):  #72 spare
+    print("TYPE 72", type(spare).__name__)
+    inner = given + 1  #73 inner
+    print("TYPE 73", type(inner).__name__)
+taking(1)
+with open(__file__) as handle:  #74? handle
+    line = handle.readline()  #75? line
+print("TYPE 21", type(e0).__name__)
+print("TYPE 22", type(b0).__name__)
+print("TYPE 23", type(fk).__name__)
+print("TYPE 24", type(up).__name__)
+print("TYPE 25", type(parts).__name__)
+print("TYPE 26", type(starts).__name__)
+print("TYPE 27", type(more).__name__)
+print("TYPE 28", type(flip).__name__)
+print("TYPE 29", type(pick).__name__)
+print("TYPE 30", type(text).__name__)
+print("TYPE 31", type(whole).__name__)
+print("TYPE 32", type(real).__name__)
+print("TYPE 33", type(size).__name__)
+print("TYPE 34", type(ordered).__name__)
+print("TYPE 35", type(total).__name__)
+print("TYPE 36", type(top).__name__)
+print("TYPE 37", type(truth).__name__)
+print("TYPE 38", type(made).__name__)
+print("TYPE 39", type(uniq).__name__)
+print("TYPE 40", type(fixed).__name__)
+print("TYPE 41", type(near).__name__)
+print("TYPE 42", type(shown).__name__)
+print("TYPE 43", type(half).__name__)
+print("TYPE 44", type(square).__name__)
+print("TYPE 45", type(scaled).__name__)
+print("TYPE 46", type(rest).__name__)
+print("TYPE 47", type(minus).__name__)
+print("TYPE 48", type(twice).__name__)
+print("TYPE 49", type(joined).__name__)
+print("TYPE 50", type(cut).__name__)
+print("TYPE 51", type(some).__name__)
+print("TYPE 52", type(held).__name__)
+print("TYPE 53", type(inside).__name__)
+print("TYPE 54", type(empty).__name__)
+print("TYPE 55", type(chained).__name__)
+print("TYPE 56", type(nothing).__name__)
+print("TYPE 57", type(span).__name__)
+print("TYPE 58", type(count).__name__)
+print("TYPE 59", type(where).__name__)
+print("TYPE 60", type(glued).__name__)
+print("TYPE 61", type(copied).__name__)
+print("TYPE 62", type(keys).__name__)
+print("TYPE 63", type(same).__name__)
+print("TYPE 64", type(both).__name__)
+print("TYPE 65", type(bumped).__name__)
+print("TYPE 66", type(mixed).__name__)
+print("TYPE 67", type(first).__name__)
+print("TYPE 68", type(item).__name__)
+print("TYPE 69", type(letter).__name__)
+print("TYPE 70", type(each).__name__)
+print("TYPE 71", type(grown).__name__)
+print("TYPE 74", type(handle).__name__)
+print("TYPE 75", type(line).__name__)
+##### ts: built-in calls, operators, indexing and unpacked names
+class Box {
+    v: number;
+    constructor(v: number) {
+        this.v = v;
+    }
+    get(): number {
+        return this.v;
+    }
+}
+const a = 7;
+const b = "x";
+const b2 = "4";
+const c = 1.5;
+const d = true;
+const e = [1, 2];
+const g = new Box(3);
+const show = (label: number, value: any) => console.log("TYPE", label, value.constructor.name);
+const e0 = e[0];  //21 e0
+const b0 = b[0];  //22 b0
+const up = b.toUpperCase();  //23 up
+const parts = b.split(",");  //24 parts
+const starts = b.startsWith("x");  //25 starts
+const more = a > 1;  //26 more
+const flip = !d;  //27 flip
+const pick = d ? a : 2;  //28 pick
+const text = String(a);  //29 text
+const whole = Number(b2);  //30 whole
+const size = Math.abs(a);  //31 size
+const copied = e.slice();  //32 copied
+const top = Math.max(a, 2);  //33 top
+const truth = Boolean(a);  //34 truth
+const shown = `${a}`;  //35 shown
+const scaled = a * c;  //36 scaled
+const rest = a % 2;  //37 rest
+const minus = -a;  //38 minus
+const joined = e.concat(e);  //39 joined
+const cut = b.slice(0, 1);  //40 cut
+const held = g.v;  //41 held
+const inside = e.includes(a);  //42 inside
+const chained = new Box(3).get();  //43 chained
+const count = b.length;  //44 count
+const where = b.indexOf("x");  //45 where
+const glued = [b].join(",");  //46 glued
+const same = a === 2;  //47 same
+const both = d && flip;  //48 both
+const mapped = e.map((x) => x + 1);  //49? mapped
+const kept = e.filter((x) => x > 1);  //50 kept
+const table = new Map<string, number>();  //51 table
+const uniq = new Set<number>();  //52 uniq
+const parsed = parseInt(b2);  //53 parsed
+const spelled = a.toString();  //54 spelled
+const packed = JSON.stringify(e);  //55 packed
+const any = e.length > 0;  //56 any
+const low = Math.floor(c);  //57 low
+const trimmed = b.trim();  //58 trimmed
+const day = new Date(0);  //59 day
+const pattern = /x/;  //60 pattern
+const bag = { k: 1 };  //61? bag
+const total = e.reduce((s, x) => s + x, 0);  //62? total
+show(21, e0);
+show(22, b0);
+show(23, up);
+show(24, parts);
+show(25, starts);
+show(26, more);
+show(27, flip);
+show(28, pick);
+show(29, text);
+show(30, whole);
+show(31, size);
+show(32, copied);
+show(33, top);
+show(34, truth);
+show(35, shown);
+show(36, scaled);
+show(37, rest);
+show(38, minus);
+show(39, joined);
+show(40, cut);
+show(41, held);
+show(42, inside);
+show(43, chained);
+show(44, count);
+show(45, where);
+show(46, glued);
+show(47, same);
+show(48, both);
+show(49, mapped);
+show(50, kept);
+show(51, table);
+show(52, uniq);
+show(53, parsed);
+show(54, spelled);
+show(55, packed);
+show(56, any);
+show(57, low);
+show(58, trimmed);
+show(59, day);
+show(60, pattern);
+show(61, bag);
+show(62, total);
+for (const item of e) {  //70 item
+    show(70, item);
+    break;
+}
+function taking(given: number, spare = 3) {  //71 spare
+    show(71, spare);
+    const inner = given + 1;  //72 inner
+    show(72, inner);
+}
+taking(1);
+let grown = 1;  //73 grown
+grown += 1;
+show(73, grown);
+const [first, second] = [1, 2];  //74 first
+show(74, first);
+##### go: built-in calls, operators, indexing and unpacked names
+package main
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+)
+
+type box struct{ v int }
+
+func (b box) get() int { return b.v }
+
+func halves(n int) (int, bool) { return n / 2, n%2 == 0 }
+
+func taking(given int, spare string) { //90 spare
+	fmt.Printf("TYPE 90 %T\n", spare)
+	inner := given + 1 //91 inner
+	fmt.Printf("TYPE 91 %T\n", inner)
+}
+
+func main() {
+	a := 7
+	word := "x"
+	c := 1.5
+	d := true
+	e := []int{1, 2}
+	f := map[string]int{"k": 1}
+	g := box{v: 3}
+	e0 := e[0] //21 e0
+	w0 := word[0] //22 w0
+	fk := f["k"] //23 fk
+	up := strings.ToUpper(word) //24 up
+	parts := strings.Split(word, ",") //25 parts
+	starts := strings.HasPrefix(word, "x") //26 starts
+	more := a > 1 //27 more
+	flip := !d //28 flip
+	text := strconv.Itoa(a) //29 text
+	realv := float64(a) //30 realv
+	scaled := a * 2 //31 scaled
+	rest := a % 2 //32 rest
+	minus := -a //33 minus
+	joined := append(e, 3) //34 joined
+	cut := word[0:1] //35 cut
+	some := e[0:1] //36 some
+	held := g.v //37 held
+	chained := box{v: 3}.get() //38 chained
+	count := len(word) //39 count
+	where := strings.Index(word, "x") //40 where
+	same := a == 2 //41 same
+	both := d && flip //42 both
+	bumped := c + 1 //43 bumped
+	mixed := word + text //44 mixed
+	names := []string{"a"} //45 names
+	made := make([]int, 2) //46 made
+	flags := make(map[string]bool) //47 flags
+	fresh := new(box) //48 fresh
+	pointed := &e //49 pointed
+	wide := int64(a) //50 wide
+	letter := string(rune(65)) //51 letter
+	mark := 'x' //52 mark
+	shown := fmt.Sprintf("%d", a) //53 shown
+	pair := [2]int{1, 2} //54 pair
+	maker := func() int { return 1 } //55 maker
+	root := math.Sqrt(c) //56 root
+	small := uint8(a) //57 small
+	shifted := 1 << 3 //58 shifted
+	either := c > 1 || d //59 either
+	loose := struct{ n int }{1} //60? loose
+	for at, item := range e { //80 item
+		fmt.Printf("TYPE 80 %T\n", item)
+		_ = at
+	}
+	for key, value := range f { //81 value
+		fmt.Printf("TYPE 81 %T\n", value)
+		_ = key
+	}
+	for at, char := range word { //82 char
+		fmt.Printf("TYPE 82 %T\n", char)
+		_ = at
+	}
+	half, even := halves(a) //83 even
+	fmt.Printf("TYPE 83 %T\n", even)
+	_ = half
+	number, problem := strconv.Atoi("4") //84 number
+	fmt.Printf("TYPE 84 %T\n", number)
+	_ = problem
+	found, ok := f["k"] //85 ok
+	fmt.Printf("TYPE 85 %T\n", ok)
+	_ = found
+	var slow float32 = 1 //86 slow
+	fmt.Printf("TYPE 86 %T\n", slow)
+	for only := range word { //87 only
+		fmt.Printf("TYPE 87 %T\n", only)
+	}
+	for place := range f { //88 place
+		fmt.Printf("TYPE 88 %T\n", place)
+	}
+	taking(1, "s")
+	fmt.Printf("TYPE 21 %T\n", e0)
+	fmt.Printf("TYPE 22 %T\n", w0)
+	fmt.Printf("TYPE 23 %T\n", fk)
+	fmt.Printf("TYPE 24 %T\n", up)
+	fmt.Printf("TYPE 25 %T\n", parts)
+	fmt.Printf("TYPE 26 %T\n", starts)
+	fmt.Printf("TYPE 27 %T\n", more)
+	fmt.Printf("TYPE 28 %T\n", flip)
+	fmt.Printf("TYPE 29 %T\n", text)
+	fmt.Printf("TYPE 30 %T\n", realv)
+	fmt.Printf("TYPE 31 %T\n", scaled)
+	fmt.Printf("TYPE 32 %T\n", rest)
+	fmt.Printf("TYPE 33 %T\n", minus)
+	fmt.Printf("TYPE 34 %T\n", joined)
+	fmt.Printf("TYPE 35 %T\n", cut)
+	fmt.Printf("TYPE 36 %T\n", some)
+	fmt.Printf("TYPE 37 %T\n", held)
+	fmt.Printf("TYPE 38 %T\n", chained)
+	fmt.Printf("TYPE 39 %T\n", count)
+	fmt.Printf("TYPE 40 %T\n", where)
+	fmt.Printf("TYPE 41 %T\n", same)
+	fmt.Printf("TYPE 42 %T\n", both)
+	fmt.Printf("TYPE 43 %T\n", bumped)
+	fmt.Printf("TYPE 44 %T\n", mixed)
+	fmt.Printf("TYPE 45 %T\n", names)
+	fmt.Printf("TYPE 46 %T\n", made)
+	fmt.Printf("TYPE 47 %T\n", flags)
+	fmt.Printf("TYPE 48 %T\n", fresh)
+	fmt.Printf("TYPE 49 %T\n", pointed)
+	fmt.Printf("TYPE 50 %T\n", wide)
+	fmt.Printf("TYPE 51 %T\n", letter)
+	fmt.Printf("TYPE 52 %T\n", mark)
+	fmt.Printf("TYPE 53 %T\n", shown)
+	fmt.Printf("TYPE 54 %T\n", pair)
+	fmt.Printf("TYPE 55 %T\n", maker)
+	fmt.Printf("TYPE 56 %T\n", root)
+	fmt.Printf("TYPE 57 %T\n", small)
+	fmt.Printf("TYPE 58 %T\n", shifted)
+	fmt.Printf("TYPE 59 %T\n", either)
+	fmt.Printf("TYPE 60 %T\n", loose)
+}
+##### java: built-in calls, operators, indexing and unpacked names
+import java.util.ArrayList;
+import java.util.HashMap;
+
+public class Main {
+    static class Box {
+        int v;
+        Box(int v) { this.v = v; }
+        int get() { return v; }
+    }
+    static void show(int label, Object value) {
+        System.out.println("TYPE " + label + " " + value.getClass().getSimpleName());
+    }
+    static void taking(int given, String spare) {  //90 spare
+        show(90, spare);
+        var inner = given + 1;  //91 inner
+        show(91, inner);
+    }
+    public static void main(String[] args) {
+        int a = 7;
+        String b = "x";
+        String b2 = "4";
+        double c = 1.5;
+        boolean d = true;
+        var g = new Box(3);
+        var c0 = b.charAt(0);  //21 c0
+        var up = b.toUpperCase();  //22 up
+        var parts = b.split(",");  //23 parts
+        var starts = b.startsWith("x");  //24 starts
+        var more = a > 1;  //25 more
+        var flip = !d;  //26 flip
+        var pick = d ? a : 2;  //27 pick
+        var text = String.valueOf(a);  //28 text
+        var whole = Integer.parseInt(b2);  //29 whole
+        var size = Math.abs(a);  //30 size
+        var top = Math.max(a, 2);  //31 top
+        var scaled = a * c;  //32 scaled
+        var rest = a % 2;  //33 rest
+        var minus = -a;  //34 minus
+        var cut = b.substring(0, 1);  //35 cut
+        var held = g.v;  //36 held
+        var chained = new Box(3).get();  //37 chained
+        var count = b.length();  //38 count
+        var where = b.indexOf("x");  //39 where
+        var same = a == 2;  //40 same
+        var both = d && flip;  //41 both
+        var bumped = c + 1;  //42 bumped
+        var mixed = b + a;  //43 mixed
+        var nums = new int[] {1, 2};  //44 nums
+        var list = new ArrayList<Integer>();  //45 list
+        var table = new HashMap<String, Integer>();  //46 table
+        var sized = new int[2];  //47 sized
+        var wide = (long) a;  //48 wide
+        var mark = 'x';  //49 mark
+        var light = 1.5f;  //50 light
+        var big = 7L;  //51 big
+        var root = Math.sqrt(c);  //52 root
+        var blank = b.isEmpty();  //53 blank
+        var equal = b.equals("x");  //54 equal
+        var builder = new StringBuilder();  //55 builder
+        var real = (double) a;  //56 real
+        var half = a / 2;  //57 half
+        var split = a / 2.0;  //58 split
+        var trimmed = b.trim();  //59 trimmed
+        var boxed = Integer.valueOf(a);  //60 boxed
+        for (var item : nums) {  //80 item
+            show(80, item);
+            break;
+        }
+        for (String word : parts) {  //81 word
+            show(81, word);
+        }
+        for (int at = 0; at < 1; at++) {  //82 at
+            show(82, at);
+        }
+        taking(1, "s");
+        show(21, c0);
+        show(22, up);
+        show(23, parts);
+        show(24, starts);
+        show(25, more);
+        show(26, flip);
+        show(27, pick);
+        show(28, text);
+        show(29, whole);
+        show(30, size);
+        show(31, top);
+        show(32, scaled);
+        show(33, rest);
+        show(34, minus);
+        show(35, cut);
+        show(36, held);
+        show(37, chained);
+        show(38, count);
+        show(39, where);
+        show(40, same);
+        show(41, both);
+        show(42, bumped);
+        show(43, mixed);
+        show(44, nums);
+        show(45, list);
+        show(46, table);
+        show(47, sized);
+        show(48, wide);
+        show(49, mark);
+        show(50, light);
+        show(51, big);
+        show(52, root);
+        show(53, blank);
+        show(54, equal);
+        show(55, builder);
+        show(56, real);
+        show(57, half);
+        show(58, split);
+        show(59, trimmed);
+        show(60, boxed);
+    }
+}
+##### rs: built-in calls, operators, indexing and unpacked names
+struct Boxed {
+    v: i32,
+}
+impl Boxed {
+    fn get(&self) -> i32 {
+        self.v
+    }
+}
+fn show<T>(label: u32, value: &T) {
+    println!("TYPE {label} {}", std::any::type_name::<T>());
+}
+fn taking(given: i32, spare: &str) {  //90 spare
+    show(90, &spare);
+    let inner = given + 1;  //91 inner
+    show(91, &inner);
+}
+fn main() {
+    let a: i32 = 7;
+    let c: f64 = 1.5;
+    let d = true;
+    let e = vec![1, 2];
+    let f = String::from("x");
+    let g = Boxed { v: 3 };
+    let e0 = e[0];  //21? e0
+    let up = f.to_uppercase();  //22 up
+    let starts = f.starts_with("x");  //23 starts
+    let more = a > 1;  //24 more
+    let flip = !d;  //25 flip
+    let pick = if d { a } else { 2 };  //26? pick
+    let text = a.to_string();  //27 text
+    let realv = a as f64;  //28 realv
+    let size = a.abs();  //29 size
+    let top = a.max(2);  //30 top
+    let scaled = a * 2;  //31 scaled
+    let rest = a % 2;  //32 rest
+    let minus = -a;  //33 minus
+    let cut = &f[0..1];  //34 cut
+    let some = &e[0..1];  //35? some
+    let held = g.v;  //36 held
+    let chained = Boxed { v: 3 }.get();  //37 chained
+    let count = e.len();  //38? count
+    let same = a == 2;  //39 same
+    let both = d && flip;  //40 both
+    let bumped = c + 1.0;  //41 bumped
+    let shown = format!("{a}");  //42 shown
+    let bytes = vec![1u8, 2];  //43? bytes
+    let empty = Vec::<i32>::new();  //44 empty
+    let blank = String::new();  //45 blank
+    let pair = (1, true);  //46? pair
+    let fixed = [1, 2];  //47? fixed
+    let maybe = Some(a);  //48 maybe
+    let copied = f.clone();  //49 copied
+    let view = f.as_str();  //50 view
+    let pointed = &g;  //51 pointed
+    let big = 7u64;  //52 big
+    let light = 1.5f32;  //53 light
+    let total = e.iter().sum::<i32>();  //54? total
+    let none = f.is_empty();  //55 none
+    let letters = f.chars().count();  //56? letters
+    let root = c.sqrt();  //57 root
+    let small = a as u8;  //58 small
+    let table = std::collections::HashMap::<String, i32>::new();  //59 table
+    let inside = e.contains(&a);  //60? inside
+    let (left, right) = (1u8, "s");  //82 right
+    show(82, &right);
+    let _ = left;
+    taking(1, "s");
+    show(21, &e0);
+    show(22, &up);
+    show(23, &starts);
+    show(24, &more);
+    show(25, &flip);
+    show(26, &pick);
+    show(27, &text);
+    show(28, &realv);
+    show(29, &size);
+    show(30, &top);
+    show(31, &scaled);
+    show(32, &rest);
+    show(33, &minus);
+    show(34, &cut);
+    show(35, &some);
+    show(36, &held);
+    show(37, &chained);
+    show(38, &count);
+    show(39, &same);
+    show(40, &both);
+    show(41, &bumped);
+    show(42, &shown);
+    show(43, &bytes);
+    show(44, &empty);
+    show(45, &blank);
+    show(46, &pair);
+    show(47, &fixed);
+    show(48, &maybe);
+    show(49, &copied);
+    show(50, &view);
+    show(51, &pointed);
+    show(52, &big);
+    show(53, &light);
+    show(54, &total);
+    show(55, &none);
+    show(56, &letters);
+    show(57, &root);
+    show(58, &small);
+    show(59, &table);
+    show(60, &inside);
+}

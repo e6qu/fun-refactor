@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use tree_sitter::Node;
 
+mod rules;
+
 /// One entry of the parse cache: a file's text and its tree, shared.
 type SharedParse = Rc<(String, Parsed)>;
 
@@ -334,6 +336,9 @@ fn infer(
     if depth >= MAX_CHAIN {
         return None;
     }
+    if let Some(found) = rules::parted(index, sym, parsed.root(), source, depth) {
+        return found;
+    }
     let bound = assigned_value(parsed, sym.language, sym.full_span, sym.name_span)?;
     infer_bound(index, sym, source, bound, depth)
 }
@@ -365,14 +370,15 @@ fn infer_bound(
                     from: None,
                 });
             }
-            let sequence = infer_expression(index, sym, source, node, depth)?;
+            let sequence = infer_expression(index, sym, source, node, depth);
             // A sequence declaring no element type says nothing about the loop
             // variable.
-            let ty = element_type(&sequence.ty)?;
+            let stated = sequence.as_ref().and_then(|found| element_type(&found.ty));
+            let ty = stated.or_else(|| rules::element(index, sym, source, node, depth))?;
             Some(Inferred {
                 ty,
                 basis: Basis::ElementOfIterable,
-                from: sequence.from,
+                from: sequence.and_then(|found| found.from),
             })
         }
     }
@@ -530,7 +536,8 @@ fn infer_expression(
     depth: usize,
 ) -> Option<Inferred> {
     infer_written(index, from, source, node, depth).or_else(|| {
-        let ty = language_rule(index, from, source, node, depth)?;
+        let ty = language_rule(index, from, source, node, depth)
+            .or_else(|| rules::expression(index, from, source, node, depth))?;
         Some(Inferred {
             ty,
             basis: Basis::LanguageRule,
@@ -726,6 +733,7 @@ fn infer_written(
             let divides = Span::from(operator).text(source).trim() == "/";
             let ty = match (language, divides, left.ty.as_str()) {
                 (Language::Python, true, "int" | "bool") => "float".to_string(),
+                (Language::Python, false, "bool") => "int".to_string(),
                 _ => left.ty.clone(),
             };
             (left.ty == right.ty).then_some(Inferred {
@@ -792,7 +800,11 @@ fn infer_written(
             })
         }
         // `payment.amount`, where the record declares what `amount` holds.
-        "attribute" | "member_expression" | "field_expression" | "selector_expression" => {
+        "attribute"
+        | "member_expression"
+        | "field_expression"
+        | "selector_expression"
+        | "field_access" => {
             let field = node
                 .child_by_field_name("attribute")
                 .or_else(|| node.child_by_field_name("property"))
@@ -943,6 +955,15 @@ impl Declared {
 fn literal_type(language: Language, kind: &str, text: &str) -> Option<String> {
     let python = matches!(language, Language::Python);
     let ts = matches!(language, Language::TypeScript | Language::Tsx);
+    if language == Language::Java {
+        let wide = kind.ends_with("integer_literal") && text.ends_with(['l', 'L']);
+        let light = kind.ends_with("floating_point_literal") && text.ends_with(['f', 'F']);
+        match (wide, light) {
+            (true, _) => return Some("long".to_string()),
+            (_, true) => return Some("float".to_string()),
+            _ => {}
+        }
+    }
     if let Some(fixed) = fixed_literal_type(language, kind) {
         return Some(fixed.to_string());
     }

@@ -554,8 +554,8 @@ fn go_derives_the_type_a_short_declaration_gave() {
 fn go_refuses_a_return_whose_type_is_beyond_reach() {
     // An untyped value from outside the workspace derives nothing, and a Go signature
     // takes no shape without one.
-    let src = "package main\n\nimport \"os\"\n\nfunc process() string {\n\t\
-               host := os.Getenv(\"HOST\")\n\tport := os.Getenv(\"PORT\")\n\t\
+    let src = "package main\n\nimport \"example.com/conf\"\n\nfunc process() string {\n\t\
+               host := conf.Read(\"HOST\")\n\tport := conf.Read(\"PORT\")\n\t\
                return host + port\n}\n";
     let (tmp, index) = workspace(&[("a.go", src)]);
     let path = tmp.path().join("a.go");
@@ -564,6 +564,22 @@ fn go_refuses_a_return_whose_type_is_beyond_reach() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("host"), "the blocking name is named: {err}");
+}
+
+#[test]
+fn go_derives_the_type_a_standard_function_returns() {
+    let src = "package main\n\nimport \"os\"\n\nfunc process() string {\n\t\
+               host := os.Getenv(\"HOST\")\n\tport := os.Getenv(\"PORT\")\n\t\
+               return host + port\n}\n";
+    let (tmp, index) = workspace(&[("a.go", src)]);
+    let path = tmp.path().join("a.go");
+
+    let plan = extract::function(&index, &path, lines(src, 6, 7), "readEnv").unwrap();
+    let out = apply(&plan, &path);
+    assert!(
+        out.contains("func readEnv() (string, string)"),
+        "got:\n{out}"
+    );
 }
 
 #[test]

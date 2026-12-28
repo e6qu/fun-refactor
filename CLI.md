@@ -269,6 +269,17 @@ Where the source wrote a type, that is the answer. Where it did not, the
 assignments and call sites settle one. The report says which of the two you are
 reading.
 
+A value follows the language's own rules too, in Python, TypeScript, Go, Java and Rust.
+The rules cover common built-in functions and methods of text, numbers and lists.
+They cover indexing, slicing, comparisons, negation, casts and typed number literals.
+A name unpacked from a pair, an array or a call with two results gets its own part.
+A Go `range` gives the index and the element their types.
+A Python list or dictionary written with items of one type gives that type to its items.
+That holds while the file never adds to it or stores into it.
+
+Some values stay without a type: a Python dictionary and a TypeScript object literal.
+So does a Rust value whose type the compiler works out from later use.
+
 ### `fr implementations`
 
 When several types implement an interface, find the implementations you may need to inspect.
