@@ -421,8 +421,8 @@ impl Place<'_> {
         }
         let path = opener
             .refs
-            .first()
-            .and_then(|reference| self.template.values_path_of(open, reference));
+            .iter()
+            .find_map(|reference| self.template.values_path_of(open, reference));
         let Some(path) = path.filter(|path| !path.is_empty()) else {
             return Vec::new();
         };
