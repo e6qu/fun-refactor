@@ -87,9 +87,8 @@ fn gather<'t>(node: Node<'t>, into: &mut Vec<Node<'t>>) {
 }
 
 fn inner(node: Node<'_>) -> Vec<Node<'_>> {
-    (0..node.named_child_count())
-        .filter_map(|at| node.named_child(at))
-        .collect()
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor).collect()
 }
 
 fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
