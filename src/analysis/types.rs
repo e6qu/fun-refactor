@@ -800,7 +800,11 @@ fn infer_written(
             })
         }
         // `payment.amount`, where the record declares what `amount` holds.
-        "attribute" | "member_expression" | "field_expression" | "selector_expression" => {
+        "attribute"
+        | "member_expression"
+        | "field_expression"
+        | "selector_expression"
+        | "field_access" => {
             let field = node
                 .child_by_field_name("attribute")
                 .or_else(|| node.child_by_field_name("property"))

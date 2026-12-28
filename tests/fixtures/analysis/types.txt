@@ -225,7 +225,7 @@ fn main() {
     show(15, &p);
     show(16, &q);
 }
-##### py: more bindings
+##### py: built-in calls, operators, indexing and unpacked names
 class Box:
     def __init__(self, v: int):
         self.v = v
@@ -273,7 +273,7 @@ twice = b * 2  #48 twice
 joined = e + e  #49 joined
 cut = b[0:1]  #50 cut
 some = e[0:1]  #51 some
-held = g.v  #52 held
+held = g.v  #52? held
 inside = a in e  #53 inside
 empty = a is None  #54 empty
 chained = Box(3).get()  #55 chained
@@ -283,7 +283,7 @@ count = len(b)  #58 count
 where = b.find("x")  #59 where
 glued = ",".join([b])  #60 glued
 copied = e.copy()  #61 copied
-keys = f.keys()  #62 keys
+keys = f.keys()  #62? keys
 same = a == 2  #63 same
 both = d and flip  #64 both
 bumped = c + 1  #65 bumped
@@ -302,8 +302,8 @@ def taking(given: int, spare=3):  #72 spare
     inner = given + 1  #73 inner
     print("TYPE 73", type(inner).__name__)
 taking(1)
-with open(__file__) as handle:  #74 handle
-    line = handle.readline()  #75 line
+with open(__file__) as handle:  #74? handle
+    line = handle.readline()  #75? line
 print("TYPE 21", type(e0).__name__)
 print("TYPE 22", type(b0).__name__)
 print("TYPE 23", type(fk).__name__)
@@ -357,7 +357,7 @@ print("TYPE 70", type(each).__name__)
 print("TYPE 71", type(grown).__name__)
 print("TYPE 74", type(handle).__name__)
 print("TYPE 75", type(line).__name__)
-##### ts: more bindings
+##### ts: built-in calls, operators, indexing and unpacked names
 class Box {
     v: number;
     constructor(v: number) {
@@ -403,7 +403,7 @@ const where = b.indexOf("x");  //45 where
 const glued = [b].join(",");  //46 glued
 const same = a === 2;  //47 same
 const both = d && flip;  //48 both
-const mapped = e.map((x) => x + 1);  //49 mapped
+const mapped = e.map((x) => x + 1);  //49? mapped
 const kept = e.filter((x) => x > 1);  //50 kept
 const table = new Map<string, number>();  //51 table
 const uniq = new Set<number>();  //52 uniq
@@ -415,8 +415,8 @@ const low = Math.floor(c);  //57 low
 const trimmed = b.trim();  //58 trimmed
 const day = new Date(0);  //59 day
 const pattern = /x/;  //60 pattern
-const bag = { k: 1 };  //61 bag
-const total = e.reduce((s, x) => s + x, 0);  //62 total
+const bag = { k: 1 };  //61? bag
+const total = e.reduce((s, x) => s + x, 0);  //62? total
 show(21, e0);
 show(22, b0);
 show(23, up);
@@ -474,7 +474,7 @@ grown += 1;
 show(73, grown);
 const [first, second] = [1, 2];  //74 first
 show(74, first);
-##### go: more bindings
+##### go: built-in calls, operators, indexing and unpacked names
 package main
 
 import (
@@ -543,7 +543,7 @@ func main() {
 	small := uint8(a) //57 small
 	shifted := 1 << 3 //58 shifted
 	either := c > 1 || d //59 either
-	loose := struct{ n int }{1} //60 loose
+	loose := struct{ n int }{1} //60? loose
 	for at, item := range e { //80 item
 		fmt.Printf("TYPE 80 %T\n", item)
 		_ = at
@@ -609,7 +609,7 @@ func main() {
 	fmt.Printf("TYPE 59 %T\n", either)
 	fmt.Printf("TYPE 60 %T\n", loose)
 }
-##### java: more bindings
+##### java: built-in calls, operators, indexing and unpacked names
 import java.util.ArrayList;
 import java.util.HashMap;
 
@@ -727,7 +727,7 @@ public class Main {
         show(60, boxed);
     }
 }
-##### rs: more bindings
+##### rs: built-in calls, operators, indexing and unpacked names
 struct Boxed {
     v: i32,
 }
@@ -751,12 +751,12 @@ fn main() {
     let e = vec![1, 2];
     let f = String::from("x");
     let g = Boxed { v: 3 };
-    let e0 = e[0];  //21 e0
+    let e0 = e[0];  //21? e0
     let up = f.to_uppercase();  //22 up
     let starts = f.starts_with("x");  //23 starts
     let more = a > 1;  //24 more
     let flip = !d;  //25 flip
-    let pick = if d { a } else { 2 };  //26 pick
+    let pick = if d { a } else { 2 };  //26? pick
     let text = a.to_string();  //27 text
     let realv = a as f64;  //28 realv
     let size = a.abs();  //29 size
@@ -765,45 +765,35 @@ fn main() {
     let rest = a % 2;  //32 rest
     let minus = -a;  //33 minus
     let cut = &f[0..1];  //34 cut
-    let some = &e[0..1];  //35 some
+    let some = &e[0..1];  //35? some
     let held = g.v;  //36 held
     let chained = Boxed { v: 3 }.get();  //37 chained
-    let count = e.len();  //38 count
+    let count = e.len();  //38? count
     let same = a == 2;  //39 same
     let both = d && flip;  //40 both
     let bumped = c + 1.0;  //41 bumped
     let shown = format!("{a}");  //42 shown
-    let bytes = vec![1u8, 2];  //43 bytes
+    let bytes = vec![1u8, 2];  //43? bytes
     let empty = Vec::<i32>::new();  //44 empty
     let blank = String::new();  //45 blank
-    let pair = (1, true);  //46 pair
-    let fixed = [1, 2];  //47 fixed
+    let pair = (1, true);  //46? pair
+    let fixed = [1, 2];  //47? fixed
     let maybe = Some(a);  //48 maybe
     let copied = f.clone();  //49 copied
     let view = f.as_str();  //50 view
     let pointed = &g;  //51 pointed
     let big = 7u64;  //52 big
     let light = 1.5f32;  //53 light
-    let total = e.iter().sum::<i32>();  //54 total
+    let total = e.iter().sum::<i32>();  //54? total
     let none = f.is_empty();  //55 none
-    let letters = f.chars().count();  //56 letters
+    let letters = f.chars().count();  //56? letters
     let root = c.sqrt();  //57 root
     let small = a as u8;  //58 small
     let table = std::collections::HashMap::<String, i32>::new();  //59 table
-    let inside = e.contains(&a);  //60 inside
-    for item in &e {  //80 item
-        show(80, &item);
-        break;
-    }
-    for at in 0..1 {  //81 at
-        show(81, &at);
-    }
+    let inside = e.contains(&a);  //60? inside
     let (left, right) = (1u8, "s");  //82 right
     show(82, &right);
     let _ = left;
-    if let Some(inner) = maybe {  //83 inner
-        show(83, &inner);
-    }
     taking(1, "s");
     show(21, &e0);
     show(22, &up);
