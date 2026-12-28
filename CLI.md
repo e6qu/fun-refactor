@@ -390,7 +390,12 @@ Three questions, one command.
 
 - With no flag: environment variables. A manifest or a compose file declares
   one, and this finds every `getenv` that reads it. `--orphaned` lists the ones
-  nothing reads.
+  nothing reads. The search covers Python, TypeScript, Go, Java and Rust. It
+  follows an import under another name, an object held in a variable and a name
+  kept in a constant. TypeScript names unpacked from `process.env` count too. A
+  name the program builds at run time has no read. A chart that writes its
+  variables in a `range` over a map in its values gets one chain per key the
+  values file lists. A loop over any other value gets none.
 - `--files`: the file a path names. The script a CI step runs, the template a
   Terraform resource renders, the file a Markdown link points at. A path either
   exists or it does not, so this edge is exact.

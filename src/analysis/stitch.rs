@@ -125,7 +125,7 @@ fn analyze_with(
     read: &impl Fn(&Path) -> Option<String>,
     available: &impl Fn(&Path) -> bool,
 ) -> Result<Analysis> {
-    let mut declarations = env_declarations(index, read)?;
+    let mut declarations = env_declarations(index, read, available)?;
     declarations.extend(compose_declarations(index, read)?);
     let reads = env_reads(index, read)?;
 
@@ -183,6 +183,7 @@ struct Declaration {
 fn env_declarations(
     index: &Index,
     read: &impl Fn(&Path) -> Option<String>,
+    available: &impl Fn(&Path) -> bool,
 ) -> Result<Vec<Declaration>> {
     let parsers = Parsers::new();
     let mut found = Vec::new();
@@ -218,6 +219,24 @@ fn env_declarations(
             let line = line_index.line_col(name_key.name_span.start, &source).line;
 
             let values = value_keys(&keys, name_key, source.len());
+            if variable.contains("{{") {
+                let conditional_on = describe(&template.conditions_at(name_key.name_span.start));
+                let place = Place {
+                    template: &template,
+                    lines: &line_index,
+                    source: &source,
+                };
+                for (name, values_path) in place.ranged(index, path, name_key, &values, available) {
+                    found.push(Declaration {
+                        name,
+                        file: path.clone(),
+                        line,
+                        values_path,
+                        conditional_on: conditional_on.clone(),
+                    });
+                }
+                continue;
+            }
             if values.is_empty() {
                 // `valueFrom:`, or a variable whose value the manifest does not set.
                 found.push(Declaration {
@@ -347,6 +366,104 @@ fn value_keys<'a>(keys: &[&'a Symbol], name_key: &Symbol, end_of_file: usize) ->
         .collect()
 }
 
+struct Place<'a> {
+    template: &'a helm::Template,
+    lines: &'a LineIndex,
+    source: &'a str,
+}
+
+impl Place<'_> {
+    fn named(&self, key: &Symbol) -> Vec<&str> {
+        let line = self.lines.line_col(key.name_span.start, self.source).line;
+        let Some(whole) = self.lines.line_span(line) else {
+            return Vec::new();
+        };
+        let after = Span::new(key.name_span.end, whole.end.max(key.name_span.end));
+        let mut names = Vec::new();
+        for (_, action) in self.template.actions_in(after) {
+            for reference in &action.refs {
+                if let (helm::RefRoot::Variable(name), true) =
+                    (&reference.root, reference.path.is_empty())
+                {
+                    names.push(name.as_str());
+                }
+            }
+        }
+        names
+    }
+
+    fn ranged(
+        &self,
+        index: &Index,
+        file: &Path,
+        name_key: &Symbol,
+        values: &[&Symbol],
+        available: &impl Fn(&Path) -> bool,
+    ) -> Vec<(String, Option<Vec<String>>)> {
+        let guards = self.template.guards_at(name_key.name_span.start);
+        let Some(guard) = guards
+            .iter()
+            .rev()
+            .find(|guard| guard.kind == helm::RegionKind::Range)
+        else {
+            return Vec::new();
+        };
+        let open = self.template.regions[guard.region].open;
+        let opener = &self.template.actions[open];
+        let helm::ActionKind::Range { variables, .. } = &opener.kind else {
+            return Vec::new();
+        };
+        let [key, value] = variables.as_slice() else {
+            return Vec::new();
+        };
+        if self.named(name_key) != [key.as_str()] {
+            return Vec::new();
+        }
+        let path = opener
+            .refs
+            .first()
+            .and_then(|reference| self.template.values_path_of(open, reference));
+        let Some(path) = path.filter(|path| !path.is_empty()) else {
+            return Vec::new();
+        };
+        let Some(defined) = values_file_defining(index, file, &path, available) else {
+            return Vec::new();
+        };
+        let keys: Vec<&Symbol> = index
+            .files()
+            .filter(|(at, _)| **at == defined)
+            .flat_map(|(_, info)| info.symbols.iter())
+            .filter_map(|id| index.symbol(*id))
+            .filter(|symbol| symbol.kind == SymbolKind::Key)
+            .collect();
+        let supplied = values
+            .iter()
+            .any(|one| self.named(one).contains(&value.as_str()));
+        let mut found = Vec::new();
+        for map in keys.iter().filter(|one| at_path(&keys, one, &path)) {
+            for entry in keys.iter().filter(|one| one.container == Some(map.id)) {
+                let mut whole = path.clone();
+                whole.push(entry.name.clone());
+                found.push((entry.name.clone(), supplied.then_some(whole)));
+            }
+        }
+        found
+    }
+}
+
+fn at_path(keys: &[&Symbol], key: &Symbol, path: &[String]) -> bool {
+    let Some((last, before)) = path.split_last() else {
+        return false;
+    };
+    let parent = keys.iter().find(|one| Some(one.id) == key.container);
+    key.name == *last
+        && match (parent, before.is_empty()) {
+            (None, top) => top,
+            (Some(_), true) => false,
+            (Some(parent), false) => at_path(keys, parent, before),
+        }
+}
+
 /// The `.Values` path a `value:` takes its content from.
 fn templated_values_path(
     template: &helm::Template,
@@ -385,21 +502,8 @@ fn describe(guards: &[helm::Guard]) -> Option<String> {
 fn under_env_list(keys: &[&Symbol], key: &Symbol) -> bool {
     // The extractor qualifies a nested key by its parent, and an `env:` list's entries qualify
     // as `env`.
-    if key.qualifier.as_deref() == Some("env") {
-        return true;
-    }
-    let mut current = key.container;
-    for _ in 0..8 {
-        let Some(id) = current else { return false };
-        let Some(parent) = keys.iter().find(|s| s.id == id) else {
-            return false;
-        };
-        if parent.name == "env" {
-            return true;
-        }
-        current = parent.container;
-    }
-    false
+    let parent = keys.iter().find(|one| Some(one.id) == key.container);
+    key.qualifier.as_deref() == Some("env") || parent.is_some_and(|parent| parent.name == "env")
 }
 
 /// The scalar written after a key's colon.
