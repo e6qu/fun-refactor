@@ -33,8 +33,7 @@ pub(super) fn is_statement(kind: &str) -> bool {
 fn step(run: &Run, after: usize, limit: usize) -> Option<(usize, u64, usize)> {
     let mut hash = fnv(b"step");
     let mut tokens = 0;
-    for at in after + 1..limit.min(run.items.len()) {
-        let item = &run.items[at];
+    for (at, item) in run.items.iter().enumerate().take(limit).skip(after + 1) {
         hash = mix(hash, item.hash);
         tokens += item.tokens;
         if item.statement {
@@ -142,8 +141,8 @@ fn grow(runs: &[Run], start: Grown, out: &mut Vec<Candidate>) {
 pub(super) fn candidates(runs: &[Run]) -> Vec<Candidate> {
     let mut seeds: HashMap<u64, (usize, Vec<Window>)> = HashMap::new();
     for (at, run) in runs.iter().enumerate() {
-        for from in 0..run.items.len() {
-            if !run.items[from].statement {
+        for (from, item) in run.items.iter().enumerate() {
+            if !item.statement {
                 continue;
             }
             if let Some((to, hash, tokens)) = seed(run, from) {
