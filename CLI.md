@@ -382,6 +382,11 @@ that order and leaves out any other `.tfvars` file. A forward trace from an
 entry of a loaded file continues into the variable it sets. A read of one
 attribute of an object follows that attribute alone.
 
+A value passed as a module argument continues into that module's variable and
+out through the outputs that read it. Each `module` block is its own instance:
+the trace leaves a module through the call it entered. A variable's default
+reaches only the calls that pass no argument for it.
+
 In a Helm template the trace follows a value held in a `$variable`. A template
 that reads a whole map depends on every key under it. A line under an `if`,
 `with` or `range` depends on the value the condition reads. With `-f` or
