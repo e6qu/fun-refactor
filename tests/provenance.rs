@@ -210,7 +210,7 @@ fn a_variable_with_a_default_is_still_externally_overridable() {
 
 #[test]
 fn competing_tfvars_files_are_all_reported_with_the_winner_marked() {
-    // Terraform's order: default < terraform.tfvars < *.auto.tfvars.
+    // Terraform's order: default < terraform.tfvars < terraform.tfvars.json < *.auto.tfvars.
     let (_tmp, index) = terraform();
     let env = id_in(&index, "variables.tf", "env");
     let result = provenance(&index, env, 5).unwrap();
@@ -239,7 +239,7 @@ fn competing_tfvars_files_are_all_reported_with_the_winner_marked() {
 
     let winner = competition.winner().expect("a winner");
     assert!(winner.hop.text.contains("prod"), "{}", winner.hop.text);
-    assert_eq!(winner.precedence.rank, 3);
+    assert_eq!(winner.precedence.rank, 4);
 
     let losers = competition.losers();
     assert_eq!(losers.len(), 1);
