@@ -612,6 +612,8 @@ struct Ctx<'a> {
     out: Provenance,
     /// Symbols already expanded, so cyclic configuration terminates.
     seen: HashSet<SymbolId>,
+    entered: Vec<Instance>,
+    seen_within: HashSet<(SymbolId, Vec<Instance>)>,
     /// Named Helm templates already followed, so a `define` that includes itself
     /// (directly or through another) terminates.
     included: HashSet<String>,
@@ -640,6 +642,8 @@ impl<'a> Ctx<'a> {
                 stops: Vec::new(),
             },
             seen: HashSet::new(),
+            entered: Vec::new(),
+            seen_within: HashSet::new(),
             included: HashSet::new(),
             sources: HashMap::new(),
             inputs,
@@ -752,6 +756,8 @@ enum HclRole {
 
 /// A `module` block instantiating some module, and the argument it passes for one
 /// of that module's input variables.
+type Instance = (PathBuf, String);
+
 struct ModuleCall {
     file: PathBuf,
     alias: String,
@@ -795,7 +801,7 @@ impl Ctx<'_> {
         if self.over_depth(depth) {
             return Ok(());
         }
-        if !self.seen.insert(sym.id) {
+        if !self.hcl_first_visit(sym.id) {
             return Ok(());
         }
         let source = self.source(&sym.file)?;
@@ -844,6 +850,11 @@ impl Ctx<'_> {
         }
     }
 
+    fn hcl_first_visit(&mut self, id: SymbolId) -> bool {
+        self.seen.insert(id);
+        self.seen_within.insert((id, self.entered.clone()))
+    }
+
     /// An input variable's value comes from outside the module.
     fn hcl_variable_sources(
         &mut self,
@@ -866,9 +877,15 @@ impl Ctx<'_> {
 
         // A module called by another module takes its inputs from the `module` block's
         // arguments alone.
-        let callers = self.hcl_module_arguments(sym)?;
+        let mut callers = self.hcl_module_arguments(sym)?;
         if !callers.is_empty() {
-            return self.hcl_child_module_sources(sym, sources, callers, depth);
+            let entered = self.entered.pop();
+            if let Some((file, alias)) = &entered {
+                callers.retain(|call| &call.file == file && &call.alias == alias);
+            }
+            let done = self.hcl_child_module_sources(sym, sources, callers, depth);
+            self.entered.extend(entered);
+            return done;
         }
 
         sources.extend(self.hcl_file_sources(&sym.file, &sym.name)?);
@@ -1379,7 +1396,11 @@ impl Ctx<'_> {
         match targets.first() {
             Some(id) => {
                 let target = self.index.symbol(*id).expect("output exists");
-                self.hcl_backward(target, EdgeKind::ModuleOutput, depth + 1)
+                self.entered
+                    .push((file.to_path_buf(), reference.name.clone()));
+                let done = self.hcl_backward(target, EdgeKind::ModuleOutput, depth + 1);
+                self.entered.pop();
+                done
             }
             None => {
                 self.stop(
@@ -1405,7 +1426,7 @@ impl Ctx<'_> {
         if self.over_depth(depth) {
             return Ok(());
         }
-        if !self.seen.insert(sym.id) {
+        if !self.hcl_first_visit(sym.id) {
             return Ok(());
         }
         let source = self.source(&sym.file)?;
@@ -1432,8 +1453,10 @@ impl Ctx<'_> {
             HclRole::InputVariable => "var",
             HclRole::Local => "local",
             HclRole::Output => {
-                self.hcl_output_consumers(sym, depth)?;
-                return Ok(());
+                let entered = self.entered.pop();
+                let done = self.hcl_output_consumers(sym, depth, within, entered.as_ref());
+                self.entered.extend(entered);
+                return done;
             }
             _ => {
                 self.stop(
@@ -1444,6 +1467,43 @@ impl Ctx<'_> {
             }
         };
 
+        let fallback = hcl_value_span(&source, sym, role)?.is_some();
+        if role == HclRole::InputVariable && fallback && self.entered.is_empty() {
+            let callers = self.hcl_module_arguments(sym)?;
+            let calls = callers.len();
+            let unset = callers.into_iter().filter(|call| call.argument.is_none());
+            let unset: Vec<Instance> = unset.map(|call| (call.file, call.alias)).collect();
+            if calls > 0 && unset.is_empty() {
+                self.stop(
+                    depth,
+                    StopReason::Origin(format!(
+                        "every call of this module passes {}, so this default reaches nothing",
+                        sym.name
+                    )),
+                );
+                return Ok(());
+            }
+            for instance in unset {
+                self.entered.push(instance);
+                let done = self.hcl_readers(sym, namespace, &address, depth, within);
+                self.entered.pop();
+                done?;
+            }
+            if calls > 0 {
+                return Ok(());
+            }
+        }
+        self.hcl_readers(sym, namespace, &address, depth, within)
+    }
+
+    fn hcl_readers(
+        &mut self,
+        sym: &Symbol,
+        namespace: &str,
+        address: &str,
+        depth: usize,
+        within: &[String],
+    ) -> Result<()> {
         let dir = sym.file.parent().map(Path::to_path_buf);
         let uses: Vec<(PathBuf, Span)> = self
             .index
@@ -1473,6 +1533,51 @@ impl Ctx<'_> {
                 depth,
                 StopReason::Origin(format!("{address} is read nowhere in this module")),
             );
+        }
+        Ok(())
+    }
+
+    fn hcl_into_module(
+        &mut self,
+        call: &Symbol,
+        span: Span,
+        depth: usize,
+        rest: &[String],
+    ) -> Result<()> {
+        let source = self.source(&call.file)?;
+        let Some((name, value)) = argument_holding(&source, call.full_span, span)? else {
+            return Ok(());
+        };
+        let imports = self.index.file(&call.file).map(|info| info.imports.iter());
+        let Some(dir) = imports
+            .into_iter()
+            .flatten()
+            .find(|import| import.alias.as_deref() == Some(call.name.as_str()))
+            .and_then(|import| Some(call.file.parent()?.join(&import.path)))
+            .map(crate::vfs::normalise)
+        else {
+            return Ok(());
+        };
+        let named: Vec<SymbolId> = self
+            .index
+            .symbols
+            .iter()
+            .filter(|s| s.language == Language::Hcl && s.name == name)
+            .filter(|s| s.file.parent() == Some(dir.as_path()))
+            .map(|s| s.id)
+            .collect();
+        let mut keys = hcl_keys_around(&source, span, value)?;
+        keys.extend(rest.iter().cloned());
+        for id in named {
+            let variable = self.index.symbol(id).expect("symbol exists");
+            let text = self.source(&variable.file)?;
+            if hcl_role(variable, &text) != HclRole::InputVariable {
+                continue;
+            }
+            self.entered.push((call.file.clone(), call.name.clone()));
+            let done = self.hcl_forward(variable, EdgeKind::Substitution, depth, &keys);
+            self.entered.pop();
+            done?;
         }
         Ok(())
     }
@@ -1510,8 +1615,14 @@ impl Ctx<'_> {
         if let Some(id) = container {
             let symbol = self.index.symbol(id).expect("container exists");
             let source = self.source(&symbol.file)?;
-            if matches!(hcl_role(symbol, &source), HclRole::Local | HclRole::Output) {
-                let mut within = hcl_keys_around(&source, span, symbol.full_span)?;
+            let role = hcl_role(symbol, &source);
+            if role == HclRole::Module {
+                return self.hcl_into_module(symbol, span, depth + 1, rest);
+            }
+            if matches!(role, HclRole::Local | HclRole::Output) {
+                let value = hcl_value_span(&source, symbol, role)?;
+                let bounds = value.unwrap_or(symbol.full_span);
+                let mut within = hcl_keys_around(&source, span, bounds)?;
                 within.extend(rest.iter().cloned());
                 self.hcl_forward(symbol, EdgeKind::Substitution, depth + 1, &within)?;
             }
@@ -1520,7 +1631,13 @@ impl Ctx<'_> {
     }
 
     /// An output is consumed by the calling module as `module.<alias>.<output>`.
-    fn hcl_output_consumers(&mut self, sym: &Symbol, depth: usize) -> Result<()> {
+    fn hcl_output_consumers(
+        &mut self,
+        sym: &Symbol,
+        depth: usize,
+        within: &[String],
+        entered: Option<&Instance>,
+    ) -> Result<()> {
         let Some(dir) = sym.file.parent().map(Path::to_path_buf) else {
             return Ok(());
         };
@@ -1541,6 +1658,7 @@ impl Ctx<'_> {
                     }
                 })
             })
+            .filter(|caller| entered.is_none_or(|instance| instance == caller))
             .collect();
 
         if callers.is_empty() {
@@ -1564,7 +1682,7 @@ impl Ctx<'_> {
                 .filter(|r| r.name == sym.name && r.kind == ReferenceKind::Field)
                 .filter(|r| {
                     // `module.<alias>.<name>`, the segment before ours is the alias.
-                    namespace_before(&text, r.span).as_deref() == Some(alias.as_str())
+                    instance_before(&text, r.span).as_deref() == Some(alias.as_str())
                 })
                 .map(|r| r.span)
                 .collect();
@@ -1579,7 +1697,12 @@ impl Ctx<'_> {
                 );
             }
             for span in uses {
-                self.hcl_use_site(&caller, span, depth + 1, &[])?;
+                let read = attributes_after(&text, span);
+                if within.iter().zip(&read).any(|(held, asked)| held != asked) {
+                    continue;
+                }
+                let rest = within.get(read.len()..).unwrap_or_default();
+                self.hcl_use_site(&caller, span, depth + 1, rest)?;
             }
         }
         Ok(())
@@ -1679,6 +1802,40 @@ fn hcl_keys_around(source: &str, span: Span, within: Span) -> Result<Vec<String>
     }
     keys.reverse();
     Ok(keys)
+}
+
+fn instance_before(source: &str, span: Span) -> Option<String> {
+    let mut end = span.start.checked_sub(1)?;
+    while source[..end].ends_with(']') {
+        end = source[..end].rfind('[')?;
+    }
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    let start = source[..end]
+        .rfind(|c: char| !word(c))
+        .map_or(0, |at| at + 1);
+    let named = source[..start].ends_with("module.") && start < end;
+    named.then(|| source[start..end].to_string())
+}
+
+fn argument_holding(source: &str, block: Span, span: Span) -> Result<Option<(String, Span)>> {
+    let parsed = Parsers::new().parse(Language::Hcl, source)?;
+    let node = parsed
+        .root()
+        .descendant_for_byte_range(block.start, block.end);
+    let Some(body) = node.and_then(|node| child_of_kind(node, "body")) else {
+        return Ok(None);
+    };
+    let mut cursor = body.walk();
+    for child in body.named_children(&mut cursor) {
+        let key = child_of_kind(child, "identifier");
+        let value = child_of_kind(child, "expression").map(Span::from);
+        if let (Some(key), Some(value)) = (key, value) {
+            if child.kind() == "attribute" && value.contains(span) {
+                return Ok(Some((Span::from(key).text(source).to_string(), value)));
+            }
+        }
+    }
+    Ok(None)
 }
 
 fn attributes_after(source: &str, span: Span) -> Vec<String> {
