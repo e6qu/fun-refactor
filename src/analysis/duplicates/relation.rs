@@ -152,14 +152,37 @@ pub(super) fn between(
                 let own =
                     ours_called.as_ref() == Some(&from) && theirs_called.as_ref() == Some(&to);
                 if renamed && !own && leaves_its_copy(index, other, *kept) {
+                    eprintln!(
+                        "DIAG leaves {:?} {:?} refs {:?}",
+                        text(other, b),
+                        index.symbol(*kept),
+                        index
+                            .references_to(*kept)
+                            .iter()
+                            .map(|r| r.span)
+                            .collect::<Vec<_>>()
+                    );
                     return Relation::Shape;
                 }
             }
             (Bound::Outside(_), Bound::Outside(_)) if !renamed => {}
-            _ => return Relation::Shape,
+            _ => {
+                eprintln!(
+                    "DIAG mismatch {:?} {:?} {:?} {:?}",
+                    text(first, a),
+                    text(other, b),
+                    matches!(from, Bound::Within(_)),
+                    matches!(to, Bound::Within(_))
+                );
+                return Relation::Shape;
+            }
         }
         let agreed = forward.entry(from.clone()).or_insert_with(|| to.clone()) == &to;
+        if !agreed {
+            eprintln!("DIAG forward {:?} {:?}", text(first, a), text(other, b));
+        }
         if !agreed || backward.entry(to).or_insert_with(|| from.clone()) != &from {
+            eprintln!("DIAG bijection {:?} {:?}", text(first, a), text(other, b));
             return Relation::Shape;
         }
     }
