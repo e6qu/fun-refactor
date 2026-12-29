@@ -931,11 +931,7 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    fn hcl_file_sources(
-        &mut self,
-        beside: &Path,
-        name: &str,
-    ) -> Result<Vec<(u32, String, PathBuf, Span, String)>> {
+    fn hcl_file_sources(&mut self, beside: &Path, name: &str) -> Result<Vec<FileSource>> {
         let dir = beside.parent().map(Path::to_path_buf);
         let files: Vec<PathBuf> = self
             .index
@@ -1623,6 +1619,8 @@ fn block_attribute<'t>(block: Node<'t>, source: &str, name: &str) -> Option<Node
     }
     None
 }
+
+type FileSource = (u32, String, PathBuf, Span, String);
 
 fn tfvars_rank(name: &str) -> Option<(u32, String)> {
     let auto = name.ends_with(".auto.tfvars") || name.ends_with(".auto.tfvars.json");
