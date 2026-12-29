@@ -4,6 +4,14 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.123.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.122.0...fun-refactor-v0.123.0) (2026-12-29)
+
+
+### Features
+
+* follow imports, held objects and constants to environment reads ([#716](https://github.com/e6qu/fun-refactor/issues/716)) ([158e860](https://github.com/e6qu/fun-refactor/commit/158e8608707e4b76a9dc950134e7f097116cd868))
+* trace tfvars files, object attributes, template variables, whole maps and conditions ([#718](https://github.com/e6qu/fun-refactor/issues/718)) ([932e2b8](https://github.com/e6qu/fun-refactor/commit/932e2b89025f873e66cb4b559c9887dcd6c96667))
+
 ## [0.122.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.121.0...fun-refactor-v0.122.0) (2026-12-28)
 
 
