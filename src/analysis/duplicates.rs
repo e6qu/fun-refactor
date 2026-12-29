@@ -10,6 +10,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
+mod relation;
+mod runs;
+
+pub use relation::Relation;
+
 /// One occurrence of duplicated code.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Clone {
@@ -21,6 +26,8 @@ pub struct Clone {
     /// The columns to go with them, so this is a range `fr extract` accepts.
     pub start_col: usize,
     pub end_col: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// A set of places that all say the same thing.
@@ -29,6 +36,7 @@ pub struct CloneClass {
     pub language: Language,
     /// Tokens in each instance, the size of the duplication.
     pub tokens: usize,
+    pub relation: Relation,
     /// Every occurrence, in scan order.
     pub instances: Vec<Clone>,
 }
@@ -93,15 +101,19 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
-    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut found = Found::default();
+    let mut trees = Vec::new();
     for (i, (_, language, source)) in files.iter().enumerate() {
-        let Ok(parsed) = parsers.parse(*language, source) else {
-            // A file that does not parse has no reliable structure to compare.
-            continue;
-        };
-        let floor = options.floor_for(*language);
-        collect(parsed.root(), source, i, options, floor, &mut candidates);
+        let parsed = parsers.parse(*language, source).ok();
+        if let Some(parsed) = &parsed {
+            let floor = options.floor_for(*language);
+            found.sequences = language.class() == crate::lang::LanguageClass::Imperative;
+            collect(parsed.root(), source, i, options, floor, &mut found);
+        }
+        trees.push(parsed);
     }
+    let mut candidates = found.candidates;
+    candidates.extend(runs::candidates(&found.runs));
 
     // Group by hash.
     let mut by_hash: HashMap<u64, Vec<usize>> = HashMap::new();
@@ -125,6 +137,7 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
     });
 
     // Only maximal clones.
+    let mut known = relation::Known::new();
     let mut covered: Vec<Vec<Span>> = vec![Vec::new(); files.len()];
     let mut classes = Vec::new();
 
@@ -157,6 +170,7 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
         let mut class = CloneClass {
             language: files[first.file_index].1,
             tokens: first.tokens,
+            relation: related(index, &files, &trees, &candidates, &instances, &mut known),
             instances: Vec::new(),
         };
         for m in instances {
@@ -174,6 +188,7 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
                 end_line: to.line,
                 start_col: from.col,
                 end_col: to.col + 1,
+                name: relation::own(index, path, candidate.span).map(|own| own.name.clone()),
             });
         }
         class.instances.sort_by(|a, b| {
@@ -194,6 +209,43 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
     Ok(classes)
 }
 
+#[derive(Default)]
+struct Found {
+    candidates: Vec<Candidate>,
+    runs: Vec<runs::Run>,
+    sequences: bool,
+}
+
+fn related(
+    index: &Index,
+    files: &[(PathBuf, Language, String)],
+    trees: &[Option<crate::parse::Parsed>],
+    candidates: &[Candidate],
+    instances: &[usize],
+    known: &mut relation::Known,
+) -> Relation {
+    let place = |at: &usize| {
+        let candidate = &candidates[*at];
+        let (file, _, source) = &files[candidate.file_index];
+        let root = trees[candidate.file_index].as_ref()?.root();
+        Some(relation::Place {
+            file,
+            source,
+            root,
+            span: candidate.span,
+            own: relation::own(index, file, candidate.span).map(|own| own.id),
+        })
+    };
+    let places: Option<Vec<relation::Place<'_>>> = instances.iter().map(place).collect();
+    let Some((first, others)) = places.as_deref().and_then(|places| places.split_first()) else {
+        return Relation::Shape;
+    };
+    let relations = others
+        .iter()
+        .map(|other| relation::between(index, known, first, other));
+    relations.max().unwrap_or(Relation::Identical)
+}
+
 fn overlaps(a: Span, b: Span) -> bool {
     a.start < b.end && b.start < a.end
 }
@@ -205,7 +257,7 @@ fn collect(
     file_index: usize,
     options: &Options,
     floor: usize,
-    out: &mut Vec<Candidate>,
+    found: &mut Found,
 ) {
     // (node, depth, whether its children have been processed)
     let mut stack: Vec<(Node<'_>, usize, bool)> = vec![(root, 0, false)];
@@ -246,8 +298,27 @@ fn collect(
         };
         hashes.insert(node.id(), (hash, tokens));
 
+        let stated = |child: &&Node| child.is_named() && runs::is_statement(child.kind());
+        if found.sequences && tokens >= floor && children.iter().filter(stated).count() > 1 {
+            let items = children.iter().map(|child| {
+                let (hash, tokens) = hashes[&child.id()];
+                runs::Item {
+                    hash,
+                    tokens,
+                    span: Span::from(*child),
+                    statement: stated(&child),
+                }
+            });
+            found.runs.push(runs::Run {
+                file_index,
+                depth,
+                floor,
+                items: items.collect(),
+            });
+        }
+
         if tokens >= floor && node.is_named() {
-            out.push(Candidate {
+            found.candidates.push(Candidate {
                 hash,
                 file_index,
                 span: Span::from(node),

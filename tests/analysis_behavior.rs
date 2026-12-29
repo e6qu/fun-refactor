@@ -608,6 +608,20 @@ fn flow_reaches_every_value_the_source_changes() {
     );
 }
 
+fn renamed(text: &str, from: &str, to: &str) -> String {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(from) {
+        let end = at + from.len();
+        let whole = !rest[..at].ends_with(word) && !rest[end..].starts_with(word);
+        out.push_str(&rest[..at]);
+        out.push_str(if whole { to } else { from });
+        rest = &rest[end..];
+    }
+    out + rest
+}
+
 fn wrong_copies(entry: &str) -> Vec<String> {
     let (title, source) = entry.split_once('\n').unwrap();
     let mut title = title.split(" | ");
@@ -649,22 +663,35 @@ fn wrong_copies(entry: &str) -> Vec<String> {
             ));
         }
     }
-    for class in &copies {
-        let bytes = |instance: &Value, end: &str| instance["span"][end].as_u64().unwrap() as usize;
-        let spans: Vec<(usize, usize)> = class["instances"]
+    let bytes = |instance: &Value, end: &str| instance["span"][end].as_u64().unwrap() as usize;
+    let piece = |instance: &Value| &source[bytes(instance, "start")..bytes(instance, "end")];
+    for (class, exact) in copies
+        .iter()
+        .map(|class| (class, true))
+        .chain(shapes.iter().map(|class| (class, false)))
+    {
+        let relation = class["relation"].as_str().unwrap();
+        if exact && relation != "identical" {
+            failures.push(format!("{name}: the report calls an exact copy {relation}"));
+        }
+        let (first, others) = class["instances"]
             .as_array()
             .unwrap()
-            .iter()
-            .map(|instance| (bytes(instance, "start"), bytes(instance, "end")))
-            .collect();
-        let (first, others) = spans.split_first().unwrap();
+            .split_first()
+            .unwrap();
         for other in others {
+            let stand_in = match (first["name"].as_str(), other["name"].as_str()) {
+                (Some(ours), Some(theirs)) => renamed(piece(first), ours, theirs),
+                _ => piece(first).to_owned(),
+            };
             let mut text = source.to_owned();
-            text.replace_range(other.0..other.1, &source[first.0..first.1]);
+            text.replace_range(bytes(other, "start")..bytes(other, "end"), &stand_in);
             let (after, _dir) = printed_by(&text);
-            if after.as_ref() != Ok(&printed) {
+            let same = after.as_ref() == Ok(&printed);
+            if same != (relation != "shape") {
                 failures.push(format!(
-                    "{name}: an exact copy cannot stand in for its twin\n{text}\n{after:?}"
+                    "{name}: the report calls the copies {relation}, and the first {} for its twin\n{text}\n{after:?}",
+                    if same { "can stand in" } else { "cannot stand in" },
                 ));
             }
         }
