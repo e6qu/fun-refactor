@@ -1,0 +1,4286 @@
+{
+  "assignment_control": {
+    "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+    "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+    "evaluation": "Evaluate the RHS once before writing targets.",
+    "implicit_exceptions": false,
+    "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+    "schema": "fr-scalar-assignment"
+  },
+  "assumptions": [
+    "Scalar values, bounded shared collections and standard built-ins; no monkey patching or implicit flows.",
+    "branch feasibility unchecked",
+    "external rules are caller-supplied contracts.",
+    "Error paths follow inputs.completion_control; caught-error names preserve origins. Other implicit errors, custom classes and resource effects remain unchecked.",
+    "finite origin sets; joins lose branch correlation; traces are derivations, not executable paths.",
+    "Selected standard-library models assume standard CPython imports and operations on scalars, bounded dictionaries and immutable dates; standard-library implementation source is outside this check."
+  ],
+  "budget": {
+    "call_depth": 8,
+    "response_bytes": 1048576,
+    "steps": 4096,
+    "used": 77
+  },
+  "call_binding": {
+    "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+    "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+    "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+    "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+    "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+    "implicit_exceptions": false,
+    "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+    "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+    "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+    "schema": "fr-call-binding",
+    "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+  },
+  "claim": "possible-value-propagation",
+  "complete": true,
+  "completion": {
+    "may_raise": true,
+    "normal_return": true
+  },
+  "context": "html",
+  "context_basis": "frcb1:b026ae5f44fdfda802c01678dc6b987e2f93c216edf64e02559e6e1b62cebea5",
+  "control_flow": {
+    "boltons/mathutils.py::clamp": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "raise",
+          "to": 1
+        },
+        {
+          "from": 4,
+          "rule": "true",
+          "to": 3
+        },
+        {
+          "from": 4,
+          "rule": "false",
+          "to": 2
+        },
+        {
+          "from": 5,
+          "rule": "next",
+          "to": 4
+        },
+        {
+          "from": 6,
+          "rule": "entry",
+          "to": 5
+        }
+      ],
+      "entry": 6,
+      "exceptional_exit": 1,
+      "function": "boltons/mathutils.py::clamp",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+              "id": "fro1:3a54cf926832dfed747602f2322ece17b540eab09aae8506b20308e7a194c920",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 37,
+                    "line": 69
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 69
+                  }
+                },
+                "span": {
+                  "end": 2536,
+                  "start": 2504
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "raise",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+              "id": "fro1:ac109dabee86cc8daadd37daa1335aa8bdcac293371e4bc99a89d6ae78c51e43",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 43,
+                    "line": 68
+                  },
+                  "start": {
+                    "col": 9,
+                    "line": 67
+                  }
+                },
+                "span": {
+                  "end": 2499,
+                  "start": 2392
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 4,
+          "operation": "condition",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+              "id": "fro1:b2a79e51498de8e37d184c98fa68e31e88a20a7fcd50dd9c8db22817c74bc528",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 21,
+                    "line": 66
+                  },
+                  "start": {
+                    "col": 8,
+                    "line": 66
+                  }
+                },
+                "span": {
+                  "end": 2382,
+                  "start": 2369
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 5,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+              "id": "fro1:70d42a6fd8cb3b3b6f6bf1d6a099a4118cb596d4e8cfb0f60779e9a59e8632d5",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 8,
+                    "line": 65
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 41
+                  }
+                },
+                "span": {
+                  "end": 2361,
+                  "start": 1751
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 6,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+              "id": "fro1:be68afb3ee42cc44002e099930d1790b60496132e765de86785bf2171b7d3157",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 37,
+                    "line": 69
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 2536,
+                  "start": 1692
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    },
+    "moved_question/adapter.py::renamed_entry": {
+      "claim": "syntactic control flow; branch feasibility unchecked",
+      "edges": [
+        {
+          "from": 2,
+          "rule": "return",
+          "to": 0
+        },
+        {
+          "from": 3,
+          "rule": "next",
+          "to": 2
+        },
+        {
+          "from": 4,
+          "rule": "next",
+          "to": 3
+        },
+        {
+          "from": 5,
+          "rule": "entry",
+          "to": 4
+        }
+      ],
+      "entry": 5,
+      "exceptional_exit": 1,
+      "function": "moved_question/adapter.py::renamed_entry",
+      "nodes": [
+        {
+          "id": 0,
+          "operation": "exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 1,
+          "operation": "exceptional-exit",
+          "origins": {
+            "reason": "synthetic function exit",
+            "status": "absent"
+          }
+        },
+        {
+          "id": 2,
+          "operation": "return",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+              "id": "fro1:f0e6b5a19d3853e0aa6d883f5f3edf05053a2d7bd16868b98d1024680525a75d",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 45,
+                    "line": 6
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 6
+                  }
+                },
+                "span": {
+                  "end": 150,
+                  "start": 110
+                }
+              },
+              "path": "moved_question/adapter.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 3,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+              "id": "fro1:53d1c5c1dac029d42ef2476ca987e59e5e8090ff52f573765807a5f6aa8badf7",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 14,
+                    "line": 5
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 5
+                  }
+                },
+                "span": {
+                  "end": 105,
+                  "start": 96
+                }
+              },
+              "path": "moved_question/adapter.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 4,
+          "operation": "statement",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+              "id": "fro1:52e500c96eda0e47dc5e94f33a53946ff5e1468badedeab4705fa642110e1de3",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 25,
+                    "line": 4
+                  },
+                  "start": {
+                    "col": 5,
+                    "line": 4
+                  }
+                },
+                "span": {
+                  "end": 91,
+                  "start": 71
+                }
+              },
+              "path": "moved_question/adapter.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        },
+        {
+          "id": 5,
+          "operation": "entry",
+          "origins": {
+            "occurrence": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+              "id": "fro1:3a66eb8be7dbe25b7da53d6a18fe293b95a33738dbf09cff09de0ca4c386dedb",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 45,
+                    "line": 6
+                  },
+                  "start": {
+                    "col": 1,
+                    "line": 3
+                  }
+                },
+                "span": {
+                  "end": 150,
+                  "start": 46
+                }
+              },
+              "path": "moved_question/adapter.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "control-flow"
+            },
+            "status": "exact"
+          }
+        }
+      ],
+      "normal_exit": 0
+    }
+  },
+  "coverage": {
+    "architecture": "not inferred",
+    "files_by_gap": {},
+    "hierarchy": "directories and lexical spans",
+    "indexed_files": 71,
+    "manifests": {
+      "discovered": 1,
+      "ecosystems": 4,
+      "gaps": 0,
+      "parsed": 1,
+      "scope": "selected scan root"
+    },
+    "max_file_bytes": 4194304,
+    "respect_ignore": true,
+    "skipped_files": 0,
+    "skipped_symlinks": 0,
+    "unresolved_references": 6561,
+    "unsupported_files": 38
+  },
+  "cutoffs": [],
+  "effect_limits": [
+    {
+      "kind": "implicit-exception",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:a39917792a51d263d8cc9829f54fa04e7b16fccec556967e92836b98b2abaf4c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 42,
+              "line": 68
+            },
+            "start": {
+              "col": 26,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2498,
+            "start": 2409
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "unchecked-effect"
+      },
+      "reason": "The scalar model follows values through this operation; it does not establish that arithmetic finishes without an exception."
+    }
+  ],
+  "events": [
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:dcb5b548bdc50f26ceb76502d3487fffae714874a10050a503270a16cbe08025",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 46
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:bb5b66e9bbb45634af9fde23e73e61451a798cf33409d36149ad57e399f8dc94",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:22098dbe7c567ebf6093e44d88b527a3e3b7e80f44b4eb2f334252f834a6aabe",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 13,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 79
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:905fa6937295b82d01b0c5ee8eb553fd4d91c24e6993772f46109fe14a5c8c83",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 76,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:9bcab3e5ab64b9b16771597bf6e8047bd6a4dfb75f97da0550625bccb6d5a98b",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:916828b4c1c7bc4109a1944af727e01bdf264c3e224c3b65a179fb3abe70f7d3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 13,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 104
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:84c97a9a657335982a06cc5057fba20ca6cd144086aa3b662382e0c2404ec823",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:0981ef303bcf2939daf600d1f27c6536022df5e2a9db70613718d36f97816f26",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 5,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 110
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:fd388464e09f36bc747a20d1ce5484d91d250bf486faf5c567af37b97274d9b8",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 12,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 117
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:f1c381b7d02d2b83f10299afc4945c16d6ab106c33cc8b9bd3b4f417dba9bedf",
+        "location": {
+          "range": {
+            "end": {
+              "col": 44,
+              "line": 6
+            },
+            "start": {
+              "col": 25,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 149,
+            "start": 130
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:41864a94b1ee8475693fa9128b4d450de0fd0aa6508417d59d781dcb5a32de2e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 36,
+              "line": 6
+            },
+            "start": {
+              "col": 31,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 141,
+            "start": 136
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:210015f29e2016a87f2c37617a6e0364a74eb279868ffdeb15e3eebfbfb48067",
+        "location": {
+          "range": {
+            "end": {
+              "col": 39,
+              "line": 6
+            },
+            "start": {
+              "col": 38,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 144,
+            "start": 143
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:e1c1f27e8653195030642a74f704bac86ca81c16b12b9a27e7585d4045905c9f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 6
+            },
+            "start": {
+              "col": 41,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 148,
+            "start": 146
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        6
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:69494e7a67437155dae2598ff5db6fd64be5e46e0e8dc56432b78129d0f589a5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 1,
+              "line": 40
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 1692
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:b5361c4e81d01cdf994d46c79e944d2919e0238563b1c4a4f7ec5be353a065ca",
+        "location": {
+          "range": {
+            "end": {
+              "col": 8,
+              "line": 65
+            },
+            "start": {
+              "col": 5,
+              "line": 41
+            }
+          },
+          "span": {
+            "end": 2361,
+            "start": 1751
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:629077a6182968edf075a981df00f7704f2816c77741eaa717bc27a735a2ff6d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 8,
+              "line": 65
+            },
+            "start": {
+              "col": 5,
+              "line": 41
+            }
+          },
+          "span": {
+            "end": 2361,
+            "start": 1751
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:f253a991396ba4a30087810a225573ad4492b291fb9e795ec9f2a485a701379e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:3f3333dbec94389e1e0db1f33649d535393dc32e691a97e1b176ad29168915c3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:e449587976b5b7527c1bfe7eb9c569bf28331b15e8585bcce43ae473d8fcadfc",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2374,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:c1bc79cc88747d48d4d64c195f2b3fbfacb212712332bee8f7d8d5221ddabf5a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 16,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2377
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:53b126d8692abc1479c5b6f260f90ad069533526e65d61f665ad23dc24bc68d1",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 68
+            },
+            "start": {
+              "col": 9,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2499,
+            "start": 2392
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:93040447aee1d4eb597dc29d0347dfee7ffc06e5f6e3f3b45e664fe1b42228df",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 68
+            },
+            "start": {
+              "col": 15,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2499,
+            "start": 2398
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:adfacd397d67aeb3f4b981ae5a9301f9a3c2852a3a6357f778f7ab7728321771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 42,
+              "line": 68
+            },
+            "start": {
+              "col": 26,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2498,
+            "start": 2409
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:0f1d07003db28992abb5c9e40397a16e04c6b71745d0babc342b818b275e521c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 73,
+              "line": 67
+            },
+            "start": {
+              "col": 26,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2456,
+            "start": 2409
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:380a4284e811e4fc73f88dbe75215bac19b54f88c1bd447e67aec7de9bf4f002",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 68
+            },
+            "start": {
+              "col": 29,
+              "line": 68
+            }
+          },
+          "span": {
+            "end": 2490,
+            "start": 2485
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:30d7b14037e7fcd4afa07ebc850bfa711446bdf6505317999a733075f15f2cee",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 68
+            },
+            "start": {
+              "col": 36,
+              "line": 68
+            }
+          },
+          "span": {
+            "end": 2497,
+            "start": 2492
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:056d5a93e93da1f868d19174ef64cd4eaedfcfd99c903c32081ff4dbf60b768f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 5,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 2504
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:a4c3b4d16805d3b83d1b1ca3a74d5ba98a9b12792016d6c3757e34e155ce4a4e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 12,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 2511
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:23af9273c4d3d0d4b68caf8af578fda31390e889bb87cd9d1d182888a218c70c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 29,
+              "line": 69
+            },
+            "start": {
+              "col": 16,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2528,
+            "start": 2515
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:eb6b5038516e5907a100127ceebe9f02963b569bcd46a9248525509275b1bbad",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 69
+            },
+            "start": {
+              "col": 20,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2520,
+            "start": 2519
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:b60ccc14fc256a1460b5567c7a62b2051402c1274c77bfeda8daa7fa64a75edd",
+        "location": {
+          "range": {
+            "end": {
+              "col": 28,
+              "line": 69
+            },
+            "start": {
+              "col": 23,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2527,
+            "start": 2522
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:8d1bbeae8f83e0b691796da4f1665259e66f679ae3c649cb8f9c3fca02d76361",
+        "location": {
+          "range": {
+            "end": {
+              "col": 36,
+              "line": 69
+            },
+            "start": {
+              "col": 31,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2535,
+            "start": 2530
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:dcb5b548bdc50f26ceb76502d3487fffae714874a10050a503270a16cbe08025",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 46
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:bb5b66e9bbb45634af9fde23e73e61451a798cf33409d36149ad57e399f8dc94",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:22098dbe7c567ebf6093e44d88b527a3e3b7e80f44b4eb2f334252f834a6aabe",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 13,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 79
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:905fa6937295b82d01b0c5ee8eb553fd4d91c24e6993772f46109fe14a5c8c83",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 76,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:9bcab3e5ab64b9b16771597bf6e8047bd6a4dfb75f97da0550625bccb6d5a98b",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:916828b4c1c7bc4109a1944af727e01bdf264c3e224c3b65a179fb3abe70f7d3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 13,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 104
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:84c97a9a657335982a06cc5057fba20ca6cd144086aa3b662382e0c2404ec823",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:0981ef303bcf2939daf600d1f27c6536022df5e2a9db70613718d36f97816f26",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 5,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 110
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:fd388464e09f36bc747a20d1ce5484d91d250bf486faf5c567af37b97274d9b8",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 12,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 117
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:f1c381b7d02d2b83f10299afc4945c16d6ab106c33cc8b9bd3b4f417dba9bedf",
+        "location": {
+          "range": {
+            "end": {
+              "col": 44,
+              "line": 6
+            },
+            "start": {
+              "col": 25,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 149,
+            "start": 130
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:41864a94b1ee8475693fa9128b4d450de0fd0aa6508417d59d781dcb5a32de2e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 36,
+              "line": 6
+            },
+            "start": {
+              "col": 31,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 141,
+            "start": 136
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:210015f29e2016a87f2c37617a6e0364a74eb279868ffdeb15e3eebfbfb48067",
+        "location": {
+          "range": {
+            "end": {
+              "col": 39,
+              "line": 6
+            },
+            "start": {
+              "col": 38,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 144,
+            "start": 143
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:e1c1f27e8653195030642a74f704bac86ca81c16b12b9a27e7585d4045905c9f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 6
+            },
+            "start": {
+              "col": 41,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 148,
+            "start": 146
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        6
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:69494e7a67437155dae2598ff5db6fd64be5e46e0e8dc56432b78129d0f589a5",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 1,
+              "line": 40
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 1692
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:b5361c4e81d01cdf994d46c79e944d2919e0238563b1c4a4f7ec5be353a065ca",
+        "location": {
+          "range": {
+            "end": {
+              "col": 8,
+              "line": 65
+            },
+            "start": {
+              "col": 5,
+              "line": 41
+            }
+          },
+          "span": {
+            "end": 2361,
+            "start": 1751
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        5
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:629077a6182968edf075a981df00f7704f2816c77741eaa717bc27a735a2ff6d",
+        "location": {
+          "range": {
+            "end": {
+              "col": 8,
+              "line": 65
+            },
+            "start": {
+              "col": 5,
+              "line": 41
+            }
+          },
+          "span": {
+            "end": 2361,
+            "start": 1751
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:f253a991396ba4a30087810a225573ad4492b291fb9e795ec9f2a485a701379e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:3f3333dbec94389e1e0db1f33649d535393dc32e691a97e1b176ad29168915c3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:e449587976b5b7527c1bfe7eb9c569bf28331b15e8585bcce43ae473d8fcadfc",
+        "location": {
+          "range": {
+            "end": {
+              "col": 13,
+              "line": 66
+            },
+            "start": {
+              "col": 8,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2374,
+            "start": 2369
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:c1bc79cc88747d48d4d64c195f2b3fbfacb212712332bee8f7d8d5221ddabf5a",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 66
+            },
+            "start": {
+              "col": 16,
+              "line": 66
+            }
+          },
+          "span": {
+            "end": 2382,
+            "start": 2377
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:53b126d8692abc1479c5b6f260f90ad069533526e65d61f665ad23dc24bc68d1",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 68
+            },
+            "start": {
+              "col": 9,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2499,
+            "start": 2392
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:93040447aee1d4eb597dc29d0347dfee7ffc06e5f6e3f3b45e664fe1b42228df",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 68
+            },
+            "start": {
+              "col": 15,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2499,
+            "start": 2398
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:adfacd397d67aeb3f4b981ae5a9301f9a3c2852a3a6357f778f7ab7728321771",
+        "location": {
+          "range": {
+            "end": {
+              "col": 42,
+              "line": 68
+            },
+            "start": {
+              "col": 26,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2498,
+            "start": 2409
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:0f1d07003db28992abb5c9e40397a16e04c6b71745d0babc342b818b275e521c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 73,
+              "line": 67
+            },
+            "start": {
+              "col": 26,
+              "line": 67
+            }
+          },
+          "span": {
+            "end": 2456,
+            "start": 2409
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:380a4284e811e4fc73f88dbe75215bac19b54f88c1bd447e67aec7de9bf4f002",
+        "location": {
+          "range": {
+            "end": {
+              "col": 34,
+              "line": 68
+            },
+            "start": {
+              "col": 29,
+              "line": 68
+            }
+          },
+          "span": {
+            "end": 2490,
+            "start": 2485
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:30d7b14037e7fcd4afa07ebc850bfa711446bdf6505317999a733075f15f2cee",
+        "location": {
+          "range": {
+            "end": {
+              "col": 41,
+              "line": 68
+            },
+            "start": {
+              "col": 36,
+              "line": 68
+            }
+          },
+          "span": {
+            "end": 2497,
+            "start": 2492
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:056d5a93e93da1f868d19174ef64cd4eaedfcfd99c903c32081ff4dbf60b768f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 5,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 2504
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:a4c3b4d16805d3b83d1b1ca3a74d5ba98a9b12792016d6c3757e34e155ce4a4e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 37,
+              "line": 69
+            },
+            "start": {
+              "col": 12,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2536,
+            "start": 2511
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:23af9273c4d3d0d4b68caf8af578fda31390e889bb87cd9d1d182888a218c70c",
+        "location": {
+          "range": {
+            "end": {
+              "col": 29,
+              "line": 69
+            },
+            "start": {
+              "col": 16,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2528,
+            "start": 2515
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:eb6b5038516e5907a100127ceebe9f02963b569bcd46a9248525509275b1bbad",
+        "location": {
+          "range": {
+            "end": {
+              "col": 21,
+              "line": 69
+            },
+            "start": {
+              "col": 20,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2520,
+            "start": 2519
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:b60ccc14fc256a1460b5567c7a62b2051402c1274c77bfeda8daa7fa64a75edd",
+        "location": {
+          "range": {
+            "end": {
+              "col": 28,
+              "line": 69
+            },
+            "start": {
+              "col": 23,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2527,
+            "start": 2522
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "boltons/mathutils.py::clamp",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+        "id": "fro1:8d1bbeae8f83e0b691796da4f1665259e66f679ae3c649cb8f9c3fca02d76361",
+        "location": {
+          "range": {
+            "end": {
+              "col": 36,
+              "line": 69
+            },
+            "start": {
+              "col": 31,
+              "line": 69
+            }
+          },
+          "span": {
+            "end": 2535,
+            "start": 2530
+          }
+        },
+        "path": "boltons/mathutils.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        5
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:dcb5b548bdc50f26ceb76502d3487fffae714874a10050a503270a16cbe08025",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 1,
+              "line": 3
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 46
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:bb5b66e9bbb45634af9fde23e73e61451a798cf33409d36149ad57e399f8dc94",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:22098dbe7c567ebf6093e44d88b527a3e3b7e80f44b4eb2f334252f834a6aabe",
+        "location": {
+          "range": {
+            "end": {
+              "col": 25,
+              "line": 4
+            },
+            "start": {
+              "col": 13,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 91,
+            "start": 79
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        4
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+        "id": "fro1:905fa6937295b82d01b0c5ee8eb553fd4d91c24e6993772f46109fe14a5c8c83",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 4
+            },
+            "start": {
+              "col": 5,
+              "line": 4
+            }
+          },
+          "span": {
+            "end": 76,
+            "start": 71
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:9bcab3e5ab64b9b16771597bf6e8047bd6a4dfb75f97da0550625bccb6d5a98b",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:916828b4c1c7bc4109a1944af727e01bdf264c3e224c3b65a179fb3abe70f7d3",
+        "location": {
+          "range": {
+            "end": {
+              "col": 14,
+              "line": 5
+            },
+            "start": {
+              "col": 13,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 105,
+            "start": 104
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        3
+      ],
+      "kind": "definition",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:172a",
+        "id": "fro1:84c97a9a657335982a06cc5057fba20ca6cd144086aa3b662382e0c2404ec823",
+        "location": {
+          "range": {
+            "end": {
+              "col": 10,
+              "line": 5
+            },
+            "start": {
+              "col": 5,
+              "line": 5
+            }
+          },
+          "span": {
+            "end": 101,
+            "start": 96
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "definition"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "control",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:0981ef303bcf2939daf600d1f27c6536022df5e2a9db70613718d36f97816f26",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 5,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 110
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "control"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:fd388464e09f36bc747a20d1ce5484d91d250bf486faf5c567af37b97274d9b8",
+        "location": {
+          "range": {
+            "end": {
+              "col": 45,
+              "line": 6
+            },
+            "start": {
+              "col": 12,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 150,
+            "start": 117
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:f1c381b7d02d2b83f10299afc4945c16d6ab106c33cc8b9bd3b4f417dba9bedf",
+        "location": {
+          "range": {
+            "end": {
+              "col": 44,
+              "line": 6
+            },
+            "start": {
+              "col": 25,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 149,
+            "start": 130
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:41864a94b1ee8475693fa9128b4d450de0fd0aa6508417d59d781dcb5a32de2e",
+        "location": {
+          "range": {
+            "end": {
+              "col": 36,
+              "line": 6
+            },
+            "start": {
+              "col": 31,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 141,
+            "start": 136
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:210015f29e2016a87f2c37617a6e0364a74eb279868ffdeb15e3eebfbfb48067",
+        "location": {
+          "range": {
+            "end": {
+              "col": 39,
+              "line": 6
+            },
+            "start": {
+              "col": 38,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 144,
+            "start": 143
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    },
+    {
+      "control_node": [
+        "moved_question/adapter.py::renamed_entry",
+        2
+      ],
+      "kind": "use",
+      "occurrence": {
+        "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+        "id": "fro1:e1c1f27e8653195030642a74f704bac86ca81c16b12b9a27e7585d4045905c9f",
+        "location": {
+          "range": {
+            "end": {
+              "col": 43,
+              "line": 6
+            },
+            "start": {
+              "col": 41,
+              "line": 6
+            }
+          },
+          "span": {
+            "end": 148,
+            "start": 146
+          }
+        },
+        "path": "moved_question/adapter.py",
+        "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+        "role": "use"
+      }
+    }
+  ],
+  "exceptional_returns": {
+    "ValueError": {}
+  },
+  "execution": {
+    "analysis_steps": 77,
+    "kind": "analyzed",
+    "reason": "no-retained-result"
+  },
+  "expression_control": {
+    "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+    "comparisons": "ordered operands; each comparison result may be true or false.",
+    "effects": "join normal, sink and explicit-raise alternatives.",
+    "evaluation": "left-to-right; each operand once per expression transfer.",
+    "path_feasibility": false,
+    "schema": "fr-expression-control",
+    "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+    "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+  },
+  "function_summaries": {
+    "claim": "may-value derivations in the declared model; neither feasible paths nor runtime termination.",
+    "context": "symbolic explicit parameters; bind each call independently and fill omitted immutable scalar defaults.",
+    "converged": true,
+    "effects": "Scalar returns, sinks and modeled raises. Known list arguments use bounded context-specific helper evaluation.",
+    "enabled": true,
+    "function_limit": 64,
+    "functions": {
+      "boltons/mathutils.py::clamp": {
+        "callees": [],
+        "evaluations": 2,
+        "exceptional_returns": {
+          "ValueError": {
+            "argument:boltons/mathutils.py::clamp:1": {
+              "occurrences": [
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+                  "id": "fro1:2ad4345d58e41e83299a4e6fc19bdc6db7fbf8b5f05f4a9285b8a9b8c381ae8d",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 19,
+                        "line": 40
+                      },
+                      "start": {
+                        "col": 14,
+                        "line": 40
+                      }
+                    },
+                    "span": {
+                      "end": 1710,
+                      "start": 1705
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "summary-parameter"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+                  "id": "fro1:81c61a987effac78cd40fefa225ee22a1354e9ba2f4f8e50834dee278a7b6534",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 19,
+                        "line": 40
+                      },
+                      "start": {
+                        "col": 14,
+                        "line": 40
+                      }
+                    },
+                    "span": {
+                      "end": 1710,
+                      "start": 1705
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "parameter"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:30d7b14037e7fcd4afa07ebc850bfa711446bdf6505317999a733075f15f2cee",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 41,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 36,
+                        "line": 68
+                      }
+                    },
+                    "span": {
+                      "end": 2497,
+                      "start": 2492
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "use"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:00e61cb6489c065cd4f475aff494ea0de2da908abb19fbd89188990dc42025d8",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 42,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 26,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2498,
+                      "start": 2409
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "standard-format-result"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:4c690e630bf61fd57e3a9071d01cba0a5cadf4807a5025a64e01d13aed4818ea",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 43,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 15,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2499,
+                      "start": 2398
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "standard-call-result"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:8c5aea372702a592f1f97102f87fd1b2d6d03007477c30b043b4a66ee861dccb",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 43,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 9,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2499,
+                      "start": 2392
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "raise"
+                }
+              ],
+              "origin": "argument:boltons/mathutils.py::clamp:1"
+            },
+            "argument:boltons/mathutils.py::clamp:2": {
+              "occurrences": [
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+                  "id": "fro1:3b7a8b2bc8f5aacbcc590d66bc90667138aabef0d1745b5b0de25a2a97a4b1d1",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 40,
+                        "line": 40
+                      },
+                      "start": {
+                        "col": 35,
+                        "line": 40
+                      }
+                    },
+                    "span": {
+                      "end": 1731,
+                      "start": 1726
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "summary-parameter"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+                  "id": "fro1:65199c0465dd02edb840b3556b23c7263567886b9232e78c606f14b811bae073",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 40,
+                        "line": 40
+                      },
+                      "start": {
+                        "col": 35,
+                        "line": 40
+                      }
+                    },
+                    "span": {
+                      "end": 1731,
+                      "start": 1726
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "parameter"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:380a4284e811e4fc73f88dbe75215bac19b54f88c1bd447e67aec7de9bf4f002",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 34,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 29,
+                        "line": 68
+                      }
+                    },
+                    "span": {
+                      "end": 2490,
+                      "start": 2485
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "use"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:00e61cb6489c065cd4f475aff494ea0de2da908abb19fbd89188990dc42025d8",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 42,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 26,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2498,
+                      "start": 2409
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "standard-format-result"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:4c690e630bf61fd57e3a9071d01cba0a5cadf4807a5025a64e01d13aed4818ea",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 43,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 15,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2499,
+                      "start": 2398
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "standard-call-result"
+                },
+                {
+                  "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                  "id": "fro1:8c5aea372702a592f1f97102f87fd1b2d6d03007477c30b043b4a66ee861dccb",
+                  "location": {
+                    "range": {
+                      "end": {
+                        "col": 43,
+                        "line": 68
+                      },
+                      "start": {
+                        "col": 9,
+                        "line": 67
+                      }
+                    },
+                    "span": {
+                      "end": 2499,
+                      "start": 2392
+                    }
+                  },
+                  "path": "boltons/mathutils.py",
+                  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                  "role": "raise"
+                }
+              ],
+              "origin": "argument:boltons/mathutils.py::clamp:2"
+            }
+          }
+        },
+        "may_raise": true,
+        "normal_return": true,
+        "parameters": [
+          "argument:boltons/mathutils.py::clamp:0",
+          "argument:boltons/mathutils.py::clamp:1",
+          "argument:boltons/mathutils.py::clamp:2"
+        ],
+        "returns": {
+          "argument:boltons/mathutils.py::clamp:0": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba1",
+                "id": "fro1:e8526818c51d45f25d6108d4fc6d4cac14780ab2a721d742662ce26783e4bbbf",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 12,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 11,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1703,
+                    "start": 1702
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba1",
+                "id": "fro1:d300cd6432fb1cb29f6dbafee053cfe779c326ea0ae059ae026b5b8d28afec99",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 12,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 11,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1703,
+                    "start": 1702
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:eb6b5038516e5907a100127ceebe9f02963b569bcd46a9248525509275b1bbad",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 21,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 20,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2520,
+                    "start": 2519
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:fc5c9d473c233172c93b738e217997e432f0824c94f9ad67d6e9289ee32925d0",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 29,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2528,
+                    "start": 2515
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:c7de3d3f65ef7c91800460a51ac24bf1c7a5bcf23ccc62343b261b51400adce5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2511
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:398f103ce81ffa46c3bf86c35cbb5255e94d5442c80fba6b919f14012cada164",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2504
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "return"
+              }
+            ],
+            "origin": "argument:boltons/mathutils.py::clamp:0"
+          },
+          "argument:boltons/mathutils.py::clamp:1": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+                "id": "fro1:2ad4345d58e41e83299a4e6fc19bdc6db7fbf8b5f05f4a9285b8a9b8c381ae8d",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 19,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 14,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1710,
+                    "start": 1705
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+                "id": "fro1:81c61a987effac78cd40fefa225ee22a1354e9ba2f4f8e50834dee278a7b6534",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 19,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 14,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1710,
+                    "start": 1705
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:b60ccc14fc256a1460b5567c7a62b2051402c1274c77bfeda8daa7fa64a75edd",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 28,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 23,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2527,
+                    "start": 2522
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:fc5c9d473c233172c93b738e217997e432f0824c94f9ad67d6e9289ee32925d0",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 29,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 16,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2528,
+                    "start": 2515
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:c7de3d3f65ef7c91800460a51ac24bf1c7a5bcf23ccc62343b261b51400adce5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2511
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:398f103ce81ffa46c3bf86c35cbb5255e94d5442c80fba6b919f14012cada164",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2504
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "return"
+              }
+            ],
+            "origin": "argument:boltons/mathutils.py::clamp:1"
+          },
+          "argument:boltons/mathutils.py::clamp:2": {
+            "occurrences": [
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+                "id": "fro1:3b7a8b2bc8f5aacbcc590d66bc90667138aabef0d1745b5b0de25a2a97a4b1d1",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 40,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 35,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1731,
+                    "start": 1726
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "summary-parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+                "id": "fro1:65199c0465dd02edb840b3556b23c7263567886b9232e78c606f14b811bae073",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 40,
+                      "line": 40
+                    },
+                    "start": {
+                      "col": 35,
+                      "line": 40
+                    }
+                  },
+                  "span": {
+                    "end": 1731,
+                    "start": 1726
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "parameter"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:8d1bbeae8f83e0b691796da4f1665259e66f679ae3c649cb8f9c3fca02d76361",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 36,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 31,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2535,
+                    "start": 2530
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "use"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:c7de3d3f65ef7c91800460a51ac24bf1c7a5bcf23ccc62343b261b51400adce5",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 12,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2511
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "standard-call-result"
+              },
+              {
+                "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba0",
+                "id": "fro1:398f103ce81ffa46c3bf86c35cbb5255e94d5442c80fba6b919f14012cada164",
+                "location": {
+                  "range": {
+                    "end": {
+                      "col": 37,
+                      "line": 69
+                    },
+                    "start": {
+                      "col": 5,
+                      "line": 69
+                    }
+                  },
+                  "span": {
+                    "end": 2536,
+                    "start": 2504
+                  }
+                },
+                "path": "boltons/mathutils.py",
+                "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+                "role": "return"
+              }
+            ],
+            "origin": "argument:boltons/mathutils.py::clamp:2"
+          }
+        },
+        "signature": [
+          {
+            "default": null,
+            "kind": "positional-or-keyword",
+            "name": "x",
+            "site": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba1",
+              "id": "fro1:e8526818c51d45f25d6108d4fc6d4cac14780ab2a721d742662ce26783e4bbbf",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 12,
+                    "line": 40
+                  },
+                  "start": {
+                    "col": 11,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 1703,
+                  "start": 1702
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "summary-parameter"
+            }
+          },
+          {
+            "default": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+              "id": "fro1:617a6d11a3d0761918d38122d22528b8db13ffad879ddab3511bdb60d1058697",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 33,
+                    "line": 40
+                  },
+                  "start": {
+                    "col": 20,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 1724,
+                  "start": 1711
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "parameter-default"
+            },
+            "kind": "positional-or-keyword",
+            "name": "lower",
+            "site": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba2",
+              "id": "fro1:2ad4345d58e41e83299a4e6fc19bdc6db7fbf8b5f05f4a9285b8a9b8c381ae8d",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 19,
+                    "line": 40
+                  },
+                  "start": {
+                    "col": 14,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 1710,
+                  "start": 1705
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "summary-parameter"
+            }
+          },
+          {
+            "default": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+              "id": "fro1:6a277d6a67929006716ce7105934ee2bfab3271884e7f21bd2acdcacbe6ca3c2",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 53,
+                    "line": 40
+                  },
+                  "start": {
+                    "col": 41,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 1744,
+                  "start": 1732
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "parameter-default"
+            },
+            "kind": "positional-or-keyword",
+            "name": "upper",
+            "site": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:ba3",
+              "id": "fro1:3b7a8b2bc8f5aacbcc590d66bc90667138aabef0d1745b5b0de25a2a97a4b1d1",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 40,
+                    "line": 40
+                  },
+                  "start": {
+                    "col": 35,
+                    "line": 40
+                  }
+                },
+                "span": {
+                  "end": 1731,
+                  "start": 1726
+                }
+              },
+              "path": "boltons/mathutils.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "summary-parameter"
+            }
+          }
+        ],
+        "sinks": {}
+      },
+      "moved_question/adapter.py::renamed_entry": {
+        "callees": [
+          "boltons/mathutils.py::clamp"
+        ],
+        "evaluations": 3,
+        "exceptional_returns": {
+          "ValueError": {}
+        },
+        "may_raise": true,
+        "normal_return": true,
+        "parameters": [],
+        "returns": {},
+        "signature": [],
+        "sinks": {
+          "fro1:79b911899b9582f8c8f944f137913bae4de19eb67e5fc95e621b4fdeba7beadc": {
+            "flow": {},
+            "sink": "record_value",
+            "site": {
+              "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+              "id": "fro1:79b911899b9582f8c8f944f137913bae4de19eb67e5fc95e621b4fdeba7beadc",
+              "location": {
+                "range": {
+                  "end": {
+                    "col": 45,
+                    "line": 6
+                  },
+                  "start": {
+                    "col": 12,
+                    "line": 6
+                  }
+                },
+                "span": {
+                  "end": 150,
+                  "start": 117
+                }
+              },
+              "path": "moved_question/adapter.py",
+              "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+              "role": "sink"
+            }
+          }
+        }
+      }
+    },
+    "mutation_authority": false,
+    "recursion": "monotone least fixed point over finite origin and effect sets.",
+    "rounds": 3,
+    "schema": "fr-function-summaries"
+  },
+  "handle_prefix": "frp1:354c7a03c5ed0add7333238ce23647fd:",
+  "initialization": {
+    "by_file": {},
+    "omitted": 0,
+    "sites": []
+  },
+  "input_digest": "a662ee465bd811154677452f99ad4bc3bd49952d299dea1f53c021315bba1bdd",
+  "inputs": {
+    "analyzer": "1aa6a10a1492455aec14f6f7bcbe930d0e1ea1700bb578da8912f92c99e9e563",
+    "assignment_control": {
+      "binding": "Unpack bounded lists/tuples into local names, nested and starred targets; retain aliases.",
+      "boundary": "Known length/noniterable errors follow handlers. Arbitrary iterables, attributes and annotations stay unchecked.",
+      "evaluation": "Evaluate the RHS once before writing targets.",
+      "implicit_exceptions": false,
+      "limits": "64 values, objects, targets and chained writes; nesting depth 16.",
+      "schema": "fr-scalar-assignment"
+    },
+    "budget": {
+      "bytes": 1048576,
+      "depth": 8,
+      "steps": 4096
+    },
+    "call_binding": {
+      "binding": "Bind positions, then exact keyword names; substitute in declaration order.",
+      "boundary": "No object-default reads, custom mappings, arbitrary iterators, unchecked definitions, async/generators or rule keywords.",
+      "defaults": "Omitted defaults supply checked scalars; explicit args replace defaults. Other definition effects stay unchecked.",
+      "definitions": "Bodies defer; defaults capture literals, prior values/functions, builtins and selected float models. Local future annotations: <=128 nodes; no await/yield/assignment/type unpacking.",
+      "evaluation": "Evaluate positional expressions before keywords, once each; expand a sole *value after keywords.",
+      "implicit_exceptions": false,
+      "initialization": "Literals/collections, aliases, builtins, exports, instances and docs. Checked dictionary registration and loops <=128 syntax/expanded nodes; fresh ASCII writes, RHS first. Classes: unshadowed object/dict/Exception bases, slots and builtin method decorators.",
+      "invalid": "Expanded and variadic binding errors raise TypeError; other invalid calls stay incomplete.",
+      "parameters": "ASCII fixed slots, *args and **kwargs; checked defaults permit replacements.",
+      "schema": "fr-call-binding",
+      "variadics": "Pack bounded extra positions into a tuple and extra keywords into a fresh dictionary; preserve nested aliases."
+    },
+    "completion_control": {
+      "block_limit": 512,
+      "classes": [
+        "IndexError",
+        "KeyError",
+        "LookupError",
+        "ValueError",
+        "TypeError",
+        "RuntimeError",
+        "StopIteration",
+        "Exception",
+        "BaseException"
+      ],
+      "except": "Ordered builtin handlers; delete local error names on exit.",
+      "finally": "Capture values before cleanup; nested cleanup may replace exits.",
+      "handler_nodes": 128,
+      "implicit_exceptions": false,
+      "integer_conversion": "Known-string base-ten conversion may raise ValueError.",
+      "list_errors": "Known bounds: IndexError; zero step or extended-slice length mismatch: ValueError. Retain earlier mutations.",
+      "local_call_raises": true,
+      "reraise": "Lexically active known error.",
+      "schema": "fr-scalar-completion"
+    },
+    "configuration": "a690feab3c5a0fa4d3ad35571f4e5c9a04c3a681087a694af4e010f29a46f07a",
+    "context": "html",
+    "dependency_scope": "static module closure, import candidates including missing paths, configuration, rules and analyzer.",
+    "expression_control": {
+      "boundary": "scalar truth and comparisons; no overloaded protocols or implicit exceptions.",
+      "comparisons": "ordered operands; each comparison result may be true or false.",
+      "effects": "join normal, sink and explicit-raise alternatives.",
+      "evaluation": "left-to-right; each operand once per expression transfer.",
+      "path_feasibility": false,
+      "schema": "fr-expression-control",
+      "selectors": "Boolean and None literals, not, parentheses and nested selected expressions.",
+      "unknowns": "retain both alternatives; no variable or call-result truth specialization."
+    },
+    "modules": {
+      "complete": true,
+      "cutoffs": [],
+      "entry": {
+        "admitted": true,
+        "candidates": {
+          "moved_question": {
+            "status": "directory"
+          },
+          "moved_question.py": {
+            "status": "missing"
+          },
+          "moved_question.pyi": {
+            "status": "missing"
+          },
+          "moved_question/__init__.py": {
+            "digest": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+            "status": "source"
+          },
+          "moved_question/__init__.pyi": {
+            "status": "missing"
+          },
+          "moved_question/adapter": {
+            "status": "missing"
+          },
+          "moved_question/adapter.py": {
+            "digest": "da05fa266eb6da4381a797c4e24a397ace669dd639855fc177138850c91afb66",
+            "status": "source"
+          },
+          "moved_question/adapter.pyi": {
+            "status": "missing"
+          },
+          "moved_question/adapter/__init__.py": {
+            "status": "missing"
+          },
+          "moved_question/adapter/__init__.pyi": {
+            "status": "missing"
+          }
+        },
+        "module": "moved_question.adapter",
+        "namespaces": [],
+        "opaque_candidates": [],
+        "packages": [
+          "moved_question/__init__.py"
+        ],
+        "target": "moved_question/adapter.py"
+      },
+      "files": {
+        "boltons/__init__.py": "b3359cf163d1827acf22e02afbf3895694dff700e2225205bc8fb0771bf7001d",
+        "boltons/mathutils.py": "04cd106d8f1a6b51a66bf1278ead2c4e817703e50b32a5c41d80b420eb5c3376",
+        "moved_question/__init__.py": "12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+        "moved_question/adapter.py": "da05fa266eb6da4381a797c4e24a397ace669dd639855fc177138850c91afb66"
+      },
+      "function_aliases": [],
+      "limits": {
+        "binding_chain": 16,
+        "imports": 128,
+        "module_components": 16,
+        "modules": 16,
+        "names_per_import": 128,
+        "source_bytes": 262144
+      },
+      "lookups": [
+        {
+          "admitted": true,
+          "alias": "relay",
+          "binding_chain": [
+            {
+              "name": "clamp",
+              "path": "boltons/mathutils.py"
+            }
+          ],
+          "candidates": {
+            "boltons": {
+              "status": "directory"
+            },
+            "boltons.py": {
+              "status": "missing"
+            },
+            "boltons.pyi": {
+              "status": "missing"
+            },
+            "boltons/__init__.py": {
+              "digest": "b3359cf163d1827acf22e02afbf3895694dff700e2225205bc8fb0771bf7001d",
+              "status": "source"
+            },
+            "boltons/__init__.pyi": {
+              "status": "missing"
+            },
+            "boltons/mathutils": {
+              "status": "missing"
+            },
+            "boltons/mathutils.py": {
+              "digest": "04cd106d8f1a6b51a66bf1278ead2c4e817703e50b32a5c41d80b420eb5c3376",
+              "status": "source"
+            },
+            "boltons/mathutils.pyi": {
+              "status": "missing"
+            },
+            "boltons/mathutils/__init__.py": {
+              "status": "missing"
+            },
+            "boltons/mathutils/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "exports": null,
+          "future": false,
+          "importer": "moved_question/adapter.py",
+          "member": "clamp",
+          "members": [],
+          "module": "boltons.mathutils",
+          "names": [
+            [
+              "relay",
+              "clamp"
+            ]
+          ],
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [
+            "boltons/__init__.py"
+          ],
+          "prefix": "relay",
+          "resolution": "function",
+          "submodule": null,
+          "target": "boltons/mathutils.py",
+          "terminal_module": null
+        }
+      ],
+      "metadata_imports": [],
+      "namespaces": [],
+      "policy": "Single-root modules/packages; local from-import names share a provider search. Child searches use the same budget. Explicit standard model bindings each use one lookup and require absent local candidates. Proved missing sibling imports may select literal metadata handlers. Unused plain module attribute hooks defer; required missing-member hooks stay unchecked. Cycles require available names in execution order. Supported future directives need absent local __future__ candidates. Imported non-entry modules may omit one exact main guard without other __name__ uses or alternatives. Dynamic imports, merged namespaces and search paths stay unchecked.",
+      "schema": "fr-flow-modules",
+      "standard_imports": [
+        {
+          "admitted": false,
+          "alias": "_ceil",
+          "candidates": {
+            "math": {
+              "status": "missing"
+            },
+            "math.py": {
+              "status": "missing"
+            },
+            "math.pyi": {
+              "status": "missing"
+            },
+            "math/__init__.py": {
+              "status": "missing"
+            },
+            "math/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "importer": "boltons/mathutils.py",
+          "member": "ceil",
+          "module": "math",
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "_ceil",
+          "target": null
+        },
+        {
+          "admitted": false,
+          "alias": "_floor",
+          "candidates": {
+            "math": {
+              "status": "missing"
+            },
+            "math.py": {
+              "status": "missing"
+            },
+            "math.pyi": {
+              "status": "missing"
+            },
+            "math/__init__.py": {
+              "status": "missing"
+            },
+            "math/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "importer": "boltons/mathutils.py",
+          "member": "floor",
+          "module": "math",
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "_floor",
+          "target": null
+        },
+        {
+          "admitted": false,
+          "alias": "bisect",
+          "candidates": {
+            "bisect": {
+              "status": "missing"
+            },
+            "bisect.py": {
+              "status": "missing"
+            },
+            "bisect.pyi": {
+              "status": "missing"
+            },
+            "bisect/__init__.py": {
+              "status": "missing"
+            },
+            "bisect/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "importer": "boltons/mathutils.py",
+          "member": null,
+          "module": "bisect",
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "bisect",
+          "target": null
+        },
+        {
+          "admitted": false,
+          "alias": "binascii",
+          "candidates": {
+            "binascii": {
+              "status": "missing"
+            },
+            "binascii.py": {
+              "status": "missing"
+            },
+            "binascii.pyi": {
+              "status": "missing"
+            },
+            "binascii/__init__.py": {
+              "status": "missing"
+            },
+            "binascii/__init__.pyi": {
+              "status": "missing"
+            }
+          },
+          "importer": "boltons/mathutils.py",
+          "member": null,
+          "module": "binascii",
+          "namespaces": [],
+          "opaque_candidates": [],
+          "packages": [],
+          "prefix": "binascii",
+          "target": null
+        }
+      ],
+      "standard_library": {
+        "boundary": "Standard CPython library and builtins, scalars, bounded dictionaries and immutable dates; no replacement import hooks, monkey patching or overloaded protocols. Known-string base-ten integer conversion has a possible ValueError path; other implicit exceptions remain unchecked.",
+        "calls": "Scalar abs/int/float/str/bool/round and multi-argument min/max; bounded dict/list/tuple construction and dictionary iter/next; KeyError/IndexError/LookupError/ValueError/TypeError/RuntimeError/StopIteration/Exception/BaseException construction in raise; math scalar functions and datetime.date. The re namespace supplies references; its calls remain unchecked.",
+        "imports": "Explicit selected standard modules; competing local source, package, stub, directory, bytecode and extension candidates must be absent, including transitive standard-library names.",
+        "modules": {
+          "binascii": [
+            "Error",
+            "Incomplete",
+            "hexlify",
+            "unhexlify",
+            "b2a_hex",
+            "a2b_hex",
+            "b2a_base64",
+            "a2b_base64",
+            "crc32",
+            "crc_hqx"
+          ],
+          "bisect": [
+            "bisect",
+            "bisect_left",
+            "bisect_right",
+            "insort",
+            "insort_left",
+            "insort_right"
+          ],
+          "builtins": [
+            "abs",
+            "int",
+            "float",
+            "str",
+            "bool",
+            "round",
+            "min",
+            "max",
+            "ValueError",
+            "IndexError",
+            "KeyError",
+            "dict",
+            "list",
+            "tuple",
+            "LookupError",
+            "TypeError",
+            "RuntimeError",
+            "StopIteration",
+            "iter",
+            "next",
+            "Exception",
+            "BaseException"
+          ],
+          "math": [
+            "ceil",
+            "floor",
+            "trunc",
+            "sqrt",
+            "fabs",
+            "isfinite",
+            "isinf",
+            "isnan",
+            "inf",
+            "nan",
+            "pi",
+            "e",
+            "tau",
+            "modf"
+          ]
+        },
+        "namespace_digest": "d566d3f7ccca2afddbade52d5b5afb71254a383076b78a995dcbc9430b422eb7",
+        "runtime": "CPython 3.14.8",
+        "schema": "fr-python-standard-library",
+        "string_methods": {
+          "arguments": "Positional text arguments only; stripping also accepts None, and replacement counts require literal integers.",
+          "boundary": "Unknown receivers, expanded arguments and unsupported signatures remain incomplete. These calls do not establish runtime exception safety.",
+          "evaluation": "Receiver once, then arguments left-to-right; preserve all possible origins without mutating the receiver.",
+          "methods": [
+            [
+              "lower",
+              0,
+              0
+            ],
+            [
+              "upper",
+              0,
+              0
+            ],
+            [
+              "casefold",
+              0,
+              0
+            ],
+            [
+              "capitalize",
+              0,
+              0
+            ],
+            [
+              "swapcase",
+              0,
+              0
+            ],
+            [
+              "title",
+              0,
+              0
+            ],
+            [
+              "strip",
+              0,
+              1
+            ],
+            [
+              "lstrip",
+              0,
+              1
+            ],
+            [
+              "rstrip",
+              0,
+              1
+            ],
+            [
+              "removeprefix",
+              1,
+              1
+            ],
+            [
+              "removesuffix",
+              1,
+              1
+            ],
+            [
+              "replace",
+              2,
+              3
+            ]
+          ],
+          "receiver": "Plain str from literals, checked str conversions, local bindings and normal helper summaries; annotations do not establish runtime types.",
+          "receiver_nodes": 128
+        }
+      },
+      "standard_shadowing": [],
+      "value_aliases": [],
+      "value_bindings": []
+    },
+    "rule_file": "rules.json",
+    "rules": "d97fd5a879ecad56845158dd93e551c5ded209e1c357f0dae766054e5e663659",
+    "selection": {
+      "name": "renamed_entry",
+      "span": {
+        "end": 150,
+        "start": 46
+      }
+    },
+    "source": {
+      "digest": "da05fa266eb6da4381a797c4e24a397ace669dd639855fc177138850c91afb66",
+      "path": "moved_question/adapter.py"
+    },
+    "summary_mode": true
+  },
+  "origins": {
+    "package-question:emit_value:fro1:ff720b4a7300ad09eaef414ed9777acccf3d3940929f7511c8999f052fefd5eb": {
+      "enclosing": "frp1:354c7a03c5ed0add7333238ce23647fd:1729",
+      "id": "fro1:ff720b4a7300ad09eaef414ed9777acccf3d3940929f7511c8999f052fefd5eb",
+      "location": {
+        "range": {
+          "end": {
+            "col": 25,
+            "line": 4
+          },
+          "start": {
+            "col": 13,
+            "line": 4
+          }
+        },
+        "span": {
+          "end": 91,
+          "start": 79
+        }
+      },
+      "path": "moved_question/adapter.py",
+      "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+      "role": "source"
+    }
+  },
+  "returns": {},
+  "revision": "354c7a03c5ed0add7333238ce23647fd99e68e601bf38f73612ff4130c8b7e55",
+  "rules_digest": "d97fd5a879ecad56845158dd93e551c5ded209e1c357f0dae766054e5e663659",
+  "runtime_effects": {
+    "complete_means": "The value model finished. Shared mutation covers bounded local lists and helpers with checked argument binding. Arbitrary objects and runtime exception safety remain unchecked.",
+    "exception_safety_established": false,
+    "shared_mutable_values_supported": true
+  },
+  "schema": "fr-dataflow-1",
+  "scope": "selected function and static workspace-local module/package closure.",
+  "semantics": "python-scalar-summaries",
+  "summaries": [
+    {
+      "block_visits": 4,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved_question/adapter.py::renamed_entry",
+      "inputs": [],
+      "return_origins": []
+    },
+    {
+      "block_visits": 7,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "boltons/mathutils.py::clamp",
+      "inputs": [
+        [
+          "argument:boltons/mathutils.py::clamp:0"
+        ],
+        [
+          "argument:boltons/mathutils.py::clamp:1"
+        ],
+        [
+          "argument:boltons/mathutils.py::clamp:2"
+        ]
+      ],
+      "return_origins": [
+        "argument:boltons/mathutils.py::clamp:0",
+        "argument:boltons/mathutils.py::clamp:1",
+        "argument:boltons/mathutils.py::clamp:2"
+      ]
+    },
+    {
+      "block_visits": 6,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved_question/adapter.py::renamed_entry",
+      "inputs": [],
+      "return_origins": []
+    },
+    {
+      "block_visits": 7,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "boltons/mathutils.py::clamp",
+      "inputs": [
+        [
+          "argument:boltons/mathutils.py::clamp:0"
+        ],
+        [
+          "argument:boltons/mathutils.py::clamp:1"
+        ],
+        [
+          "argument:boltons/mathutils.py::clamp:2"
+        ]
+      ],
+      "return_origins": [
+        "argument:boltons/mathutils.py::clamp:0",
+        "argument:boltons/mathutils.py::clamp:1",
+        "argument:boltons/mathutils.py::clamp:2"
+      ]
+    },
+    {
+      "block_visits": 6,
+      "claim": "one symbolic summary evaluation; global convergence reported separately",
+      "converged": true,
+      "function": "moved_question/adapter.py::renamed_entry",
+      "inputs": [],
+      "return_origins": []
+    }
+  ],
+  "target": "frp1:354c7a03c5ed0add7333238ce23647fd:1728",
+  "witnesses": []
+}

@@ -376,6 +376,18 @@ substitution model it is provenance: which document overrode which. The `--set`
 family supplies Helm values the way `helm` itself takes them, so a chain that
 depends on one still resolves.
 
+Terraform loads `terraform.tfvars`, then `terraform.tfvars.json`, then every
+`*.auto.tfvars` and `*.auto.tfvars.json` file by name. The trace ranks them in
+that order and leaves out any other `.tfvars` file. A forward trace from an
+entry of a loaded file continues into the variable it sets. A read of one
+attribute of an object follows that attribute alone.
+
+In a Helm template the trace follows a value held in a `$variable`. A template
+that reads a whole map depends on every key under it. A line under an `if`,
+`with` or `range` depends on the value the condition reads. With `-f` or
+`--set` given, the answer names the winning source even when only one sets
+the key.
+
 ### `fr stitch`
 
 Connect a configuration setting to a code use that the tool can identify.

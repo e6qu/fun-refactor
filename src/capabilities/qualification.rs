@@ -159,7 +159,7 @@ impl Capability {
                 },
                 C::Provenance => IndependentCheck {
                     target: "tests/link_behavior.rs",
-                    scope: "Selected Terraform locals, YAML aliases and Helm values change; Terraform and Helm report what moved. The trace must list those consumers and no unrelated one, and the named winner must be the value the tool uses. Stylesheets and other forms need their own checks.",
+                    scope: "Selected Terraform locals, YAML aliases and Helm values change; Terraform and Helm report what moved. The trace must list those consumers and no unrelated one, and the named winner must be the value the tool uses. The cases cover tfvars and JSON variable files, object attributes, template variables, whole maps, conditions and named templates. Terraform modules, stylesheets and other forms need their own checks.",
                 },
                 C::Stitch => IndependentCheck {
                     target: "tests/link_behavior.rs",
