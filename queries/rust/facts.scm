@@ -9,6 +9,7 @@
 (function_item) @scope
 (function_item body: (block) @scope)
 (closure_expression) @scope
+(for_expression) @scope
 (impl_item) @scope
 (trait_item) @scope
 (mod_item) @scope
@@ -138,6 +139,12 @@
   pattern: (identifier) @name) @definition.variable
 
 (let_declaration
+  pattern: (tuple_pattern (identifier) @name)) @definition.variable
+
+(for_expression
+  pattern: (identifier) @name) @definition.variable
+
+(for_expression
   pattern: (tuple_pattern (identifier) @name)) @definition.variable
 
 (call_expression
