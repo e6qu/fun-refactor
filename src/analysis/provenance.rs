@@ -2741,8 +2741,8 @@ impl Ctx<'_> {
                 let helm::ActionKind::Assignment { variable } = &template.actions[from].kind else {
                     continue;
                 };
-                for later in from + 1..template.actions.len() {
-                    let reads = helm_held(&template.actions[later]).contains(variable);
+                for (later, action) in template.actions.iter().enumerate().skip(from + 1) {
+                    let reads = helm_held(action).contains(variable);
                     if reads && !reading.contains(&later) {
                         reading.push(later);
                     }
