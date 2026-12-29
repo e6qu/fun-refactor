@@ -151,7 +151,7 @@ impl Capability {
                 },
                 C::Duplicates => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each exact copy put in place of its twin. The test compares structural candidates with expected counts only.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each copy put in place of its twin. Copies reported as identical or renamed must leave the output unchanged, and copies reported as shape must change it. The cases cover whole functions and statement runs inside longer functions. Copies in several files and copies outside statement lists stay open.",
                 },
                 C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
