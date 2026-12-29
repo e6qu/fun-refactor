@@ -98,6 +98,13 @@ fn console(dir: &Path, expression: &str) -> String {
         .to_owned()
 }
 
+fn installed(dir: &Path) {
+    let mut command = Command::new("terraform");
+    command.args(["init", "-backend=false", "-input=false"]);
+    command.env("CHECKPOINT_DISABLE", "1");
+    attempt(command.current_dir(dir)).unwrap_or_else(|problem| panic!("terraform init: {problem}"));
+}
+
 fn rendered(chart: &Path, extra: &[&str]) -> String {
     let mut command = Command::new("helm");
     command.args(["template", "."]).args(extra);
@@ -175,6 +182,9 @@ fn wrong_origins(entry: &str) -> Vec<String> {
         lay_out(dir, &files, change);
         if kind == "helm" {
             chart_at(dir);
+        }
+        if kind == "tf" && source.contains("module \"") {
+            installed(dir);
         }
     }
     let placed = placed(&files);

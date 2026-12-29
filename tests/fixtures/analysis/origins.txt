@@ -200,3 +200,200 @@ data:
   a: {{ printf "%v-%v" .Values.other .Values.src | quote }}  #1 a
   c: "{{ index .Values "src" }}"  #2 c
   b: {{ printf "%v-%v" .Values.other .Values.other | quote }}  #3 b
+##### tf: passed to a module and read from its output
+locals {
+  src = 7  #src src
+  a = module.m.out  #1 a
+  b = module.m.fixed  #2 b
+}
+module "m" {
+  source = "./child"
+  n = local.src
+}
+=== child/main.tf
+variable "n" {}
+output "out" { value = var.n + 1 }
+output "fixed" { value = 3 }
+##### tf: made inside a module
+locals {
+  a = module.m.out  #1 a
+  b = module.m.other  #2 b
+}
+module "m" {
+  source = "./child"
+}
+=== child/main.tf
+locals {
+  src = 7  #src src
+  other = 5
+}
+output "out" { value = local.src * 2 }
+output "other" { value = local.other }
+##### tf: a module's default that no caller replaces
+locals {
+  a = module.m.out  #1 a
+  b = 2  #2 b
+}
+module "m" {
+  source = "./child"
+}
+=== child/main.tf
+variable "src" { default = 7 }  #src src
+output "out" { value = var.src }
+##### tf: a module's default that its caller replaces
+locals {
+  a = module.m.out  #1 a
+  c = module.d.out  #2 c
+}
+module "m" {
+  source = "./child"
+  src = 3
+}
+module "d" {
+  source = "./child"
+}
+=== child/main.tf
+variable "src" { default = 7 }  #src src
+output "out" { value = var.src }
+##### tf: two instances of one module
+locals {
+  src = 7  #src src
+  a = module.x.out  #1 a
+  b = module.y.out  #2 b
+}
+module "x" {
+  source = "./child"
+  n = local.src
+}
+module "y" {
+  source = "./child"
+  n = 5
+}
+=== child/main.tf
+variable "n" {}
+output "out" { value = var.n }
+##### tf: through two modules
+locals {
+  src = 7  #src src
+  a = module.mid.out  #1 a
+  b = module.mid.fixed  #2 b
+}
+module "mid" {
+  source = "./mid"
+  n = local.src
+}
+=== mid/main.tf
+variable "n" {}
+module "leaf" {
+  source = "../leaf"
+  m = var.n
+}
+output "out" { value = module.leaf.out }
+output "fixed" { value = 4 }
+=== leaf/main.tf
+variable "m" {}
+output "out" { value = "leaf-${var.m}" }
+##### tf: a counted module read by index
+locals {
+  src = 7  #src src
+  a = module.m[0].out  #1 a
+  b = length(module.m)  #2 b
+}
+module "m" {
+  source = "./child"
+  count = 2
+  n = local.src
+}
+=== child/main.tf
+variable "n" {}
+output "out" { value = var.n }
+##### tf: a module made for each key
+locals {
+  src = 7  #src src
+  a = module.m["one"].out  #1 a
+  b = module.m["one"].name  #2 b
+}
+module "m" {
+  source = "./child"
+  for_each = toset(["one", "two"])
+  n = local.src
+  name = each.key
+}
+=== child/main.tf
+variable "n" {}
+variable "name" {}
+output "out" { value = var.n }
+output "name" { value = var.name }
+##### tf: one attribute of a module's output
+locals {
+  src = 7  #src src
+  a = module.m.out.size  #1 a
+  b = module.m.out.name  #2 b
+}
+module "m" {
+  source = "./child"
+  n = local.src
+}
+=== child/main.tf
+variable "n" {}
+output "out" {
+  value = {
+    size = var.n
+    name = "fixed"
+  }
+}
+##### tf: one of two module arguments
+locals {
+  src = 7  #src src
+  a = module.m.first  #1 a
+  b = module.m.second  #2 b
+}
+module "m" {
+  source = "./child"
+  one = local.src
+  two = 9
+}
+=== child/main.tf
+variable "one" {}
+variable "two" {}
+output "first" { value = var.one }
+output "second" { value = var.two }
+##### tf: a module's local between input and output
+locals {
+  src = 7  #src src
+  a = module.m.out  #1 a
+  b = module.m.side  #2 b
+}
+module "m" {
+  source = "./child"
+  n = local.src
+}
+=== child/main.tf
+variable "n" {}
+locals {
+  doubled = var.n * 2
+  side = 1
+}
+output "out" { value = local.doubled }
+output "side" { value = local.side }
+##### tf: a module output passed to another module
+locals {
+  src = 7  #src src
+  a = module.second.out  #1 a
+  b = module.first.fixed  #2 b
+}
+module "first" {
+  source = "./one"
+  n = local.src
+}
+module "second" {
+  source = "./two"
+  n = module.first.out
+}
+=== one/main.tf
+variable "n" {}
+output "out" { value = var.n }
+output "fixed" { value = 2 }
+=== two/main.tf
+variable "n" {}
+output "out" { value = var.n + 1 }
