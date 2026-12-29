@@ -142,10 +142,10 @@
   pattern: (tuple_pattern (identifier) @name)) @definition.variable
 
 (for_expression
-  pattern: (identifier) @name) @definition.variable
+  pattern: (identifier) @name @definition.variable)
 
 (for_expression
-  pattern: (tuple_pattern (identifier) @name)) @definition.variable
+  pattern: (tuple_pattern (identifier) @name @definition.variable))
 
 (call_expression
   function: (identifier) @reference.call)

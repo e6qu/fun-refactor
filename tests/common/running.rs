@@ -91,11 +91,6 @@ pub fn ask(dir: &Path, command: &[&str]) -> Result<Value, String> {
         let said = [&done.stderr, &done.stdout].map(|text| String::from_utf8_lossy(text));
         return Err(said.join("\n"));
     }
-    for line in String::from_utf8_lossy(&done.stderr).lines() {
-        if line.contains("DIAG") {
-            eprintln!("{line}");
-        }
-    }
     Ok(serde_json::from_slice(&done.stdout).unwrap())
 }
 
