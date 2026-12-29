@@ -182,7 +182,7 @@ fn retained_correspondence_acceptance_matches_its_inputs() {
         .args([
             "tools/correspondence-acceptance.py",
             "--audit",
-            "tests/agent-eval/results/qualification-52437522368-resumable-correspondence/result.json",
+            "tests/agent-eval/results/qualification-52504421435-resumable-correspondence/result.json",
         ])
         .output()
         .unwrap();
