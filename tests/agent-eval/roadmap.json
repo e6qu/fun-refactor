@@ -166,28 +166,28 @@
       "sha256": "5b7d28a0aadd49ef2b05aa8fc603449202d46ab481a148728641547598dec4d4"
     },
     {
-      "audit": "python3 tools/checked-translation.py audit --directory tests/agent-eval/results/qualification-52504421435-checked-translation",
       "id": "checked-translation",
       "kind": "deterministic",
-      "path": "tests/agent-eval/results/qualification-52504421435-checked-translation/result.json",
+      "path": "tests/agent-eval/results/qualification-52627701103-checked-translation/result.json",
+      "sha256": "1fd784c92e426044ff859f0b5766446b05af7f6348d94e5e0736ad1e14af9db1",
       "scope": "Both Rust/Python directions, each repeated after renaming and moving; 9,030 exhaustive input pairs and eleven signed-64-bit boundary pairs per translation. A finite behavior check, not a general proof.",
-      "sha256": "6f3d11b1b780e333d911448d3ed559e7b0e9e49047b432acac8b0d2036af8d0b"
+      "audit": "python3 tools/checked-translation.py audit --directory tests/agent-eval/results/qualification-52627701103-checked-translation"
     },
     {
-      "audit": "python3 tools/python-effects.py audit --directory tests/agent-eval/results/qualification-52504421435-python-effects",
       "id": "python-effects",
       "kind": "deterministic",
-      "path": "tests/agent-eval/results/qualification-52504421435-python-effects/result.json",
+      "path": "tests/agent-eval/results/qualification-52627701103-python-effects/result.json",
+      "sha256": "1bf755342b021b09b2b831e6730f0cfe7ec9412d468edd3979ec0f87c7042240",
       "scope": "Nine Python examples of actions beyond returned values, repeated after renaming and moving, with two executed inputs each. They check local shared-list updates, source locations and model/runtime differences. General implicit errors and arbitrary shared objects remain outside this finite coverage.",
-      "sha256": "d849c8b4fdf07d2821368433ac56276cf1b2ebab599e4ba28314855c46268c62"
+      "audit": "python3 tools/python-effects.py audit --directory tests/agent-eval/results/qualification-52627701103-python-effects"
     },
     {
-      "audit": "python3 tools/python-text-flow.py audit --directory tests/agent-eval/results/qualification-52504421435-python-text-flow",
       "id": "python-text-flow",
       "kind": "deterministic",
-      "path": "tests/agent-eval/results/qualification-52504421435-python-text-flow/result.json",
+      "path": "tests/agent-eval/results/qualification-52627701103-python-text-flow/result.json",
+      "sha256": "a54ad4651b9a1a37eaaf543855253187fc6a21e911f38c270b002b434224e44c",
       "scope": "Plain string conversions and twelve read-only string methods, repeated after renaming and moving. Independent Python outcomes, conservative receiver checks and saved-answer controls. No runtime exception-safety claim.",
-      "sha256": "012c6d1d47f6ffec136430d1e0e0ac132ce9e9c9ab1c7ebd2b4f600476903bc7"
+      "audit": "python3 tools/python-text-flow.py audit --directory tests/agent-eval/results/qualification-52627701103-python-text-flow"
     },
     {
       "audit": "python3 tools/recheck-project-changes.py --audit tests/agent-eval/results/qualification-52504421435-project-changes-recheck --fr target/project-change-checkers/production-fr --alternate target/project-change-checkers/alternate-fr",
@@ -415,29 +415,29 @@
       "next": "Keep builtin error handlers, bounded shared-list updates and exact unchecked-effect locations passing. Use independent runtime checks before extending these rules to other errors or shared objects.",
       "requires": [
         {
+          "evidence": "python-effects",
           "assertions": [
             {
-              "equals": true,
-              "pointer": "/passed"
+              "pointer": "/passed",
+              "equals": true
             },
             {
-              "equals": 9,
-              "pointer": "/coverage/examples"
+              "pointer": "/coverage/examples",
+              "equals": 9
             },
             {
-              "equals": 18,
-              "pointer": "/coverage/renamed_and_moved_cases"
+              "pointer": "/coverage/renamed_and_moved_cases",
+              "equals": 18
             },
             {
-              "equals": 36,
-              "pointer": "/coverage/runtime_executions"
+              "pointer": "/coverage/runtime_executions",
+              "equals": 36
             },
             {
-              "equals": true,
-              "pointer": "/coverage/preserves_model_runtime_difference"
+              "pointer": "/coverage/preserves_model_runtime_difference",
+              "equals": true
             }
-          ],
-          "evidence": "python-effects"
+          ]
         }
       ],
       "title": "Handle exceptions and shared mutable values honestly"
@@ -613,29 +613,29 @@
       "next": "Keep exact integer division, operand evaluation order and the independent bounded checks passing. Other functions and input domains need their own contracts and checks.",
       "requires": [
         {
+          "evidence": "checked-translation",
           "assertions": [
             {
-              "equals": true,
-              "pointer": "/passed"
+              "pointer": "/passed",
+              "equals": true
             },
             {
-              "equals": 9030,
-              "pointer": "/coverage/exhaustive_pairs"
+              "pointer": "/coverage/exhaustive_pairs",
+              "equals": 9030
             },
             {
-              "equals": 11,
-              "pointer": "/coverage/boundary_pairs"
+              "pointer": "/coverage/boundary_pairs",
+              "equals": 11
             },
             {
-              "equals": 2,
-              "pointer": "/coverage/directions"
+              "pointer": "/coverage/directions",
+              "equals": 2
             },
             {
-              "equals": true,
-              "pointer": "/coverage/renamed_and_moved"
+              "pointer": "/coverage/renamed_and_moved",
+              "equals": true
             }
-          ],
-          "evidence": "checked-translation"
+          ]
         }
       ],
       "title": "Translate a function without changing its promised behavior"
