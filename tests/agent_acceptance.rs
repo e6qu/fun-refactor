@@ -239,6 +239,6 @@ fn consumer_scopes_retain_exact_discovery_and_replay_checked_delivery() {
     python(&[
         "tools/change-scope-acceptance.py",
         "--audit",
-        "tests/agent-eval/results/qualification-52504421435-change-scope",
+        "tests/agent-eval/results/qualification-52627701103-change-scope",
     ]);
 }
