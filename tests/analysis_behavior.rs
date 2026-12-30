@@ -622,28 +622,57 @@ fn renamed(text: &str, from: &str, to: &str) -> String {
     out + rest
 }
 
+fn written_files(source: &str, only: &str) -> Vec<(String, String)> {
+    if !source.starts_with("@@@ ") {
+        return vec![(only.to_owned(), source.to_owned())];
+    }
+    let whole = format!("\n{source}");
+    let parts = whole.split("\n@@@ ").skip(1);
+    let named = parts.map(|part| part.split_once('\n').unwrap());
+    named
+        .map(|(name, text)| (name.to_owned(), format!("{text}\n")))
+        .collect()
+}
+
+fn shared_definition(language: &str, home: &str, ours: &str, theirs: &str) -> Option<String> {
+    let module = home.rsplit_once('.').unwrap().0;
+    match language {
+        "py" => Some(format!("from {module} import {ours} as {theirs}")),
+        "ts" => Some(format!(
+            "import {{ {ours} as {theirs} }} from \"./{home}\";"
+        )),
+        "rs" => Some(format!("pub use crate::{module}::{ours} as {theirs};")),
+        _ => None,
+    }
+}
+
 fn wrong_copies(entry: &str) -> Vec<String> {
     let (title, source) = entry.split_once('\n').unwrap();
-    let mut title = title.split(" | ");
-    let mut count = || title.next().unwrap().parse::<usize>().unwrap();
-    let (exact, structural) = (count(), count());
-    let name = title.next().unwrap();
+    let fields: Vec<&str> = title.split(" | ").collect();
+    let count = |at: usize| fields[at].parse::<usize>().unwrap();
+    let (exact, structural) = (count(0), count(1));
+    let shares = fields.len() == 4;
+    let name = fields[fields.len() - 1];
     let language = name.split(':').next().unwrap();
-    let file = match language {
+    let only = match language {
         "java" => "Main.java".to_owned(),
         "go" => "main.go".to_owned(),
         other => format!("a.{other}"),
     };
-    let printed_by = |text: &str| {
+    let files = written_files(source, &only);
+    let start = files.last().unwrap().0.clone();
+    let printed_by = |files: &[(String, String)]| {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(&file), text).unwrap();
+        for (file, text) in files {
+            std::fs::write(dir.path().join(file), text).unwrap();
+        }
         if language == "go" {
             let module = "module example.com/m\n\ngo 1.21\n";
             std::fs::write(dir.path().join("go.mod"), module).unwrap();
         }
-        (run(dir.path(), language, &file), dir)
+        (run(dir.path(), language, &start), dir)
     };
-    let (printed, dir) = printed_by(source);
+    let (printed, dir) = printed_by(&files);
     let printed = printed.unwrap_or_else(|problem| panic!("{name}: {problem}"));
     let root = dir.path().canonicalize().unwrap();
     let found = |extra: &[&str]| {
@@ -664,13 +693,32 @@ fn wrong_copies(entry: &str) -> Vec<String> {
         }
     }
     let bytes = |instance: &Value, end: &str| instance["span"][end].as_u64().unwrap() as usize;
-    let piece = |instance: &Value| &source[bytes(instance, "start")..bytes(instance, "end")];
+    let home = |instance: &Value| {
+        let path = Path::new(instance["file"].as_str().unwrap());
+        let known = path.file_name().unwrap().to_str().unwrap();
+        files.iter().position(|(file, _)| file == known).unwrap()
+    };
+    let piece = |instance: &Value| {
+        &files[home(instance)].1[bytes(instance, "start")..bytes(instance, "end")]
+    };
+    let with = |other: &Value, stand_in: &str| {
+        let mut changed = files.clone();
+        let text = &mut changed[home(other)].1;
+        text.replace_range(bytes(other, "start")..bytes(other, "end"), stand_in);
+        let (after, _dir) = printed_by(&changed);
+        (
+            after.as_ref() == Ok(&printed),
+            format!("{changed:#?}\n{after:?}"),
+        )
+    };
+    let mut shared = 0;
     for (class, exact) in copies
         .iter()
         .map(|class| (class, true))
         .chain(shapes.iter().map(|class| (class, false)))
     {
         let relation = class["relation"].as_str().unwrap();
+        let apart = class["apart"].as_array().map_or(0, Vec::len);
         if exact && relation != "identical" {
             failures.push(format!("{name}: the report calls an exact copy {relation}"));
         }
@@ -680,21 +728,38 @@ fn wrong_copies(entry: &str) -> Vec<String> {
             .split_first()
             .unwrap();
         for other in others {
-            let stand_in = match (first["name"].as_str(), other["name"].as_str()) {
-                (Some(ours), Some(theirs)) => renamed(piece(first), ours, theirs),
-                _ => piece(first).to_owned(),
+            let names = first["name"].as_str().zip(other["name"].as_str());
+            let stand_in = match names {
+                Some((ours, theirs)) => renamed(piece(first), ours, theirs),
+                None => piece(first).to_owned(),
             };
-            let mut text = source.to_owned();
-            text.replace_range(bytes(other, "start")..bytes(other, "end"), &stand_in);
-            let (after, _dir) = printed_by(&text);
-            let same = after.as_ref() == Ok(&printed);
+            let (same, shown) = with(other, &stand_in);
             if same != (relation != "shape") {
                 failures.push(format!(
-                    "{name}: the report calls the copies {relation}, and the first {} for its twin\n{text}\n{after:?}",
+                    "{name}: the report calls the copies {relation}, and the first {} for its twin\n{shown}",
                     if same { "can stand in" } else { "cannot stand in" },
                 ));
             }
+            let one = names
+                .filter(|_| home(first) != home(other))
+                .and_then(|names| {
+                    shared_definition(language, &files[home(first)].0, names.0, names.1)
+                });
+            let Some(one) = one else {
+                continue;
+            };
+            shared += 1;
+            let (same, shown) = with(other, &one);
+            if same != (relation != "shape" && apart == 0) {
+                failures.push(format!(
+                    "{name}: the report calls the copies {relation} with {apart} names apart, and one definition {} both\n{shown}",
+                    if same { "serves" } else { "cannot serve" },
+                ));
+            }
         }
+    }
+    if shares && shared == 0 {
+        failures.push(format!("{name}: no copy gave way to one shared definition"));
     }
     failures
 }

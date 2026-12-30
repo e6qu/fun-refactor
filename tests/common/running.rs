@@ -60,12 +60,42 @@ pub fn run_with(
                 .envs(env.iter().cloned())
                 .current_dir(dir),
         ),
-        "java" => attempt(
-            Command::new("java")
-                .arg(file)
-                .envs(env.iter().cloned())
-                .current_dir(dir),
-        ),
+        "java" => {
+            let sources = || {
+                std::fs::read_dir(dir)
+                    .unwrap()
+                    .flatten()
+                    .map(|entry| entry.path())
+            };
+            let written = |path: &std::path::PathBuf| path.extension() == Some("java".as_ref());
+            let sources: Vec<_> = sources().filter(written).collect();
+            if sources.len() == 1 {
+                return attempt(
+                    Command::new("java")
+                        .arg(file)
+                        .envs(env.iter().cloned())
+                        .current_dir(dir),
+                );
+            }
+            let classes = dir.join("built-classes");
+            attempt(
+                Command::new("javac")
+                    .arg("-d")
+                    .arg(&classes)
+                    .args(&sources)
+                    .current_dir(dir),
+            )?;
+            let printed = attempt(
+                Command::new("java")
+                    .arg("-cp")
+                    .arg(&classes)
+                    .arg(file.trim_end_matches(".java"))
+                    .envs(env.iter().cloned())
+                    .current_dir(dir),
+            );
+            std::fs::remove_dir_all(&classes).unwrap();
+            printed
+        }
         "go" => build("go", &["build"], "."),
         "rs" => build("rustc", &["--edition", "2021", "-A", "warnings"], file),
         other => panic!("no runtime for {other}"),

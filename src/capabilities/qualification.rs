@@ -151,7 +151,7 @@ impl Capability {
                 },
                 C::Duplicates => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each copy put in place of its twin. Copies reported as identical or renamed must leave the output unchanged, and copies reported as shape must change it. The cases cover whole functions and statement runs inside longer functions. Copies in several files and copies outside statement lists stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run with each copy put in place of its twin. Copies reported as identical or renamed must leave the output unchanged, and copies reported as shape must change it. The cases cover whole functions and statement runs, in one file and across files. In Python, TypeScript and Rust an import of the first copy also replaces its twin. The output must then stay unchanged unless the report names a definition the copies read apart. Copies outside statement lists and names bound at run time stay open.",
                 },
                 C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",

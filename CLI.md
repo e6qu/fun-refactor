@@ -560,6 +560,12 @@ copies differ in a value or in a name the surrounding code reads; compare them
 before you merge them. With `--json` each copy that is one whole declaration
 carries its `name`.
 
+Whole declarations with the same text can still mean different things. One file
+may set its own `LIMIT`, or import `scale` from another module. The finding then
+adds `The copies read different definitions of LIMIT.` and `--json` lists the
+names under `apart`. Keep such copies apart, or pass the name in as an argument
+before one definition serves both.
+
 ### `fr unused`
 
 Find declarations that appear unused, then review the search limits before deleting them.

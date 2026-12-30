@@ -4512,6 +4512,9 @@ fn cmd_duplicates(
             );
         }
         println!("  {}", class.relation.described());
+        if let Some(apart) = class.apart_described() {
+            println!("  {apart}");
+        }
     }
 
     if !classes.is_empty() {

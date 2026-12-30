@@ -37,11 +37,18 @@ pub struct CloneClass {
     /// Tokens in each instance, the size of the duplication.
     pub tokens: usize,
     pub relation: Relation,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub apart: Vec<String>,
     /// Every occurrence, in scan order.
     pub instances: Vec<Clone>,
 }
 
 impl CloneClass {
+    pub fn apart_described(&self) -> Option<String> {
+        let names = self.apart.join(", ");
+        (!names.is_empty()).then(|| format!("The copies read different definitions of {names}."))
+    }
+
     /// Tokens one factoring would take out of the file.
     pub fn redundant_tokens(&self) -> usize {
         self.tokens * (self.instances.len() - 1)
@@ -167,10 +174,12 @@ pub fn find(index: &Index, options: &Options) -> Result<Vec<CloneClass>> {
         }
 
         let first = &candidates[instances[0]];
+        let (relation, apart) = related(index, &files, &trees, &candidates, &instances, &mut known);
         let mut class = CloneClass {
             language: files[first.file_index].1,
             tokens: first.tokens,
-            relation: related(index, &files, &trees, &candidates, &instances, &mut known),
+            relation,
+            apart,
             instances: Vec::new(),
         };
         for m in instances {
@@ -223,7 +232,7 @@ fn related(
     candidates: &[Candidate],
     instances: &[usize],
     known: &mut relation::Known,
-) -> Relation {
+) -> (Relation, Vec<String>) {
     let place = |at: &usize| {
         let candidate = &candidates[*at];
         let (file, _, source) = &files[candidate.file_index];
@@ -238,12 +247,21 @@ fn related(
     };
     let places: Option<Vec<relation::Place<'_>>> = instances.iter().map(place).collect();
     let Some((first, others)) = places.as_deref().and_then(|places| places.split_first()) else {
-        return Relation::Shape;
+        return (Relation::Shape, Vec::new());
     };
-    let relations = others
-        .iter()
-        .map(|other| relation::between(index, known, first, other));
-    relations.max().unwrap_or(Relation::Identical)
+    let mut relation = Relation::Identical;
+    for other in others {
+        relation = relation.max(relation::between(index, known, first, other));
+    }
+    let mut apart = Vec::new();
+    if relation != Relation::Shape {
+        for other in others {
+            apart.extend(relation::apart(index, known, first, other));
+        }
+    }
+    apart.sort();
+    apart.dedup();
+    (relation, apart)
 }
 
 fn overlaps(a: Span, b: Span) -> bool {
