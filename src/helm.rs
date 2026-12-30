@@ -497,6 +497,10 @@ impl Template {
         }
     }
 
+    pub fn dot_path(&self, action: usize) -> Option<Vec<String>> {
+        self.with_prefix(self.actions[action].enclosing)
+    }
+
     /// The values subtree an enclosing `with` bound the dot to, if it bound one.
     fn with_prefix(&self, region: Option<usize>) -> Option<Vec<String>> {
         let mut current = region;

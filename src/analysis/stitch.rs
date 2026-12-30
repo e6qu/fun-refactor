@@ -10,6 +10,7 @@ use anyhow::Result;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod lists;
 mod reads;
 
 /// One end-to-end route from configuration into code.
@@ -192,6 +193,9 @@ fn env_declarations(
         if !matches!(info.language, Language::Helm | Language::Yaml) {
             continue;
         }
+        if chart_values(index, path) {
+            continue;
+        }
         let Some(source) = read(path) else {
             continue;
         };
@@ -226,7 +230,9 @@ fn env_declarations(
                     lines: &line_index,
                     source: &source,
                 };
-                for (name, values_path) in place.ranged(index, path, name_key, &values, available) {
+                for (name, values_path) in
+                    place.ranged(index, path, name_key, &values, read, available)
+                {
                     found.push(Declaration {
                         name,
                         file: path.clone(),
@@ -258,6 +264,39 @@ fn env_declarations(
                     line,
                     values_path: templated_values_path(&template, &line_index, &source, value_key),
                     conditional_on: describe(&template.conditions_at(value_key.name_span.start)),
+                });
+            }
+        }
+
+        for (at, action) in template.actions.iter().enumerate() {
+            let pours = action.kind == helm::ActionKind::Expression
+                && action.functions.iter().any(|called| called == "toYaml");
+            if !pours || !lists::under_env(&keys, action, &line_index, &source) {
+                continue;
+            }
+            let whole = action
+                .refs
+                .first()
+                .and_then(|reference| match reference.root {
+                    helm::RefRoot::Dot => template.dot_path(at),
+                    _ => template.values_path_of(at, reference),
+                });
+            let Some(whole) = whole.filter(|whole| !whole.is_empty()) else {
+                continue;
+            };
+            let defined = values_file_defining(index, path, &whole, available);
+            let Some(values) = defined.and_then(|defined| read(&defined)) else {
+                continue;
+            };
+            let line = line_index.line_col(action.span.start, &source).line;
+            let conditional_on = describe(&template.conditions_at(action.span.start));
+            for (name, values_path) in lists::entries(&values, &whole, true) {
+                found.push(Declaration {
+                    name,
+                    file: path.clone(),
+                    line,
+                    values_path,
+                    conditional_on: conditional_on.clone(),
                 });
             }
         }
@@ -373,23 +412,38 @@ struct Place<'a> {
 }
 
 impl Place<'_> {
-    fn named(&self, key: &Symbol) -> Vec<&str> {
+    fn written_after(&self, key: &Symbol) -> Vec<&helm::Ref> {
         let line = self.lines.line_col(key.name_span.start, self.source).line;
         let Some(whole) = self.lines.line_span(line) else {
             return Vec::new();
         };
         let after = Span::new(key.name_span.end, whole.end.max(key.name_span.end));
+        let actions = self.template.actions_in(after);
+        let refs = actions.into_iter().flat_map(|(_, action)| &action.refs);
+        refs.collect()
+    }
+
+    fn named(&self, key: &Symbol) -> Vec<&str> {
         let mut names = Vec::new();
-        for (_, action) in self.template.actions_in(after) {
-            for reference in &action.refs {
-                if let (helm::RefRoot::Variable(name), true) =
-                    (&reference.root, reference.path.is_empty())
-                {
-                    names.push(name.as_str());
-                }
+        for reference in self.written_after(key) {
+            if let (helm::RefRoot::Variable(name), true) =
+                (&reference.root, reference.path.is_empty())
+            {
+                names.push(name.as_str());
             }
         }
         names
+    }
+
+    fn field(&self, key: &Symbol, item: Option<&str>, name: &str) -> bool {
+        self.written_after(key).into_iter().any(|reference| {
+            let rooted = match &reference.root {
+                helm::RefRoot::Context => true,
+                helm::RefRoot::Variable(held) => item == Some(held.as_str()),
+                _ => false,
+            };
+            rooted && reference.path == [name]
+        })
     }
 
     fn ranged(
@@ -398,6 +452,7 @@ impl Place<'_> {
         file: &Path,
         name_key: &Symbol,
         values: &[&Symbol],
+        read: &impl Fn(&Path) -> Option<String>,
         available: &impl Fn(&Path) -> bool,
     ) -> Vec<(String, Option<Vec<String>>)> {
         let guards = self.template.guards_at(name_key.name_span.start);
@@ -413,12 +468,6 @@ impl Place<'_> {
         let helm::ActionKind::Range { variables, .. } = &opener.kind else {
             return Vec::new();
         };
-        let [key, value] = variables.as_slice() else {
-            return Vec::new();
-        };
-        if self.named(name_key) != [key.as_str()] {
-            return Vec::new();
-        }
         let path = opener
             .refs
             .iter()
@@ -429,6 +478,18 @@ impl Place<'_> {
         let Some(defined) = values_file_defining(index, file, &path, available) else {
             return Vec::new();
         };
+        let item = variables.last().map(String::as_str);
+        if self.field(name_key, item, "name") {
+            let supplied = values.iter().any(|one| self.field(one, item, "value"));
+            let listed = read(&defined).map(|text| lists::entries(&text, &path, supplied));
+            return listed.unwrap_or_default();
+        }
+        let [key, value] = variables.as_slice() else {
+            return Vec::new();
+        };
+        if self.named(name_key) != [key.as_str()] {
+            return Vec::new();
+        }
         let keys: Vec<&Symbol> = index
             .files()
             .filter(|(at, _)| **at == defined)
@@ -496,6 +557,12 @@ fn describe(guards: &[helm::Guard]) -> Option<String> {
             .collect::<Vec<_>>()
             .join(" and ")
     })
+}
+
+fn chart_values(index: &Index, file: &Path) -> bool {
+    let name = file.file_name().and_then(|name| name.to_str());
+    let chart = file.with_file_name("Chart.yaml");
+    name.is_some_and(|name| name.starts_with("values")) && index.file(&chart).is_some()
 }
 
 /// Is this key inside an `env:` sequence?
