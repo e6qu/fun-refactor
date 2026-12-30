@@ -17,7 +17,7 @@ class ResolutionEvidence(unittest.TestCase):
     def packet(self, root):
         sites = [{'file': 'Proof.lean', 'span': {'start': 10, 'end': 11}}]
         workloads = ['members-128', 'members-256', 'assignments-128', 'repository']
-        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'rust_tuple_names': 1, 'budgets': {
+        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'rust_tuple_names': 1, 'rust_loop_names': 0, 'budgets': {
             'workloads': workloads, 'repetitions': 2, 'measurement_timeout_seconds': 60}}))
         samples = [{'workload': workload, 'symbols': 4, 'references': 10, 'answer_bytes': 12,
                     'answer_sha256': 'b' * 64, 'build_seconds': 0.1, 'process_seconds': 1,
@@ -66,6 +66,25 @@ class ResolutionEvidence(unittest.TestCase):
 }
 """
         self.assertEqual(rust_tuple_names(source), 2)
+
+    def test_rust_loop_names_are_counted_only_where_a_loop_binds_them(self):
+        from lean_reference_corrections import rust_loop_names
+        source = b"""impl Walk for Tree {
+    fn walk(&self) {
+        for a in items() {}
+        for (b, c) in pairs() {}
+        for (d, (e, f)) in nested() {}
+        for _ in items() {}
+        for &g in refs() {}
+        for mut h in items() {}
+        // for i in items() {}
+        let text = "for j in items() {}";
+        assert!({ for k in items() {} true });
+        let held: Box<dyn for<'a> Fn(&'a str)> = make();
+    }
+}
+"""
+        self.assertEqual(rust_loop_names(source), 4)
 
     def test_exact_correction_keeps_the_original_baseline(self):
         with tempfile.TemporaryDirectory() as temporary:

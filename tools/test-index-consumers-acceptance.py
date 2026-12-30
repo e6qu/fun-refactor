@@ -20,7 +20,7 @@ class ConsumerEvidence(unittest.TestCase):
         baseline = {'samples': [{'workload': workload, 'symbols': 4, 'references': 10, 'queries': 2,
                                  'answer_bytes': 12} for workload in ('128', '512', 'repository')]}
         (root / 'baseline.json').write_text(json.dumps(baseline))
-        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'rust_tuple_names': 1}))
+        (root / 'task.json').write_text(json.dumps({'baseline': 'a' * 40, 'reader_review': 'review.json', 'python_unpacked_names': 2, 'rust_tuple_names': 1, 'rust_loop_names': 0}))
         previous = b'{"purpose":"unchanged first review"}\n'
         (root / 'lean-reader-review.json').write_bytes(previous)
         inventory = {'lean_facts_sha256': 'e' * 64,

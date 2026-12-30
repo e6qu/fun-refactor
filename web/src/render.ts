@@ -314,7 +314,7 @@ function renderDuplicates(classes: any[]): string {
     .slice(0, 25)
     .map(
       (c) =>
-        `<p class="count">${c.instances.length} copies, ${c.tokens} tokens each</p>` +
+        `<p class="count">${c.instances.length} copies, ${c.tokens} tokens each, ${escapeHtml(c.relation)}</p>` +
         list(
           c.instances.map(
             (i: any) =>

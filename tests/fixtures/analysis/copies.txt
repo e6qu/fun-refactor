@@ -412,3 +412,508 @@ fn second(items: &[i32]) -> i32 {
 fn main() {
     println!("{} {}", first(&[1, 5, 9]), second(&[2, 4, 6]));
 }
+##### 1 | 1 | py: statements copied into two functions
+def report(items):
+    print("report")
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total
+
+
+def audit(items, limit):
+    if limit < 0:
+        return 0
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total + limit
+
+
+print(report([1, 5, 9]), audit([2, 4, 6], 1))
+##### 0 | 1 | py: copied statements with other local names
+def report(items):
+    print("report")
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return len(items)
+
+
+def audit(items, limit):
+    if limit < 0:
+        return 0
+    count = 0
+    for entry in items:
+        if entry > 2:
+            count += entry * 3
+        else:
+            count -= entry
+    print("total", count)
+    return limit
+
+
+print(report([1, 5, 9]), audit([2, 4, 6], 1))
+##### 0 | 1 | py: copied statements whose name the rest reads
+def report(items):
+    print("report")
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total + len(items)
+
+
+def audit(items, limit):
+    if limit < 0:
+        return 0
+    count = 0
+    for entry in items:
+        if entry > 2:
+            count += entry * 3
+        else:
+            count -= entry
+    print("total", count)
+    return count + limit
+
+
+print(report([1, 5, 9]), audit([2, 4, 6], 1))
+##### 0 | 1 | py: copy that reads another outer name
+low = 2
+high = 5
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > low:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def second(items):
+    total = 0
+    for item in items:
+        if item > high:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+print(first([1, 5, 9]), second([2, 4, 6]))
+##### 1 | 1 | py: names not renamed alike
+def first(left, right):
+    total = 0
+    for item in left:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    for item in right:
+        total += item
+    return total
+
+
+def second(left, right):
+    total = 0
+    for item in left:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    for item in left:
+        total += item
+    return total
+
+
+print(first([1, 5, 9], [1]), second([2, 4, 6], [100]))
+##### 1 | 1 | py: three copies
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def second(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def third(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+print(first([1, 5, 9]), second([2, 4, 6]), third([3, 3, 7]))
+##### 0 | 0 | py: copy with another operator
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def second(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item + 3
+        else:
+            total -= item
+    return total
+
+
+print(first([1, 5, 9]), second([2, 4, 6]))
+##### 1 | 1 | ts: statements copied into two functions
+function report(items: number[]): number {
+  console.log("report");
+  let total = 0;
+  for (const item of items) {
+    if (item > 2) {
+      total += item * 3;
+    } else {
+      total -= item;
+    }
+  }
+  console.log("total", total);
+  return total;
+}
+
+function audit(items: number[], limit: number): number {
+  if (limit < 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const item of items) {
+    if (item > 2) {
+      total += item * 3;
+    } else {
+      total -= item;
+    }
+  }
+  console.log("total", total);
+  return total + limit;
+}
+
+console.log(report([1, 5, 9]), audit([2, 4, 6], 1));
+##### 0 | 1 | ts: copied statements with other local names
+function report(items: number[]): number {
+  console.log("report");
+  let total = 0;
+  for (const item of items) {
+    if (item > 2) {
+      total += item * 3;
+    } else {
+      total -= item;
+    }
+  }
+  console.log("total", total);
+  return items.length;
+}
+
+function audit(items: number[], limit: number): number {
+  if (limit < 0) {
+    return 0;
+  }
+  let count = 0;
+  for (const entry of items) {
+    if (entry > 2) {
+      count += entry * 3;
+    } else {
+      count -= entry;
+    }
+  }
+  console.log("total", count);
+  return limit;
+}
+
+console.log(report([1, 5, 9]), audit([2, 4, 6], 1));
+##### 1 | 1 | go: statements copied into two functions
+package main
+
+import "fmt"
+
+func report(items []int) int {
+	fmt.Println("report")
+	total := 0
+	for _, item := range items {
+		if item > 2 {
+			total += item * 3
+		} else {
+			total -= item
+		}
+	}
+	fmt.Println("total", total)
+	return total
+}
+
+func audit(items []int, limit int) int {
+	if limit < 0 {
+		return 0
+	}
+	total := 0
+	for _, item := range items {
+		if item > 2 {
+			total += item * 3
+		} else {
+			total -= item
+		}
+	}
+	fmt.Println("total", total)
+	return total + limit
+}
+
+func main() {
+	fmt.Println(report([]int{1, 5, 9}), audit([]int{2, 4, 6}, 1))
+}
+##### 0 | 1 | go: copied statements with other local names
+package main
+
+import "fmt"
+
+func report(items []int) int {
+	fmt.Println("report")
+	total := 0
+	for _, item := range items {
+		if item > 2 {
+			total += item * 3
+		} else {
+			total -= item
+		}
+	}
+	fmt.Println("total", total)
+	return len(items)
+}
+
+func audit(items []int, limit int) int {
+	if limit < 0 {
+		return 0
+	}
+	count := 0
+	for _, entry := range items {
+		if entry > 2 {
+			count += entry * 3
+		} else {
+			count -= entry
+		}
+	}
+	fmt.Println("total", count)
+	return limit
+}
+
+func main() {
+	fmt.Println(report([]int{1, 5, 9}), audit([]int{2, 4, 6}, 1))
+}
+##### 0 | 1 | go: copied statements whose name the rest reads
+package main
+
+import "fmt"
+
+func report(items []int) int {
+	fmt.Println("report")
+	total := 0
+	for _, item := range items {
+		if item > 2 {
+			total += item * 3
+		} else {
+			total -= item
+		}
+	}
+	fmt.Println("total", total)
+	return total + len(items)
+}
+
+func audit(items []int, limit int) int {
+	if limit < 0 {
+		return 0
+	}
+	count := 0
+	for _, entry := range items {
+		if entry > 2 {
+			count += entry * 3
+		} else {
+			count -= entry
+		}
+	}
+	fmt.Println("total", count)
+	return count + limit
+}
+
+func main() {
+	fmt.Println(report([]int{1, 5, 9}), audit([]int{2, 4, 6}, 1))
+}
+##### 1 | 1 | java: statements copied into two functions
+public class Main {
+    static int report(int[] items) {
+        System.out.println("report");
+        int total = 0;
+        for (int item : items) {
+            if (item > 2) {
+                total += item * 3;
+            } else {
+                total -= item;
+            }
+        }
+        System.out.println("total " + total);
+        return total;
+    }
+
+    static int audit(int[] items, int limit) {
+        if (limit < 0) {
+            return 0;
+        }
+        int total = 0;
+        for (int item : items) {
+            if (item > 2) {
+                total += item * 3;
+            } else {
+                total -= item;
+            }
+        }
+        System.out.println("total " + total);
+        return total + limit;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(report(new int[] {1, 5, 9}) + " " + audit(new int[] {2, 4, 6}, 1));
+    }
+}
+##### 0 | 1 | java: copied statements with other local names
+public class Main {
+    static int report(int[] items) {
+        System.out.println("report");
+        int total = 0;
+        for (int item : items) {
+            if (item > 2) {
+                total += item * 3;
+            } else {
+                total -= item;
+            }
+        }
+        System.out.println("total " + total);
+        return items.length;
+    }
+
+    static int audit(int[] items, int limit) {
+        if (limit < 0) {
+            return 0;
+        }
+        int count = 0;
+        for (int entry : items) {
+            if (entry > 2) {
+                count += entry * 3;
+            } else {
+                count -= entry;
+            }
+        }
+        System.out.println("total " + count);
+        return limit;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(report(new int[] {1, 5, 9}) + " " + audit(new int[] {2, 4, 6}, 1));
+    }
+}
+##### 1 | 1 | rs: statements copied into two functions
+fn report(items: &[i32]) -> i32 {
+    println!("report");
+    let mut total = 0;
+    for item in items {
+        if *item > 2 {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    println!("total {}", total);
+    total
+}
+
+fn audit(items: &[i32], limit: i32) -> i32 {
+    if limit < 0 {
+        return 0;
+    }
+    let mut total = 0;
+    for item in items {
+        if *item > 2 {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    println!("total {}", total);
+    total + limit
+}
+
+fn main() {
+    println!("{} {}", report(&[1, 5, 9]), audit(&[2, 4, 6], 1));
+}
+##### 0 | 1 | rs: copied statements with other local names
+fn report(items: &[i32]) -> i32 {
+    println!("report");
+    let mut total = 0;
+    for item in items {
+        if *item > 2 {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    println!("total {}", total);
+    items.len() as i32
+}
+
+fn audit(items: &[i32], limit: i32) -> i32 {
+    if limit < 0 {
+        return 0;
+    }
+    let mut count = 0;
+    for entry in items {
+        if *entry > 2 {
+            count += *entry * 3;
+        } else {
+            count -= *entry;
+        }
+    }
+    println!("total {}", count);
+    limit
+}
+
+fn main() {
+    println!("{} {}", report(&[1, 5, 9]), audit(&[2, 4, 6], 1));
+}

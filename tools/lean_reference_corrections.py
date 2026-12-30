@@ -16,6 +16,8 @@ MACRO = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*!\s*[(\[{]')
 LET = re.compile(rb'(?<![A-Za-z0-9_])let\s*\(')
 NAME = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*\Z')
 COMMENT = re.compile(rb'/\*|\*/')
+LOOP = re.compile(rb'(?<![A-Za-z0-9_])for\s+(?:([A-Za-z_][A-Za-z0-9_]*)|(\())')
+IN = re.compile(rb'\s+in(?![A-Za-z0-9_])')
 
 
 def indexed(snapshot, suffixes):
@@ -88,6 +90,20 @@ def rust_code(source):
     return source
 
 
+def tuple_parts(source, opened):
+    end, parts, depth, start = closing(source, opened), [], 0, opened
+    for at in range(opened, end - 1):
+        depth += (source[at:at + 1] in b'([{') - (source[at:at + 1] in b')]}')
+        if source[at:at + 1] == b',' and depth == 0:
+            parts.append(source[start:at])
+            start = at + 1
+    return end, parts + [source[start:end - 1]]
+
+
+def plain_names(parts):
+    return sum(bool(NAME.match(part.strip())) and part.strip() != b'_' for part in parts)
+
+
 def rust_tuple_names(source):
     """Count names bound by `let (a, b) = value;`, read without fr's parser."""
     source, total = rust_code(source), 0
@@ -95,15 +111,22 @@ def rust_tuple_names(source):
         before = source[:match.start()].rstrip()
         if before and before[-1:] not in b'{};':
             continue
-        end, parts, depth, start = closing(source, match.end()), [], 0, match.end()
-        for at in range(match.end(), end - 1):
-            depth += (source[at:at + 1] in b'([{') - (source[at:at + 1] in b')]}')
-            if source[at:at + 1] == b',' and depth == 0:
-                parts.append(source[start:at])
-                start = at + 1
-        parts.append(source[start:end - 1])
+        _, parts = tuple_parts(source, match.end())
         if len(parts) > 1:
-            total += sum(bool(NAME.match(part.strip())) and part.strip() != b'_' for part in parts)
+            total += plain_names(parts)
+    return total
+
+
+def rust_loop_names(source):
+    """Count names bound by `for a in values` and `for (a, b) in values`, read without fr's parser."""
+    source, total = rust_code(source), 0
+    for match in LOOP.finditer(source):
+        if match.group(1):
+            total += bool(IN.match(source, match.end())) and match.group(1) != b'_'
+            continue
+        end, parts = tuple_parts(source, match.end())
+        if IN.match(source, end):
+            total += plain_names(parts)
     return total
 
 
@@ -111,9 +134,13 @@ def unpacked_rust_names(snapshot):
     return sum(rust_tuple_names(path.read_bytes()) for path in indexed(snapshot, ('.rs',)))
 
 
+def looped_rust_names(snapshot):
+    return sum(rust_loop_names(path.read_bytes()) for path in indexed(snapshot, ('.rs',)))
+
+
 def moved_names(task_path):
     task = json.loads(task_path.read_text())
-    return task['python_unpacked_names'] + task['rust_tuple_names']
+    return task['python_unpacked_names'] + task['rust_tuple_names'] + task['rust_loop_names']
 
 
 def wildcard_sites(task_path):
@@ -135,6 +162,8 @@ def check_snapshot(task_path, snapshot):
     assert counted == recorded, ('python_unpacked_names', counted, recorded)
     counted, recorded = unpacked_rust_names(snapshot), json.loads(task_path.read_text())['rust_tuple_names']
     assert counted == recorded, ('rust_tuple_names', counted, recorded)
+    counted, recorded = looped_rust_names(snapshot), json.loads(task_path.read_text())['rust_loop_names']
+    assert counted == recorded, ('rust_loop_names', counted, recorded)
 
 
 def review_path(task_path):

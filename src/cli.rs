@@ -4511,6 +4511,7 @@ fn cmd_duplicates(
                 instance.end_line
             );
         }
+        println!("  {}", class.relation.described());
     }
 
     if !classes.is_empty() {

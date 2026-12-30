@@ -195,7 +195,7 @@
   name: (identifier) @name) @definition.parameter
 
 (enhanced_for_statement
-  name: (identifier) @name) @definition.variable
+  name: (identifier) @name @definition.variable)
 
 (type_parameter
   (type_identifier) @name) @definition.parameter

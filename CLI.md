@@ -552,6 +552,14 @@ fr duplicates [--min-tokens <N>] [--exact] [--lang <L>] [--path <P>]
 Structural by default, so two copies that differ in their names still match.
 `--exact` demands the same tokens.
 
+A copy can be one whole block or a run of statements that two longer bodies
+share. Each finding states how its copies relate. `identical` copies have the
+same tokens. `renamed` copies differ only in their own names and in names each
+declares and reads inside itself, so one can stand in for the other. `shape`
+copies differ in a value or in a name the surrounding code reads; compare them
+before you merge them. With `--json` each copy that is one whole declaration
+carries its `name`.
+
 ### `fr unused`
 
 Find declarations that appear unused, then review the search limits before deleting them.
