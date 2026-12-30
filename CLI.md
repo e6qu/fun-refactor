@@ -277,8 +277,9 @@ A Go `range` gives the index and the element their types.
 A Python list or dictionary written with items of one type gives that type to its items.
 That holds while the file never adds to it or stores into it.
 
-Some values stay without a type: a Python dictionary and a TypeScript object literal.
-So does a Rust value whose type the compiler works out from later use.
+A Python dictionary is a `dict`.
+Some values stay without a type: a TypeScript object literal, and a Rust value whose type
+the compiler works out from later use.
 
 ### `fr implementations`
 

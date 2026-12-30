@@ -155,7 +155,7 @@ impl Capability {
                 },
                 C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. The bindings cover literals, calls, built-in functions and methods, operators, indexing, loops and unpacked names. Dictionaries, object literals and Rust values typed by later use stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. The bindings cover literals, calls, built-in functions and methods, operators, indexing, loops and unpacked names. TypeScript object literals and Rust values typed by later use stay open.",
                 },
                 C::Provenance => IndependentCheck {
                     target: "tests/link_behavior.rs",
