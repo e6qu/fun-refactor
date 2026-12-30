@@ -917,3 +917,520 @@ fn audit(items: &[i32], limit: i32) -> i32 {
 fn main() {
     println!("{} {}", report(&[1, 5, 9]), audit(&[2, 4, 6], 1));
 }
+##### 1 | 1 | shared | py: one function written in two files
+@@@ a.py
+def total_of(items):
+    result = 0
+    for item in items:
+        if item > 2:
+            result += item * 3
+        else:
+            result -= item
+    return result
+@@@ b.py
+def total_of(items):
+    result = 0
+    for item in items:
+        if item > 2:
+            result += item * 3
+        else:
+            result -= item
+    return result
+
+
+def more(items):
+    return total_of(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.total_of([1, 5, 9]), b.more([2, 4, 6]))
+##### 0 | 1 | shared | py: copy with other names in another file
+@@@ a.py
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+def second(items):
+    count = 0
+    for entry in items:
+        if entry > 2:
+            count += entry * 3
+        else:
+            count -= entry
+    return count
+
+
+def more(items):
+    return second(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 0 | 1 | shared | py: copy with another number in another file
+@@@ a.py
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+def second(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 4
+        else:
+            total -= item
+    return total
+
+
+def more(items):
+    return second(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 1 | 1 | shared | py: each file sets its own limit
+@@@ a.py
+LIMIT = 2
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > LIMIT:
+            total += item * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+LIMIT = 5
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > LIMIT:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def more(items):
+    return first(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 1 | 1 | shared | py: both files read one limit
+@@@ a.py
+LIMIT = 2
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > LIMIT:
+            total += item * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+from a import LIMIT
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > LIMIT:
+            total += item * 3
+        else:
+            total -= item
+    return total
+
+
+def more(items):
+    return first(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 1 | 1 | shared | py: each file brings its own helper
+@@@ a.py
+from fast import scale
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += scale(item) * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+from slow import scale
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += scale(item) * 3
+        else:
+            total -= item
+    return total
+
+
+def more(items):
+    return first(items) + 1
+@@@ fast.py
+def scale(value):
+    return value * 2
+@@@ slow.py
+def scale(value):
+    return value + 7
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 1 | 1 | shared | py: both files bring one library
+@@@ a.py
+import math
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += math.floor(item / 2) * 3
+        else:
+            total -= item
+    return total
+@@@ b.py
+import math
+import sys
+
+
+def first(items):
+    total = 0
+    for item in items:
+        if item > 2:
+            total += math.floor(item / 2) * 3
+        else:
+            total -= item
+    return total
+
+
+def more(items):
+    return first(items) + 1
+@@@ main.py
+import a
+import b
+
+print(a.first([1, 5, 9]), b.more([2, 4, 6]))
+##### 1 | 1 | py: statements copied into another file
+@@@ a.py
+def report(items):
+    print("report")
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total
+@@@ b.py
+def audit(items, limit):
+    if limit < 0:
+        return 0
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total + limit
+@@@ main.py
+import a
+import b
+
+print(a.report([1, 5, 9]), b.audit([2, 4, 6], 1))
+##### 0 | 1 | py: copied statements with other names in another file
+@@@ a.py
+def report(items):
+    print("report")
+    total = 0
+    for item in items:
+        if item > 2:
+            total += item * 3
+        else:
+            total -= item
+    print("total", total)
+    return total
+@@@ b.py
+def audit(items, limit):
+    if limit < 0:
+        return 0
+    count = 0
+    for entry in items:
+        if entry > 2:
+            count += entry * 3
+        else:
+            count -= entry
+    print("total", count)
+    return limit
+@@@ main.py
+import a
+import b
+
+print(a.report([1, 5, 9]), b.audit([2, 4, 6], 1))
+##### 0 | 1 | shared | ts: copy with other names in another file
+@@@ a.ts
+function first(items: number[]): number {
+    let total = 0;
+    for (const item of items) {
+        if (item > 2) {
+            total += item * 3;
+        } else {
+            total -= item;
+        }
+    }
+    return total;
+}
+
+export { first };
+@@@ b.ts
+function second(items: number[]): number {
+    let count = 0;
+    for (const entry of items) {
+        if (entry > 2) {
+            count += entry * 3;
+        } else {
+            count -= entry;
+        }
+    }
+    return count;
+}
+
+export function more(items: number[]): number {
+    return second(items) + 1;
+}
+@@@ main.ts
+import { first } from "./a.ts";
+import { more } from "./b.ts";
+
+console.log(first([1, 5, 9]), more([2, 4, 6]));
+##### 1 | 1 | shared | ts: each file sets its own limit
+@@@ a.ts
+const LIMIT = 2;
+
+function first(items: number[]): number {
+    let total = 0;
+    for (const item of items) {
+        if (item > LIMIT) {
+            total += item * 3;
+        } else {
+            total -= item;
+        }
+    }
+    return total;
+}
+
+export { first };
+@@@ b.ts
+const LIMIT = 5;
+
+function first(items: number[]): number {
+    let total = 0;
+    for (const item of items) {
+        if (item > LIMIT) {
+            total += item * 3;
+        } else {
+            total -= item;
+        }
+    }
+    return total;
+}
+
+export function more(items: number[]): number {
+    return first(items) + 1;
+}
+@@@ main.ts
+import { first } from "./a.ts";
+import { more } from "./b.ts";
+
+console.log(first([1, 5, 9]), more([2, 4, 6]));
+##### 0 | 1 | shared | rs: copy with other names in another file
+@@@ a.rs
+pub fn first(items: &[i64]) -> i64 {
+    let mut total = 0;
+    for item in items {
+        if *item > 2 {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    total
+}
+@@@ b.rs
+pub fn second(items: &[i64]) -> i64 {
+    let mut count = 0;
+    for entry in items {
+        if *entry > 2 {
+            count += *entry * 3;
+        } else {
+            count -= *entry;
+        }
+    }
+    count
+}
+
+pub fn more(items: &[i64]) -> i64 {
+    second(items) + 1
+}
+@@@ main.rs
+mod a;
+mod b;
+
+fn main() {
+    println!("{} {}", a::first(&[1, 5, 9]), b::more(&[2, 4, 6]));
+}
+##### 1 | 1 | shared | rs: each file sets its own limit
+@@@ a.rs
+const LIMIT: i64 = 2;
+
+pub fn first(items: &[i64]) -> i64 {
+    let mut total = 0;
+    for item in items {
+        if *item > LIMIT {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    total
+}
+@@@ b.rs
+const LIMIT: i64 = 5;
+
+pub fn first(items: &[i64]) -> i64 {
+    let mut total = 0;
+    for item in items {
+        if *item > LIMIT {
+            total += *item * 3;
+        } else {
+            total -= *item;
+        }
+    }
+    total
+}
+
+pub fn more(items: &[i64]) -> i64 {
+    first(items) + 1
+}
+@@@ main.rs
+mod a;
+mod b;
+
+fn main() {
+    println!("{} {}", a::first(&[1, 5, 9]), b::more(&[2, 4, 6]));
+}
+##### 0 | 1 | go: copy with other names in another file
+@@@ first.go
+package main
+
+func first(items []int) int {
+	total := 0
+	for _, item := range items {
+		if item > 2 {
+			total += item * 3
+		} else {
+			total -= item
+		}
+	}
+	return total
+}
+
+func bump(n int) int {
+	return n + 1
+}
+@@@ second.go
+package main
+
+func second(items []int) int {
+	count := 0
+	for _, entry := range items {
+		if entry > 2 {
+			count += entry * 3
+		} else {
+			count -= entry
+		}
+	}
+	return count
+}
+@@@ main.go
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println(bump(first([]int{1, 5, 9})), second([]int{2, 4, 6}))
+}
+##### 0 | 1 | java: copy with other names in another file
+@@@ Left.java
+class Left {
+    static int total(int[] items) {
+        int total = 0;
+        for (int item : items) {
+            if (item > 2) {
+                total += item * 3;
+            } else {
+                total -= item;
+            }
+        }
+        return total;
+    }
+
+    static int bump(int n) {
+        return n + 1;
+    }
+}
+@@@ Right.java
+class Right {
+    static int total(int[] items) {
+        int count = 0;
+        for (int entry : items) {
+            if (entry > 2) {
+                count += entry * 3;
+            } else {
+                count -= entry;
+            }
+        }
+        return count;
+    }
+}
+@@@ Main.java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(Left.bump(Left.total(new int[] {1, 5, 9})) + " " + Right.total(new int[] {2, 4, 6}));
+    }
+}

@@ -1,7 +1,7 @@
 use crate::index::Index;
-use crate::model::{Symbol, SymbolId};
+use crate::model::{ReferenceKind, Symbol, SymbolId};
 use crate::span::Span;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use tree_sitter::Node;
 
@@ -74,6 +74,7 @@ fn entity(index: &Index, id: SymbolId) -> SymbolId {
 pub(super) struct Names {
     declared: HashMap<(usize, usize), SymbolId>,
     read: HashMap<(usize, usize), SymbolId>,
+    loose: HashSet<(usize, usize)>,
 }
 
 pub(super) type Known = HashMap<std::path::PathBuf, Names>;
@@ -88,13 +89,101 @@ fn names<'k>(index: &Index, known: &'k mut Known, file: &Path) -> &'k Names {
             names.declared.entry(at).or_insert(symbol.id);
         }
         for reference in index.references_in(file) {
-            if let Some(target) = reference.target {
-                let at = (reference.span.start, reference.span.end);
-                names.read.entry(at).or_insert(target);
+            let at = (reference.span.start, reference.span.end);
+            match reference.target {
+                Some(target) => {
+                    names.read.entry(at).or_insert(target);
+                }
+                None if plain(reference.kind) => {
+                    names.loose.insert(at);
+                }
+                None => {}
             }
         }
         names
     })
+}
+
+fn plain(kind: ReferenceKind) -> bool {
+    use ReferenceKind::{Call, Identifier, Namespace, Type};
+    matches!(kind, Identifier | Namespace | Call | Type)
+}
+
+#[derive(PartialEq, Eq)]
+enum Origin {
+    Defined(SymbolId),
+    Brought(String, String),
+    Free,
+}
+
+fn brought(index: &Index, copy: &Place<'_>, text: &str) -> Origin {
+    let info = index.file(copy.file);
+    let imports = info.into_iter().flat_map(|info| info.imports.iter());
+    for import in imports {
+        let named = import.names.iter().find(|name| name.local == text);
+        let ends = [
+            import.path.split(['.', '/', ':']).next(),
+            import.path.rsplit(['.', '/', ':']).next(),
+        ];
+        let whole = match &import.alias {
+            Some(alias) => alias == text,
+            None => import.names.is_empty() && ends.contains(&Some(text)),
+        };
+        if named.is_none() && !whole {
+            continue;
+        }
+        let original = named.map_or("", |name| name.original.as_str());
+        let home = index.resolve_import_path(copy.file, &import.path);
+        let there = {
+            let symbols = home.as_deref().and_then(|home| index.file(home));
+            let symbols = symbols.into_iter().flat_map(|info| info.symbols.iter());
+            let mut declared = symbols.filter_map(|id| index.symbol(*id));
+            declared.find(|symbol| symbol.container.is_none() && symbol.name == original)
+        };
+        let written = home.map_or_else(|| import.path.clone(), |home| home.display().to_string());
+        return match there {
+            Some(symbol) => Origin::Defined(entity(index, symbol.id)),
+            None => Origin::Brought(written, original.to_owned()),
+        };
+    }
+    Origin::Free
+}
+
+fn origin(index: &Index, known: &mut Known, copy: &Place<'_>, leaf: Span) -> Origin {
+    let names = names(index, known, copy.file);
+    let at = (leaf.start, leaf.end);
+    if let Some(id) = names.read.get(&at) {
+        return Origin::Defined(entity(index, *id));
+    }
+    if !names.loose.contains(&at) {
+        return Origin::Free;
+    }
+    brought(index, copy, leaf.text(copy.source))
+}
+
+pub(super) fn apart(
+    index: &Index,
+    known: &mut Known,
+    first: &Place<'_>,
+    other: &Place<'_>,
+) -> Vec<String> {
+    let (ours, theirs) = (leaves(first), leaves(other));
+    if first.own.is_none() || other.own.is_none() || ours.len() != theirs.len() {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for (a, b) in ours.iter().zip(&theirs) {
+        let from = bound(index, known, first, *a);
+        let to = bound(index, known, other, *b);
+        let (Bound::Outside(ours), Bound::Outside(theirs)) = (from, to) else {
+            continue;
+        };
+        let same = origin(index, known, first, *a) == origin(index, known, other, *b);
+        if ours == theirs && !same {
+            found.push(ours);
+        }
+    }
+    found
 }
 
 fn bound(index: &Index, known: &mut Known, copy: &Place<'_>, leaf: Span) -> Bound {

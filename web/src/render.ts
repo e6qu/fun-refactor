@@ -315,6 +315,9 @@ function renderDuplicates(classes: any[]): string {
     .map(
       (c) =>
         `<p class="count">${c.instances.length} copies, ${c.tokens} tokens each, ${escapeHtml(c.relation)}</p>` +
+        (c.apart?.length
+          ? `<p class="hint">The copies read different definitions of ${escapeHtml(c.apart.join(", "))}.</p>`
+          : "") +
         list(
           c.instances.map(
             (i: any) =>
