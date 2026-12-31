@@ -1,13 +1,22 @@
 # Decide what to keep, simplify or replace
 
 This review supports the [completion roadmap](../PLAN.md#completion-roadmap).
-It incorporates the dictionary milestone and [#661's qualification orchestration](https://github.com/e6qu/fun-refactor/pull/661).
-The [completed product comparison](../tests/agent-eval/product-validation/validation/README.md)
-adds 96 accounted-for attempts, an evidence-led proof correction and reserved validation.
-No profile met the benefit rule. The corrected proof route remains useful for explicit checking and delivery;
-general agent time and cost savings are unproven.
-The findings below distinguish measured results from engineering hypotheses.
-They identify work to investigate; they do not remove public functionality or change frozen study limits.
+It separates measured results from engineering hypotheses.
+It names work to investigate. It removes no public functionality and changes no frozen study limit.
+
+- The [completed comparison](../tests/agent-eval/product-validation/validation/README.md) accounts for 96 attempts. No profile met the benefit rule.
+- The corrected proof route stays for explicit checking and delivery. General time and cost savings remain unproven.
+- Each analysis capability now has an independent check. Those checks found real defects in small written programs.
+- Small programs cannot show how fr behaves on shipped code. The [real-test protocol](real-tests.md) supplies that measurement.
+
+## Choose work from real tests
+
+| Observation | Decision |
+| --- | --- |
+| Every scope statement names forms that stay open, and it always will | Stop choosing work from an open form alone |
+| The agent study predates the later fixes | Measure again with [local sessions](real-tests.md#local-opencode-sessions), after the checks agree |
+| R4 had no rule that ends it | Close R4 by the [three conditions](../PLAN.md#r4-complete-missing-workflows) in the plan |
+| An evidence refresh takes one to four hours for each PR | Batch related fixes from one real-test round into one capability PR |
 
 ## Keep the product centered on complete jobs
 
@@ -102,7 +111,7 @@ A complete Rust frontend migration remains unsupported by the existing evidence.
 
 ## Work to stop adding without new evidence
 
-- More syntax increments without a named blocked workflow or uncovered promise.
+- More syntax increments without a miss on a real repository or a named blocked workflow.
 - Cache layers, daemons or persistent stores justified only by smaller inner-operation timings.
 - Proof diagrams or a proof-search engine without an observed obstacle they address.
 - Compiler and allocator comparisons without a new measured hypothesis.
