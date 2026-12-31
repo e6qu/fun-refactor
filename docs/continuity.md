@@ -14,7 +14,8 @@ This page gives a contributor the starting state. It keeps no backlog of its own
 - **Evidence.** The [evidence refresh](evidence-refresh.md) collects affected reports and publishes them in order.
 - **Agent study.** The [reserved validation](../tests/agent-eval/product-validation/validation/README.md) accepted 19/24 ordinary and 15/24 fr attempts. No profile met the benefit rule.
 - **Proofs.** The approved profile allows 1.5 GiB. The [Gruszka package check](gruszka-checks.md) passed under 1 GiB.
-- **Next.** The first [real-repository round](real-tests.md#prepared-and-remaining-work) compares fr with three pinned Python projects.
+- **Real tests.** The [first round](real-tests-baseline.md) found 331 of 699 recorded calls in the graph of three Python projects.
+- **Next.** Fix the baseline's [classes of miss](real-tests-baseline.md#classes-of-miss-in-the-call-graph), starting with constructors and special methods on `self`.
 
 ## Deliver one change
 

@@ -135,6 +135,7 @@ the other pages explain each action and its limits.
 - [CI latency and coverage](ci.md): test shards, complete coverage and runner time limits.
 - [Roadmap](../PLAN.md): unfinished product outcomes and acceptance gates.
 - [Real tests](real-tests.md): pinned repositories, oracles, pass rules and local opencode sessions.
+- [Real-repository baseline](real-tests-baseline.md): the first round's agreement rates and classes of miss.
 - [Retained results](roadmap-status.md): what earlier acceptance tests establish and which original claims remain open.
 - [Earlier checklist](earlier-roadmap-checklist.md): the original A–D engineering items, outside the active milestone sequence.
 - [Product review](product-review.md): efficiency criteria, scope and removal decisions.

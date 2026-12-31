@@ -72,7 +72,7 @@ The recorder shows only what the tests exercised. So each comparison runs one wa
 - Classify every miss. Use the smallest class that explains it, such as `decorator`, `property`, `re-export` or `callback argument`.
 - A class with a fix becomes one capability PR. That PR adds a small case to the capability's own check.
 - A class without a sound fix becomes a stated limit in the scope and the coverage guide.
-- No rate has a target yet. The first round sets the baseline, and later rounds must not fall below it.
+- No rate has a target yet. The [first round](real-tests-baseline.md) set the baseline, and the hosted run fails below it.
 
 ### Where it runs and what it saves
 
@@ -99,9 +99,10 @@ sequenceDiagram
 | --- | --- |
 | Pinned Python projects with provenance | Ready; the archives already exist |
 | Recorder for functions and calls | Ready: `tools/real-repository-trace.py` |
-| Comparison of the recorder with `fr graph` and `fr unused` | Next PR |
-| Hosted workflow and first baseline report | Next PR |
-| Types, renames and duplicates on the same projects | After the baseline |
+| Comparison of the recorder with `fr graph` and `fr unused` | Ready: `tools/real-repository-compare.py` |
+| Hosted workflow and first baseline report | Ready: the [baseline](real-tests-baseline.md) |
+| Fixes for the baseline's classes of miss | Next PR, one for each class with a fix |
+| Types, renames and duplicates on the same projects | After the call-graph fixes |
 | One project each for TypeScript, Go, Java and Rust | After the Python misses have owners |
 
 ## Local opencode sessions
@@ -155,6 +156,7 @@ Each task names a behavior and never an edit location. The project's own tests g
 
 ## Related records
 
+- [Baseline](real-tests-baseline.md): the first round's rates, classes of miss and owners.
 - [Plan](../PLAN.md#next-work): the order of work and the rule that closes R4.
 - [Critical review](completion-review.md): why real tests replaced open forms as the source of work.
 - [Evaluation index](evaluations.md): where each round's results go.
