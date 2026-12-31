@@ -4,6 +4,19 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.126.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.125.0...fun-refactor-v0.126.0) (2026-12-31)
+
+
+### Features
+
+* check duplicates across files and name definitions the copies read apart ([#723](https://github.com/e6qu/fun-refactor/issues/723)) ([cddec0c](https://github.com/e6qu/fun-refactor/commit/cddec0cef13b25d7f6d264faae77f883db3a2a50))
+* link variables a chart writes from a list, and answer dict for a Python dictionary ([#725](https://github.com/e6qu/fun-refactor/issues/725)) ([4b9f561](https://github.com/e6qu/fun-refactor/commit/4b9f5612b5e71f605c2a65a134e3cf028478a426))
+
+
+### Documentation
+
+* steer the plan by real tests and prepare the first real-repository round ([#726](https://github.com/e6qu/fun-refactor/issues/726)) ([c6ef82b](https://github.com/e6qu/fun-refactor/commit/c6ef82b502c8ce2f63e879e6098f9e6cf09b80f9))
+
 ## [0.125.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.124.0...fun-refactor-v0.125.0) (2026-12-30)
 
 
