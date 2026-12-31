@@ -155,7 +155,7 @@ impl Capability {
                 },
                 C::DeclaredType => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. The bindings cover literals, calls, built-in functions and methods, operators, indexing, loops and unpacked names. Dictionaries, object literals and Rust values typed by later use stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust bindings; each stated type must equal the type the running program reports. The bindings cover literals, calls, built-in functions and methods, operators, indexing, loops and unpacked names. TypeScript object literals and Rust values typed by later use stay open.",
                 },
                 C::Provenance => IndependentCheck {
                     target: "tests/link_behavior.rs",
@@ -163,7 +163,7 @@ impl Capability {
                 },
                 C::Stitch => IndependentCheck {
                     target: "tests/link_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run under the environment Helm renders. A variable is linked when changing it changes the output. The reads cover imports under other names, held objects, constants and unpacked names. The charts cover pipelines, branches, named templates and a loop over a map of values. Names built at run time and loops over other values stay open.",
+                    scope: "Selected Python, TypeScript, Go, Java and Rust programs run under the environment Helm renders. A variable is linked when changing it changes the output. The reads cover imports under other names, held objects, constants and unpacked names. The charts cover pipelines, branches, named templates and a loop over a map of values. They also cover a loop over a list of entries and a list written whole. Names built at run time, lists built by a named template and entries from a ConfigMap stay open.",
                 },
                 C::Openapi => IndependentCheck {
                     target: "tests/link_behavior.rs",

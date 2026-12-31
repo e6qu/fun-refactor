@@ -333,6 +333,30 @@ fn declared(chart: &Path, extra: &[&str]) -> Vec<(String, String)> {
     found
 }
 
+fn probing(chart: &Path, path: &[&str]) -> Vec<String> {
+    if !path.iter().any(|part| part.contains('[')) {
+        let set = format!("{}=probe-41", path.join("."));
+        return vec!["--set-string".to_owned(), set];
+    }
+    let shown = "values: {{ .Values | toJson | quote }}\n";
+    std::fs::write(chart.join("templates/zy.yaml"), shown).unwrap();
+    let text = rendered(chart, &["-s", "templates/zy.yaml"]);
+    let line = text.lines().find_map(|line| line.strip_prefix("values: "));
+    let quoted: String = serde_json::from_str(line.unwrap()).unwrap();
+    let mut values: Value = serde_json::from_str(&quoted).unwrap();
+    let top = path[0].split('[').next().unwrap();
+    let mut held = &mut values;
+    for part in path.iter().copied() {
+        let (key, item) = part.split_once('[').unwrap_or((part, ""));
+        held = &mut held[key];
+        if let Ok(item) = item.trim_end_matches(']').parse::<usize>() {
+            held = &mut held[item];
+        }
+    }
+    *held = Value::String("probe-41".to_owned());
+    vec!["--set-json".to_owned(), format!("{top}={}", values[top])]
+}
+
 fn wrong_links(entry: &str) -> Vec<String> {
     let (title, source) = entry.split_once('\n').unwrap();
     let mut notes = title.split(" | ");
@@ -411,8 +435,9 @@ fn wrong_links(entry: &str) -> Vec<String> {
             if path.is_empty() {
                 continue;
             }
-            let set = format!("{}=probe-41", path.join("."));
-            let moved = declared(&chart, &["--set-string", &set]);
+            let probe = probing(&chart, &path);
+            let probe: Vec<&str> = probe.iter().map(String::as_str).collect();
+            let moved = declared(&chart, &probe);
             let moves = moved[at].1.contains("probe-41");
             supplied.push(moves);
             if !moves && chain["conditional_on"].is_null() {
@@ -430,6 +455,12 @@ fn wrong_links(entry: &str) -> Vec<String> {
         }
     }
     for chain in chains {
+        let at = chain["declared_in"].as_str().unwrap();
+        if !at.contains("templates") {
+            failures.push(format!(
+                "{name}: fr has a chain from {at}, a file the chart does not render"
+            ));
+        }
         let set = given
             .iter()
             .any(|(variable, _)| chain["env_var"] == *variable);

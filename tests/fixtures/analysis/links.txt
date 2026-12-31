@@ -553,3 +553,84 @@ spec:
             {{- end }}
             - name: MODE
               value: fixed
+##### py: variables written from a list of entries
+import os
+
+print(os.getenv("DATABASE_URL"), os.getenv("MODE"))
+=== chart/values.yaml
+extraEnv:
+  - name: DATABASE_URL
+    value: db-one
+  - name: REGION
+    value: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            {{- range .Values.extraEnv }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+            - name: MODE
+              value: fixed
+##### py: a list of entries written whole
+import os
+
+print(os.getenv("DATABASE_URL"), os.getenv("LEVEL"))
+=== chart/values.yaml
+env:
+  - name: DATABASE_URL
+    value: db-one
+  - name: TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: app
+        key: token
+  - name: LEVEL
+    value: info
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: MODE
+              value: fixed
+            {{- toYaml .Values.env | nindent 12 }}
+##### py: a held list written whole and a loop that names its item
+import os
+
+print(os.getenv("DATABASE_URL"), os.getenv("PORT"), os.getenv("REGION"))
+=== chart/values.yaml
+app:
+  held:
+    - name: DATABASE_URL
+      value: db-one
+    - name: LEVEL
+      value: info
+more:
+  - name: PORT
+    value: "8080"
+  - name: REGION
+    value: north
+=== chart/templates/d.yaml
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            {{- with .Values.app.held }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- range $at, $entry := .Values.more }}
+            - name: {{ $entry.name }}
+              value: {{ $entry.value | quote }}
+            {{- end }}

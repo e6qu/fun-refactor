@@ -277,8 +277,9 @@ A Go `range` gives the index and the element their types.
 A Python list or dictionary written with items of one type gives that type to its items.
 That holds while the file never adds to it or stores into it.
 
-Some values stay without a type: a Python dictionary and a TypeScript object literal.
-So does a Rust value whose type the compiler works out from later use.
+A Python dictionary is a `dict`.
+Some values stay without a type: a TypeScript object literal, and a Rust value whose type
+the compiler works out from later use.
 
 ### `fr implementations`
 
@@ -412,7 +413,11 @@ Three questions, one command.
   kept in a constant. TypeScript names unpacked from `process.env` count too. A
   name the program builds at run time has no read. A chart that writes its
   variables in a `range` over a map in its values gets one chain per key the
-  values file lists. A loop over any other value gets none.
+  values file lists. A `range` over a list of `name` and `value` entries, or
+  `toYaml` of such a list under `env:`, gets one chain per entry. The chain names
+  the entry by its place, as in `.Values.extraEnv[0].value`. A chart's own
+  values file declares no variable. A list a named template builds gets no
+  chain.
 - `--files`: the file a path names. The script a CI step runs, the template a
   Terraform resource renders, the file a Markdown link points at. A path either
   exists or it does not, so this edge is exact.

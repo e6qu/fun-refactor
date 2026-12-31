@@ -262,17 +262,14 @@ fn a_field_gives_what_its_record_declared() {
 }
 
 #[test]
-fn an_object_literal_is_not_answered_with_dict() {
-    // `{"amount": 100}` is a dict and saying so is true and useless: a dictionary is where a
-    // type should have been.
-    for (files, name) in [
-        (&[("a.py", PY_INFER)][..], "bag"),
-        (&[("a.ts", TS_INFER)][..], "bag"),
-    ] {
-        let found = describe(files, name);
-        assert_eq!(found.inferred, None, "{name}: {found:?}");
-        assert_eq!(found.describe(), "no type written down");
-    }
+fn a_dictionary_is_a_dict_and_an_object_literal_has_no_written_type() {
+    let found = describe(&[("a.py", PY_INFER)], "bag");
+    let inferred = found.inferred.as_ref().expect("nothing inferred");
+    assert_eq!(inferred.ty, "dict");
+    assert_eq!(inferred.basis, types::Basis::Literal);
+    let found = describe(&[("a.ts", TS_INFER)], "bag");
+    assert_eq!(found.inferred, None, "{found:?}");
+    assert_eq!(found.describe(), "no type written down");
 }
 
 #[test]
