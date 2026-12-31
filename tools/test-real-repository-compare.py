@@ -58,6 +58,10 @@ TRACE = {
         call('Box.widen', 13, 'apply'),
         call('apply', 21, 'double'),
         call('Box.grow', 10, 'Box.size'),
+        {'from': {'file': 'pkg/core.py', 'name': 'Box.widen.<locals>.<lambda>', 'line': 13},
+         'at': 13, 'to': place('double')},
+        {'from': {'file': 'pkg/core.py', 'name': '<module>', 'line': 1}, 'at': 20, 'to': place('measure')},
+        {'from': {'file': 'pkg/core.py', 'name': 'Box', 'line': 1}, 'at': 9, 'to': place('measure')},
     ],
 }
 
@@ -97,8 +101,9 @@ class Comparison(unittest.TestCase):
                  edge('Box.widen', 'apply', 'resolved'), edge('apply', 'double', 'function-reference'),
                  edge('Box.grow', 'Box.size', 'implied'), edge('measure', 'double', 'resolved')]
         result = compared(edges)
-        self.assertEqual(result['calls']['recorded'], 5)
-        self.assertEqual(result['calls']['rate'], 1.0)
+        self.assertEqual(result['calls']['recorded'], 6)
+        self.assertEqual(result['calls']['outside_functions'], 2)
+        self.assertEqual(result['calls']['rate'], round(5 / 6, 4))
         self.assertEqual(result['calls']['agreed_by_origin'],
                          {'function-reference': 1, 'implied': 1, 'resolved': 3})
         self.assertEqual(result['calls']['reported_and_not_exercised'], 1)
@@ -114,8 +119,9 @@ class Comparison(unittest.TestCase):
             ('Box.widen', 'apply'): 'function absent from the graph',
             ('apply', 'double'): 'name absent at the call site',
             ('Box.grow', 'Box.size'): 'property',
+            ('Box.widen', 'double'): 'function absent from the graph',
         })
-        self.assertEqual(result['calls']['rate'], 0.2)
+        self.assertEqual(result['calls']['rate'], round(1 / 6, 4))
         self.assertEqual(result['functions']['absent'],
                          [{'file': 'pkg/core.py', 'name': 'Box.widen', 'line': 12}])
 

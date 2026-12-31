@@ -136,7 +136,10 @@ def compare(root, trace, graph, unused, unreachable):
     pairs, outside = {}, 0
     for call in trace['calls']:
         callee = source(call['to']['file']).recorded(call['to']['name'], call['to']['line'])
-        caller = source(call['from']['file']).around(call['at'])
+        origin = source(call['from']['file'])
+        caller = origin.recorded(call['from']['name'], call['from']['line'])
+        if caller is None and call['from']['name'].endswith('>') and '<module>' not in call['from']['name']:
+            caller = origin.around(call['at'])
         if callee is None or caller is None:
             outside += 1
             continue
