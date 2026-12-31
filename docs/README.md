@@ -31,6 +31,7 @@ Preserve surrounding source where the operation promises it. Check refactoring p
 | Fix one function | [Change its implementation](body-authoring.md), then [test the requested behavior](checked-outcomes.md) |
 | Rename a function or change its arguments | [Find affected callers](change-scopes.md) and [review the related changes](structural-changes.md) |
 | Review simplification and redesign decisions | [Critical completion review](completion-review.md) |
+| Test fr on shipped projects or with a local agent | [Real repositories and agent sessions](real-tests.md) |
 | Pick the next development task | [Concrete roadmap and completion checks](../PLAN.md#next-work) |
 | Undo a mistake or continue interrupted work | [Recovery](host-recovery.md) and [correcting a failed edit](source-repair.md) |
 | Move a route to another framework | [Route migration](feature-migration.md) |
@@ -133,6 +134,7 @@ the other pages explain each action and its limits.
 - [Development](development.md): build, test, add languages and release.
 - [CI latency and coverage](ci.md): test shards, complete coverage and runner time limits.
 - [Roadmap](../PLAN.md): unfinished product outcomes and acceptance gates.
+- [Real tests](real-tests.md): pinned repositories, oracles, pass rules and local opencode sessions.
 - [Retained results](roadmap-status.md): what earlier acceptance tests establish and which original claims remain open.
 - [Earlier checklist](earlier-roadmap-checklist.md): the original A–D engineering items, outside the active milestone sequence.
 - [Product review](product-review.md): efficiency criteria, scope and removal decisions.
@@ -162,6 +164,7 @@ Python scalar flow, dependency invalidation and checked investigation delivery.
 - [OpenCode rehearsals](opencode-rehearsal.md): earlier small-task comparison protocol and retained results.
 - [Source-grounded explanations](opencode-source-evidence.md): check answers against source the agent actually read.
 - [Candidate review status](candidate-review-status.md): which proposed tasks met the study rules and which still need work.
+- [Real tests](real-tests.md#local-opencode-sessions): authorized local sessions on pinned projects.
 - [Independent study](agent-study.md): compare whole tasks and count work by every agent, including failed attempts.
 - [Evaluation evidence](evaluations.md): measured outcomes and historical limits.
 - [Evidence restoration](../tests/agent-eval/EVIDENCE-ARCHIVES.md): recover archived results exactly.
