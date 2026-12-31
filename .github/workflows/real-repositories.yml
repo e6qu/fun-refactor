@@ -7,7 +7,6 @@ on:
       - src/index.rs
       - src/index/**
       - src/refactor/delete.rs
-      - src/entrypoints/**
       - tools/real-repository-*.py
       - tools/test-real-repository-*.py
       - tests/real-repositories/**
@@ -52,6 +51,7 @@ jobs:
           key: default
       - run: cargo build --locked --bin fr
       - run: python3 -m pip install --require-hashes -r .github/actions/native-tools/python-wheels.txt
+      - run: python3 -m pip install --require-hashes -r tests/real-repositories/python-wheels.txt
       - name: Record each project's tests and compare fr with them
         run: |
           extra=()

@@ -42,8 +42,7 @@ def main():
             calls.add((origin, caller.f_lineno, callee))
 
     os.chdir(root)
-    sys.path[:0] = [str(root)] + [source.rstrip(os.sep) for source in sources]
-    sys.path[:0] = [str(Path(source).parent) for source in sources]
+    sys.path[:0] = [str(Path(source).parent) for source in sources] + [str(root)]
     sys.argv = [options.module] + options.arguments
     threading.setprofile(watch)
     sys.setprofile(watch)
