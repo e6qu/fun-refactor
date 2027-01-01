@@ -8,6 +8,7 @@ For example, cachetools' tests made 393 distinct calls between its functions. `f
 - Runner: the [Real-repository checks](../.github/workflows/real-repositories.yml) workflow, with Python 3.14.
 - Inputs: [the project list](../tests/real-repositories/projects.json) and [the pinned test packages](../tests/real-repositories/python-wheels.txt).
 - Floor: [the saved summary](../tests/real-repositories/baseline.json). A later run fails when a rate falls below it.
+- The floor now holds the rates [after the first fixes](#after-the-first-fixes), not the rates of this first round.
 
 ## Agreement
 
@@ -53,6 +54,44 @@ The classes below come from that label and from reading the source at each site.
 | `fr unused` | 4 | `URLSafeSerializerMixin.load_payload`, which the base class calls through `self` | Fix with the override rule above |
 | `fr unused` | 2 | `_DescriptorBase.__get__` and `__set_name__` | Fix: the language calls descriptor methods |
 | `fr entrypoints --unreachable` | 9 | `lru_cache` in `cachetools.func`, which only the tests call | Investigate: the tests are entry points |
+
+## After the first fixes
+
+The pull request that followed this round changed how `fr graph` reads Python classes. The same workflow ran again on January 1, 2027.
+
+| Project | Calls recorded | First round | After the fixes | Not listed unused | Not listed unreachable |
+| --- | --- | --- | --- | --- | --- |
+| `tkem/cachetools` | 393 | 138 (35.1%) | 250 (63.6%) | 182 (95.3%) | 184 (96.3%) |
+| `pallets/itsdangerous` | 87 | 69 (79.3%) | 80 (92.0%) | 47 (95.9%) | 49 (100%) |
+| `jd/tenacity` | 219 | 124 (56.6%) | 143 (65.3%) | 152 (100%) | 150 (98.7%) |
+| All three | 699 | 331 (47.4%) | 473 (67.7%) | 381 (97.2%) | 383 (97.7%) |
+
+What changed in fr:
+
+- A call of a name reaches `__init__` when the name resolves to a class, whatever its first letter. An inherited `__init__` counts.
+- On `self`, a subscript, a membership test, an operator, `len` and a loop reach the special method of the class and of each class below it.
+- A method call on `self` also reaches each override below the class, and a method that only a subclass declares.
+- A read of a property reaches its getter. On `self`, the read also reaches an inherited getter and each override.
+- A decorated method now counts among the methods its class declares. Before, fr missed every override of one.
+- A base written with a type argument, such as `Serializer[str]`, now counts as a base.
+- A function or a method kept in a parameter default has an edge from the function that declares the parameter.
+- When two files each declare a type of one name, a reference prefers the type in its own file.
+
+What remains, 226 calls:
+
+| Class | Misses | Example | Owner |
+| --- | --- | --- | --- |
+| Special method | 138 | `with self.timer`, `self.retry(retry_state)` and `cache[key]` on a value without a written type | Fix for a field that holds one constructed object; limit otherwise |
+| Nested function reached without its name | 33 | `cache_info()` reaches the `make_info` closure that a decorator stored | Limit |
+| Name absent at the call site | 30 | `action(retry_state)` over a list of bound methods | Limit |
+| Method on another receiver | 10 | `link.unlink()` and `serializer.dumps({})` | Limit, unless the receiver has a written type |
+| Property | 7 | `super().currsize` and `cache.maxsize` | Fix for `super()`; limit for a value without a written type |
+| Constructor | 7 | `self.__class__(...)` and `self.signer(...)` | Limit: the class is a value |
+| Method on `self` | 1 | `self.sleep(...)`, where a field holds a function | Limit |
+
+- The unused and unreachable misses keep their owners from the table above. One unused miss went away with the override rule.
+- fr now reports 903 calls that no test made, up from 810. Nobody has checked the 93 new ones.
+- One wrong edge showed up and stays open. `tuple.__hash__(self)` inside `_HashedTuple.__hash__` resolves to that same method.
 
 ## Limits of this round
 
