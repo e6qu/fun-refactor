@@ -21,7 +21,8 @@ def idle():
     return 0
 '''
 
-TESTS = '''import unittest
+TESTS = '''import colorsys
+import unittest
 
 from pkg.core import entry
 
@@ -29,6 +30,9 @@ from pkg.core import entry
 class Entry(unittest.TestCase):
     def test_entry(self):
         self.assertEqual(entry(1), {expected})
+
+    def test_a_standard_module_keeps_its_name(self):
+        self.assertEqual(colorsys.rgb_to_hsv(0, 0, 0), (0.0, 0.0, 0))
 '''
 
 
@@ -39,6 +43,7 @@ def record(expected):
         (root / 'tests').mkdir()
         (root / 'pkg/__init__.py').write_text('')
         (root / 'pkg/core.py').write_text(SOURCE)
+        (root / 'pkg/colorsys.py').write_text('')
         (root / 'tests/test_core.py').write_text(TESTS.format(expected=expected))
         output = root / 'record.json'
         done = subprocess.run(

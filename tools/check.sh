@@ -101,6 +101,8 @@ if [ "$slice" = study ]; then
     python3 -B tools/test-review-docs.py
     python3 -B tools/review-docs.py
     python3 -B tools/test-real-repository-trace.py
+    python3 -B tools/test-real-repository-compare.py
+    python3 -B tools/test-real-repository-round.py
     exit 0
 fi
 
@@ -157,6 +159,8 @@ if [ "$slice" = all ] || [ "$slice" = default ] || [ "$slice" = static ]; then
     python3 -B tools/test-review-docs.py
     python3 -B tools/review-docs.py
     python3 -B tools/test-real-repository-trace.py
+    python3 -B tools/test-real-repository-compare.py
+    python3 -B tools/test-real-repository-round.py
 
     if [ "$slice" != static ]; then
         printf '\n\033[1m==> capability coverage\033[0m\n'

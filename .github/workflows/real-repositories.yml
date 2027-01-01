@@ -1,0 +1,74 @@
+name: Real-repository checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/analysis/**
+      - src/index.rs
+      - src/index/**
+      - src/refactor/delete.rs
+      - tools/real-repository-*.py
+      - tools/test-real-repository-*.py
+      - tests/real-repositories/**
+      - tests/agent-eval/opencode/repositories/**
+      - .github/workflows/real-repositories.yml
+permissions:
+  contents: read
+concurrency:
+  group: real-repositories-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUSTUP_TOOLCHAIN: '1.99.1'
+  CARGO_BUILD_JOBS: '2'
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  RUSTFLAGS: '-D warnings'
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  round:
+    name: Compare fr with the pinned projects' own tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/tests/agent-eval/results/*
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.8'
+      - name: Check the recorder, the comparison and the round runner
+        run: |
+          python3 -B tools/test-real-repository-trace.py
+          python3 -B tools/test-real-repository-compare.py
+          python3 -B tools/test-real-repository-round.py
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: default
+      - run: cargo build --locked --bin fr
+      - run: python3 -m pip install --require-hashes -r .github/actions/native-tools/python-wheels.txt
+      - run: python3 -m pip install --require-hashes -r tests/real-repositories/python-wheels.txt
+      - name: Record each project's tests and compare fr with them
+        run: |
+          extra=()
+          if [ -f tests/real-repositories/baseline.json ]; then
+            extra=(--baseline tests/real-repositories/baseline.json)
+          fi
+          python3 -B tools/real-repository-round.py \
+            --fr target/debug/fr \
+            --projects tests/real-repositories/projects.json \
+            --work "$RUNNER_TEMP/real-repositories/work" \
+            --output "$RUNNER_TEMP/real-repositories/output" \
+            "${extra[@]}"
+      - name: Show the report
+        if: always()
+        run: cat "$RUNNER_TEMP/real-repositories/output/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: real-repository-round
+          path: ${{ runner.temp }}/real-repositories/output
