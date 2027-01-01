@@ -517,6 +517,45 @@ def top():
     return Box().size()
 
 print(top())
+##### edges | py: inherited property read through self
+#seen
+class Base:
+    @property
+    def size(self):
+        seen()
+        return 3
+
+class Box(Base):
+    def double(self):
+        seen()
+        return self.size * 2
+
+def top():
+    seen()
+    return Box().double()
+
+print(top())
+##### edges | py: method by class name when another file has a class of that name
+#seen
+class Cache:
+    def store(self, key):
+        seen()
+        return key
+
+class Shelf(Cache):
+    def put(self, key, base_store=Cache.store):
+        seen()
+        return base_store(self, key)
+
+def top():
+    seen()
+    return Shelf().put(3)
+
+print(top())
+=== other.py
+class Cache:
+    def store(self, key):
+        return key
 ##### edges | ts: direct call | dead: spare
 //seen
 function leaf() {

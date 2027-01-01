@@ -610,8 +610,42 @@ impl CallGraph {
         if properties.is_empty() {
             return;
         }
+        let methods = methods_by_owner(index);
+        let named: HashSet<&str> = properties
+            .iter()
+            .filter_map(|id| index.symbol(*id))
+            .map(|symbol| symbol.name.as_str())
+            .collect();
         for reference in &index.references {
             let read = reference.kind != ReferenceKind::Call;
+            let through_self = read
+                && named.contains(reference.name.as_str())
+                && reference.language == Language::Python
+                && reference.receiver.as_deref() == Some("self")
+                && !reference
+                    .target
+                    .is_some_and(|target| properties.contains(&target));
+            if through_self {
+                let owner = crate::refactor::receiver_known_type(index, reference);
+                let caller = enclosing_callable(index, &reference.file, reference.span.start);
+                let (Some(owner), Some(caller)) = (owner, caller) else {
+                    continue;
+                };
+                let family = Family::Python;
+                let mut owners = hierarchy.inherited(family, &owner, &reference.name);
+                owners.extend(hierarchy.subtypes_of(family, &owner));
+                let callees: Vec<SymbolId> = owners
+                    .into_iter()
+                    .filter_map(|owner| methods.get(&(family, owner, reference.name.clone())))
+                    .flatten()
+                    .copied()
+                    .filter(|callee| properties.contains(callee))
+                    .collect();
+                for callee in callees {
+                    self.add_property_edge(reference, caller, callee, edges);
+                }
+                continue;
+            }
             let target = reference
                 .target
                 .filter(|target| read && properties.contains(target));
@@ -635,22 +669,33 @@ impl CallGraph {
                 .collect();
             callees.extend(below);
             for callee in callees {
-                if caller == callee || !edges.insert((caller, callee, at)) {
-                    continue;
-                }
-                let (from, to) = (self.node_for(caller), self.node_for(callee));
-                self.graph.add_edge(
-                    from,
-                    to,
-                    CallEdge {
-                        offset: at,
-                        file: reference.file.clone(),
-                        confidence: Confidence::FieldBased,
-                        origin: EdgeOrigin::Implied,
-                    },
-                );
+                self.add_property_edge(reference, caller, callee, edges);
             }
         }
+    }
+
+    fn add_property_edge(
+        &mut self,
+        reference: &Reference,
+        caller: SymbolId,
+        callee: SymbolId,
+        edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
+    ) {
+        let at = reference.span.start;
+        if caller == callee || !edges.insert((caller, callee, at)) {
+            return;
+        }
+        let (from, to) = (self.node_for(caller), self.node_for(callee));
+        self.graph.add_edge(
+            from,
+            to,
+            CallEdge {
+                offset: at,
+                file: reference.file.clone(),
+                confidence: Confidence::FieldBased,
+                origin: EdgeOrigin::Implied,
+            },
+        );
     }
 
     fn add_implied_edges(
