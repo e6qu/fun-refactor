@@ -537,6 +537,8 @@ def top():
 print(top())
 ##### edges | py: method by class name when another file has a class of that name
 #seen
+from other import kept
+
 class Cache:
     def store(self, key):
         seen()
@@ -549,13 +551,38 @@ class Shelf(Cache):
 
 def top():
     seen()
-    return Shelf().put(3)
+    return Shelf().put(3) + kept(1)
 
 print(top())
 === other.py
+#seen
 class Cache:
     def store(self, key):
+        seen()
         return key
+
+def kept(key):
+    seen()
+    return Cache().store(key)
+##### edges | py: abstract method through a base variable
+#seen
+from abc import ABC, abstractmethod
+
+class Shape(ABC):
+    @abstractmethod
+    def area(self):
+        return 0
+
+class Square(Shape):
+    def area(self):
+        seen()
+        return 4
+
+def measure(shape: Shape):
+    seen()
+    return shape.area()
+
+print(measure(Square()))
 ##### edges | ts: direct call | dead: spare
 //seen
 function leaf() {

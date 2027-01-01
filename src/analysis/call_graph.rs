@@ -2372,6 +2372,12 @@ impl Hierarchy {
                 }
                 if let Some(body) = node.child_by_field_name("body") {
                     for member in named_children(body) {
+                        let member = match member.kind() {
+                            "decorated_definition" => {
+                                member.child_by_field_name("definition").unwrap_or(member)
+                            }
+                            _ => member,
+                        };
                         if member.kind() != "function_definition" {
                             continue;
                         }
