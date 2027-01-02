@@ -344,7 +344,11 @@ A call through `table[key]()` reaches each function the table's literal holds.
 A call to a decorated Python function also reaches the wrapper its decorator returns.
 An `implied` edge covers a method the language calls without naming it.
 Examples are Python `__init__`, `__len__`, operators and `with`, Rust operators, `to_string` and `drop`, and Java `toString` in joined text.
-The graph adds one only where the site writes the type, as in `len(Box())`.
+The graph adds one where the site writes the type, as in `len(Box())`.
+A Python call of a name that resolves to a class reaches its `__init__`, or the nearest base's.
+A subscript, membership test, operator or property read on `self` reaches the class's method and each override below it.
+A call through a parameter also reaches the function that its default names.
+A call through a value held in a field or a list gets no edge.
 A name built from text at run time stays open.
 
 ### `fr entrypoints`

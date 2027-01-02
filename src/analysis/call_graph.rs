@@ -349,6 +349,7 @@ impl CallGraph {
         cg.add_function_value_edges(index, hierarchy, &mut edges);
         cg.add_function_reference_edges(index, &mut edges);
         cg.add_implied_edges(index, hierarchy, &mut edges);
+        cg.add_property_edges(index, hierarchy, &mut edges);
         cg.add_dispatch_edges(index, hierarchy, &mut seen_sites, &mut edges);
         cg
     }
@@ -587,6 +588,116 @@ impl CallGraph {
         }
     }
 
+    fn add_property_edges(
+        &mut self,
+        index: &Index,
+        hierarchy: &Hierarchy,
+        edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
+    ) {
+        let mut accessors: HashMap<(PathBuf, Option<String>, String), Vec<SymbolId>> =
+            HashMap::new();
+        let mut properties: HashSet<SymbolId> = HashSet::new();
+        for (path, offsets) in &hierarchy.properties {
+            for offset in offsets {
+                let Some(symbol) = index.definition_at(path, *offset) else {
+                    continue;
+                };
+                properties.insert(symbol.id);
+                let key = (path.clone(), symbol.qualifier.clone(), symbol.name.clone());
+                accessors.entry(key).or_default().push(symbol.id);
+            }
+        }
+        if properties.is_empty() {
+            return;
+        }
+        let methods = methods_by_owner(index);
+        let named: HashSet<&str> = properties
+            .iter()
+            .filter_map(|id| index.symbol(*id))
+            .map(|symbol| symbol.name.as_str())
+            .collect();
+        for reference in &index.references {
+            let read = reference.kind != ReferenceKind::Call;
+            let through_self = read
+                && named.contains(reference.name.as_str())
+                && reference.language == Language::Python
+                && reference.receiver.as_deref() == Some("self")
+                && !reference
+                    .target
+                    .is_some_and(|target| properties.contains(&target));
+            if through_self {
+                let owner = crate::refactor::receiver_known_type(index, reference);
+                let caller = enclosing_callable(index, &reference.file, reference.span.start);
+                let (Some(owner), Some(caller)) = (owner, caller) else {
+                    continue;
+                };
+                let family = Family::Python;
+                let mut owners = hierarchy.inherited(family, &owner, &reference.name);
+                owners.extend(hierarchy.subtypes_of(family, &owner));
+                let callees: Vec<SymbolId> = owners
+                    .into_iter()
+                    .filter_map(|owner| methods.get(&(family, owner, reference.name.clone())))
+                    .flatten()
+                    .copied()
+                    .filter(|callee| properties.contains(callee))
+                    .collect();
+                for callee in callees {
+                    self.add_property_edge(reference, caller, callee, edges);
+                }
+                continue;
+            }
+            let target = reference
+                .target
+                .filter(|target| read && properties.contains(target));
+            let Some(property) = target.and_then(|target| index.symbol(target)) else {
+                continue;
+            };
+            let at = reference.span.start;
+            let Some(caller) = enclosing_callable(index, &reference.file, at) else {
+                continue;
+            };
+            let key = (
+                property.file.clone(),
+                property.qualifier.clone(),
+                property.name.clone(),
+            );
+            let mut callees: BTreeSet<SymbolId> =
+                accessors.get(&key).into_iter().flatten().copied().collect();
+            let below: Vec<SymbolId> = callees
+                .iter()
+                .flat_map(|callee| hierarchy.implementations_of(index, *callee))
+                .collect();
+            callees.extend(below);
+            for callee in callees {
+                self.add_property_edge(reference, caller, callee, edges);
+            }
+        }
+    }
+
+    fn add_property_edge(
+        &mut self,
+        reference: &Reference,
+        caller: SymbolId,
+        callee: SymbolId,
+        edges: &mut HashSet<(SymbolId, SymbolId, usize)>,
+    ) {
+        let at = reference.span.start;
+        if caller == callee || !edges.insert((caller, callee, at)) {
+            return;
+        }
+        let (from, to) = (self.node_for(caller), self.node_for(callee));
+        self.graph.add_edge(
+            from,
+            to,
+            CallEdge {
+                offset: at,
+                file: reference.file.clone(),
+                confidence: Confidence::FieldBased,
+                origin: EdgeOrigin::Implied,
+            },
+        );
+    }
+
     fn add_implied_edges(
         &mut self,
         index: &Index,
@@ -605,12 +716,39 @@ impl CallGraph {
             let Some(family) = index.file(path).and_then(|info| Family::of(info.language)) else {
                 continue;
             };
+            let places = implied::Places::of(index, path);
             for call in implied {
-                let Some(callees) = methods.get(&(family, call.owner.as_str(), call.method)) else {
+                let named = call.owner_offset.and_then(|at| places.at(index, at));
+                let class = named.filter(|symbol| symbol.kind == SymbolKind::Class);
+                let capital = call.owner.starts_with(|first: char| first.is_uppercase());
+                if call.owner_offset.is_some() && class.is_none() && !capital {
                     continue;
+                }
+                let owner = class.map_or(call.owner.as_str(), |class| class.name.as_str());
+                let mut owners = match family {
+                    Family::Python => hierarchy.inherited(family, owner, call.method),
+                    _ => BTreeSet::new(),
                 };
+                if owners.is_empty() {
+                    owners.insert(owner.to_string());
+                }
+                if call.below {
+                    owners.extend(hierarchy.subtypes_of(family, owner));
+                }
+                let own = |callee: &SymbolId| match (class, index.symbol(*callee)) {
+                    (Some(class), Some(found)) if found.qualifier.as_deref() == Some(owner) => {
+                        found.file == class.file && class.full_span.contains(found.full_span)
+                    }
+                    _ => true,
+                };
+                let callees: Vec<SymbolId> = owners
+                    .iter()
+                    .filter_map(|owner| methods.get(&(family, owner.as_str(), call.method)))
+                    .flat_map(|ids| ids.iter().copied())
+                    .filter(own)
+                    .collect();
                 let caller = enclosing_callable(index, path, call.offset);
-                for callee in callees.iter().copied() {
+                for callee in callees {
                     let Some(caller) = caller else {
                         self.file_scope.push(FileScopeCall {
                             callee,
@@ -699,13 +837,18 @@ impl CallGraph {
                     .filter(|ty| hierarchy.knows(site.family, ty))
                     .map(|ty| hierarchy.kin_of(site.family, &ty));
 
-                let mut candidates = 0usize;
-                for (owner, basis) in targets.iter() {
-                    if let Some(kin) = &kin {
-                        if !kin.contains(owner) {
-                            continue;
-                        }
+                let mut reached: Vec<(String, HierarchyBasis)> = targets
+                    .iter()
+                    .filter(|(owner, _)| kin.as_ref().is_none_or(|kin| kin.contains(owner)))
+                    .cloned()
+                    .collect();
+                for owner in kin.iter().flatten() {
+                    if !reached.iter().any(|(known, _)| known == owner) {
+                        reached.push((owner.clone(), HierarchyBasis::ReceiverType));
                     }
+                }
+                let mut candidates = 0usize;
+                for (owner, basis) in reached.iter() {
                     // A name-only match that survives the receiver's type is not a
                     // name-only match any more: the receiver itself licenses it.
                     let basis = match (&kin, basis) {
@@ -1331,6 +1474,7 @@ pub struct Hierarchy {
     passed: BTreeMap<PathBuf, Vec<implied::Passed>>,
     wrapped: BTreeMap<PathBuf, Vec<implied::Wrapped>>,
     implied: BTreeMap<PathBuf, Vec<implied::Implied>>,
+    properties: BTreeMap<PathBuf, Vec<usize>>,
     /// Files that failed to read or parse.
     pub gaps: Vec<(PathBuf, String)>,
     /// What this file calls the names it imported under another spelling, local to
@@ -1646,11 +1790,15 @@ impl Hierarchy {
         let mut returns: Vec<FunctionValueReturn> = Vec::new();
         let mut calls: Vec<FunctionValueCall> = Vec::new();
         let (mut passed, mut wrapped, mut implied) = (Vec::new(), Vec::new(), Vec::new());
+        let mut properties = Vec::new();
         let mut visit = |node: Node| {
             if node.child_count() > 1 {
                 implied::collect_table(node, source, &mut bindings);
                 implied::collect_passed(node, source, &mut passed, &mut wrapped);
                 implied::collect_implied(node, family, source, &mut implied);
+                if family == Family::Python {
+                    implied::collect_property(node, source, &mut properties);
+                }
                 collect_function_value(node, family, source, &mut bindings);
                 collect_called_name(node, source, &mut calls);
                 collect_function_value_return(node, source, &mut returns);
@@ -1695,6 +1843,9 @@ impl Hierarchy {
         if !implied.is_empty() {
             hierarchy.implied.insert(path.to_path_buf(), implied);
         }
+        if !properties.is_empty() {
+            hierarchy.properties.insert(path.to_path_buf(), properties);
+        }
         hierarchy
     }
 
@@ -1727,6 +1878,7 @@ impl Hierarchy {
         self.passed.extend(other.passed);
         self.wrapped.extend(other.wrapped);
         self.implied.extend(other.implied);
+        self.properties.extend(other.properties);
         self.gaps.extend(other.gaps);
     }
 
@@ -1919,6 +2071,34 @@ impl Hierarchy {
             }
         }
         found
+    }
+
+    fn inherited(&self, family: Family, owner: &str, method: &str) -> BTreeSet<String> {
+        let mut seen: BTreeSet<String> = BTreeSet::from([owner.to_string()]);
+        let mut level = seen.clone();
+        while !level.is_empty() {
+            let declaring: BTreeSet<String> = level
+                .iter()
+                .filter(|name| {
+                    self.declares
+                        .get(&(family, (*name).clone()))
+                        .is_some_and(|methods| methods.contains_key(method))
+                })
+                .cloned()
+                .collect();
+            if !declaring.is_empty() {
+                return declaring;
+            }
+            let mut above = BTreeSet::new();
+            for ((found, parent), children) in &self.direct_subtypes {
+                let joins = *found == family && level.iter().any(|name| children.contains(name));
+                if joins && seen.insert(parent.clone()) {
+                    above.insert(parent.clone());
+                }
+            }
+            level = above;
+        }
+        BTreeSet::new()
     }
 
     fn declare(&mut self, key: TypeKey, method: String, arity: usize) {
@@ -2176,6 +2356,10 @@ impl Hierarchy {
                     for base in named_children(bases) {
                         // `class C(Base)` and `class C(mod.Base)`. Skip a keyword
                         // argument such as `metaclass=`, which names no base.
+                        let base = match base.kind() {
+                            "subscript" => base.child_by_field_name("value").unwrap_or(base),
+                            _ => base,
+                        };
                         let base_name = match base.kind() {
                             "identifier" => Some(text(base, source).to_string()),
                             "attribute" => field_text(base, "attribute", source),
@@ -2188,6 +2372,12 @@ impl Hierarchy {
                 }
                 if let Some(body) = node.child_by_field_name("body") {
                     for member in named_children(body) {
+                        let member = match member.kind() {
+                            "decorated_definition" => {
+                                member.child_by_field_name("definition").unwrap_or(member)
+                            }
+                            _ => member,
+                        };
                         if member.kind() != "function_definition" {
                             continue;
                         }
@@ -2247,7 +2437,13 @@ fn binding_kinds(family: Family) -> &'static [&'static str] {
         ],
         Family::Ts => &["pair", "variable_declarator", "assignment_expression"],
         Family::Java => &["variable_declarator", "assignment_expression"],
-        Family::Python => &["assignment", "pair", "keyword_argument"],
+        Family::Python => &[
+            "assignment",
+            "pair",
+            "keyword_argument",
+            "default_parameter",
+            "typed_default_parameter",
+        ],
     }
 }
 
@@ -2296,6 +2492,9 @@ fn collect_function_value(
     let mut value = value;
     while value.child_count() == 1 {
         value = value.child(0).expect("one child");
+    }
+    if family == Family::Python && value.kind() == "attribute" {
+        value = value.child_by_field_name("attribute").unwrap_or(value);
     }
     if value.child_count() != 0 || !is_plain_name(text(value, source)) {
         return;

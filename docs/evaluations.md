@@ -13,7 +13,7 @@ For example, fewer reply bytes cannot establish a cheaper complete bug fix.
 | How much overhead does calling fr through Python add? | [Same-question CLI and Python comparison](project-session-cost.md) | Whether an agent completes unfamiliar tasks more cheaply |
 | Does saving work help after edits? | [Saved-work results](saved-work-cost-results.md) and [follow-up](saved-answer-improvement.md) | General savings beyond the tested projects and questions |
 | Does fr improve whole agent tasks? | [Completed product comparison](../tests/agent-eval/product-validation/validation/README.md) | Validation complete acceptance was 19/24 ordinary and 15/24 with fr. All six fr proofs passed, but no profile met the benefit rule; no general savings demonstrated |
-| Does fr agree with what shipped code does? | [Real-repository baseline](real-tests-baseline.md) | The graph has 331 of 699 recorded calls on three Python libraries; other languages and capabilities have no round yet |
+| Does fr agree with what shipped code does? | [Real-repository baseline](real-tests-baseline.md) | The graph has 473 of 699 recorded calls on three Python libraries, up from 331; other languages and capabilities have no round yet |
 | Does a proof cover the code users run? | [Proof guide](lean-specs.md) and [proof-writing milestone](../PLAN.md#r4-complete-missing-workflows) | Model proofs and source-implementation claims have separate completion conditions |
 
 The [measurement guide](benchmarks.md) explains each baseline, included work, units and missing costs.
@@ -84,7 +84,7 @@ Three true-or-false inputs give eight combinations. Model proofs and Rust/Python
 
 A selected Python caller chain checks finding affected calls, repairing subtotal and replaying the patch. Broader affected-code discovery remains open.
 
-The [current caller-chain record](../tests/agent-eval/results/qualification-52851021848-change-scope/manifest.json) identifies the exact source, checks and exported patches.
+The [current caller-chain record](../tests/agent-eval/results/qualification-53175064855-change-scope/manifest.json) identifies the exact source, checks and exported patches.
 
 [Current guide](change-scopes.md) · [Original observations](https://github.com/e6qu/fun-refactor/blob/752af561fbd698f598f2786d3957c3d7e68a3180/docs/evaluations.md#consumer-scope-and-delivery)
 

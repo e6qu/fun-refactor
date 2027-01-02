@@ -922,9 +922,13 @@ impl Index {
             match by_qualifier.len() {
                 1 => return (Some(by_qualifier[0].id), Confidence::Exact),
                 0 => {}
-                // Two types of that name in the workspace; the path says which only to a reader
-                // that follows the imports, which this layer does not do.
-                _ => return (None, Confidence::FieldBased),
+                _ => {
+                    let mut here = by_qualifier.iter().filter(|s| s.file.as_path() == path);
+                    return match (here.next(), here.next()) {
+                        (Some(only), None) => (Some(only.id), Confidence::Exact),
+                        _ => (None, Confidence::FieldBased),
+                    };
+                }
             }
 
             // `super::` is the module a file's directory forms, `self::` its own.

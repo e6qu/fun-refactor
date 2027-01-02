@@ -65,9 +65,9 @@ flowchart TD
 ```
 
 1. **Real-repository checks.** Compare fr with what three pinned Python projects do under their own tests.
-   The [first round](docs/real-tests-baseline.md) found 331 of 699 recorded calls in the graph.
+   The [first round](docs/real-tests-baseline.md) found 331 of 699 recorded calls in the graph. The first fixes raised that to 473.
 2. **Fix what fails there.** Each fix is one capability PR with its case, evidence and documentation.
-   Start with constructors, special methods on `self`, overrides and properties, as the baseline orders them.
+   Constructors, special methods on `self`, overrides and properties have fixes. Unused code and fields that hold one object come next.
 3. **Add a project per language.** Pin one TypeScript, Go, Java and Rust project under the same rules.
 4. **Local opencode sessions.** Run the [authorized sessions](docs/real-tests.md#local-opencode-sessions) once the checks agree.
 5. **Freeze the scope.** Publish the agreement rates and the stated limits, then close R4 by its rule below.

@@ -17,6 +17,8 @@ pub(super) struct Implied {
     pub(super) offset: usize,
     pub(super) owner: String,
     pub(super) method: &'static str,
+    pub(super) owner_offset: Option<usize>,
+    pub(super) below: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -239,13 +241,167 @@ fn operator<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     Some(text(found, source).trim())
 }
 
+fn constructed(node: Node, source: &str) -> Option<(String, usize)> {
+    let function = node.child_by_field_name("function")?;
+    let name = called_name(function, source)?;
+    Some((text(name, source).to_string(), name.start_byte()))
+}
+
+fn is_self(node: Node, source: &str) -> bool {
+    node.kind() == "identifier" && text(node, source) == "self"
+}
+
+fn class_around(node: Node, source: &str) -> Option<String> {
+    let mut at = node;
+    let mut inside_function = false;
+    while let Some(parent) = at.parent() {
+        match parent.kind() {
+            "function_definition" => inside_function = true,
+            "class_definition" => {
+                let name = parent.child_by_field_name("name")?;
+                return inside_function.then(|| text(name, source).to_string());
+            }
+            _ => {}
+        }
+        at = parent;
+    }
+    None
+}
+
+fn subscript_methods(node: Node) -> &'static [&'static str] {
+    let Some(parent) = node.parent() else {
+        return &["__getitem__"];
+    };
+    let written = parent.child_by_field_name("left").map(|left| left.id()) == Some(node.id());
+    match (parent.kind(), written) {
+        ("assignment", true) => &["__setitem__"],
+        ("augmented_assignment", true) => &["__getitem__", "__setitem__"],
+        ("delete_statement", _) => &["__delitem__"],
+        _ => &["__getitem__"],
+    }
+}
+
+fn collect_on_self(node: Node, source: &str, out: &mut Vec<Implied>) {
+    let first = node.named_child(0);
+    let methods: Vec<&'static str> = match node.kind() {
+        "subscript" => {
+            let held = node.child_by_field_name("value");
+            match held.is_some_and(|held| is_self(held, source)) {
+                true => subscript_methods(node).to_vec(),
+                false => Vec::new(),
+            }
+        }
+        "comparison_operator" => {
+            let member = matches!(operator(node, source), Some("in" | "not in" | "not"));
+            let right = node.named_child(1);
+            let left = first.is_some_and(|first| is_self(first, source));
+            match (
+                member,
+                right.is_some_and(|right| is_self(right, source)),
+                left,
+            ) {
+                (true, true, _) => vec!["__contains__"],
+                (false, _, true) => operator(node, source)
+                    .and_then(python_operator)
+                    .into_iter()
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+        "binary_operator" => {
+            let left = field(node, &["left"]).is_some_and(|left| is_self(left, source));
+            match left {
+                true => operator(node, source)
+                    .and_then(python_operator)
+                    .into_iter()
+                    .collect(),
+                false => Vec::new(),
+            }
+        }
+        "call" => {
+            let function = node.child_by_field_name("function");
+            let argument = node
+                .child_by_field_name("arguments")
+                .and_then(|arguments| arguments.named_child(0));
+            let builtin = function
+                .filter(|function| function.kind() == "identifier")
+                .and_then(|function| python_builtin(text(function, source)));
+            match argument.is_some_and(|argument| is_self(argument, source)) {
+                true => builtin.into_iter().collect(),
+                false => Vec::new(),
+            }
+        }
+        "for_statement" => {
+            let right = node.child_by_field_name("right");
+            match right.is_some_and(|right| is_self(right, source)) {
+                true => vec!["__iter__"],
+                false => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    };
+    if methods.is_empty() {
+        return;
+    }
+    let Some(owner) = class_around(node, source) else {
+        return;
+    };
+    for method in methods {
+        out.push(Implied {
+            offset: node.start_byte(),
+            owner: owner.clone(),
+            method,
+            owner_offset: None,
+            below: true,
+        });
+    }
+}
+
+pub(super) fn collect_property(node: Node, source: &str, out: &mut Vec<usize>) {
+    const MARKS: [&str; 5] = ["property", "cached_property", "setter", "getter", "deleter"];
+    if node.kind() != "decorated_definition" {
+        return;
+    }
+    let name = node
+        .child_by_field_name("definition")
+        .filter(|definition| definition.kind() == "function_definition")
+        .and_then(|definition| definition.child_by_field_name("name"));
+    let marked = named_children(node)
+        .into_iter()
+        .filter(|child| child.kind() == "decorator")
+        .filter_map(|decorator| decorator.named_child(0))
+        .any(|mark| {
+            let written = text(mark, source);
+            let last = written.rsplit('.').next().unwrap_or(written);
+            MARKS.contains(&last)
+        });
+    if let (Some(name), true) = (name, marked) {
+        out.push(name.start_byte());
+    }
+}
+
 pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mut Vec<Implied>) {
+    if family == Family::Python {
+        collect_on_self(node, source, out);
+        let built = (node.kind() == "call").then(|| constructed(node, source));
+        if let Some((owner, named_at)) = built.flatten() {
+            out.push(Implied {
+                offset: node.start_byte(),
+                owner,
+                method: "__init__",
+                owner_offset: Some(named_at),
+                below: false,
+            });
+        }
+    }
     let mut push = |at: Node, owner: Option<String>, method: Option<&'static str>| {
         if let (Some(owner), Some(method)) = (owner, method) {
             out.push(Implied {
                 offset: at.start_byte(),
                 owner,
                 method,
+                owner_offset: None,
+                below: false,
             });
         }
     };
@@ -256,7 +412,6 @@ pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mu
             let Some(function) = node.child_by_field_name("function") else {
                 return;
             };
-            push(function, made(node, family, source), Some("__init__"));
             let first = node
                 .child_by_field_name("arguments")
                 .and_then(|arguments| arguments.named_child(0));
