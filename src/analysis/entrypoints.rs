@@ -1004,6 +1004,16 @@ mod tests {
         assert!(kinds_for(&index, "test_it").contains(&EntryKind::Test));
     }
 
+    #[test]
+    fn a_python_test_method_is_a_test() {
+        let (_tmp, index) = workspace(&[(
+            "checks.py",
+            "class Checks:\n    def test_it(self):\n        pass\n    def helper(self):\n        pass\n",
+        )]);
+        assert!(kinds_for(&index, "test_it").contains(&EntryKind::Test));
+        assert!(!kinds_for(&index, "helper").contains(&EntryKind::Test));
+    }
+
     const MODULE_TF: &str = "variable \"region\" {\n  type = string\n}\n\n\
                              locals {\n  prefix = \"web\"\n  spare = \"nobody\"\n}\n\n\
                              resource \"aws_instance\" \"web\" {\n  \

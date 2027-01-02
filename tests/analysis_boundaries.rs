@@ -274,6 +274,31 @@ fn a_callable_reached_through_aliases_is_not_unused() {
 }
 
 #[test]
+fn an_override_reached_through_self_is_not_unused() {
+    let (_tmp, root) = workspace(&[(
+        "a.py",
+        "class Base:\n    def run(self):\n        return self.step()\n\n    def step(self):\n        return 1\n\n\n\
+         class Child(Base):\n    def step(self):\n        return 2\n\n\n\
+         class Apart:\n    def other(self):\n        return 3\n",
+    )]);
+    let index = index_of(&root);
+    let entrypoints = fun_refactor::analysis::entrypoints::Entrypoints::none();
+    let unused: Vec<String> = fun_refactor::refactor::delete::find_unused(&index, &entrypoints)
+        .into_iter()
+        .filter_map(|id| index.symbol(id))
+        .map(|s| format!("{}.{}", s.qualifier.as_deref().unwrap_or(""), s.name))
+        .collect();
+    assert!(
+        !unused.contains(&"Child.step".to_string()),
+        "run reaches the override through self: {unused:?}."
+    );
+    assert!(
+        unused.contains(&"Apart.other".to_string()),
+        "nothing reaches other: {unused:?}."
+    );
+}
+
+#[test]
 fn a_reassigned_callable_keeps_each_written_target_live() {
     let (_tmp, root) = workspace(&[(
         "a.rs",

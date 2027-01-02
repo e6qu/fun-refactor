@@ -74,14 +74,16 @@ def edge(origin, target, kind):
     return {'from': node(origin)['id'], 'to': node(target)['id'], 'origin': kind}
 
 
-def compared(edges, unused=(), unreachable=(), absent=()):
+def compared(edges, unused=(), unreachable=(), absent=(), unused_parameters=()):
     with tempfile.TemporaryDirectory() as held:
         root = Path(held)
         (root / 'pkg').mkdir()
         (root / 'pkg/core.py').write_text(SOURCE)
         graph = {'nodes': [node(name) for name in LINES if name not in absent], 'edges': edges}
-        listed = [{'name': name, 'file': str(root.resolve() / 'pkg/core.py'), 'line': LINES[name]}
-                  for name in unused]
+        listed = [{'name': name, 'file': str(root.resolve() / 'pkg/core.py'), 'line': LINES[name],
+                   'kind': 'function'} for name in unused]
+        listed += [{'name': 'value', 'file': str(root.resolve() / 'pkg/core.py'),
+                    'line': LINES[name], 'kind': 'parameter'} for name in unused_parameters]
         orphans = [{'name': name, 'file': str(root.resolve() / 'pkg/core.py')}
                    for name in unreachable]
         inputs = {'trace': TRACE, 'graph': graph, 'unused': {'unused': listed},
@@ -138,6 +140,10 @@ class Comparison(unittest.TestCase):
         self.assertEqual([miss['name'] for miss in result['unused']['misses']], ['double'])
         self.assertEqual(result['unused']['agreed'], 6)
         self.assertEqual(result['unreachable']['classes'], {'property': 1, 'function': 1})
+
+    def test_an_unused_parameter_on_the_line_of_a_function_is_not_that_function(self):
+        result = compared([], unused_parameters=('double', 'measure'))
+        self.assertEqual(result['unused']['misses'], [])
 
 
 if __name__ == '__main__':

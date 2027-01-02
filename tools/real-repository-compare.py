@@ -162,7 +162,8 @@ def compare(root, trace, graph, unused, unreachable):
         misses.append({'from': caller.shown(), 'at': line, 'to': callee.shown(), 'class': reason})
 
     def listed(entries):
-        by_line = {(relative(entry['file']), entry.get('line')) for entry in entries}
+        by_line = {(relative(entry['file']), entry.get('line')) for entry in entries
+                   if entry.get('kind', 'function') in ('function', 'method')}
         by_name = {(relative(entry['file']), entry['name']) for entry in entries}
         found = [one for key, one in sorted(ran.items())
                  if key in by_line or (one.file, one.qualified) in by_name]

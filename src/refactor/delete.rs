@@ -1,7 +1,7 @@
 //! Safe delete: remove a definition only when nothing provably still uses it.
 
 use super::{Warning, WarningKind};
-use crate::analysis::call_graph::{CallGraph, HierarchyBasis};
+use crate::analysis::call_graph::{CallGraph, EdgeOrigin, HierarchyBasis};
 use crate::analysis::entrypoints::Entrypoints;
 use crate::edit::{full_line_span, Edit, EditSet};
 use crate::index::Index;
@@ -512,6 +512,23 @@ pub fn find_unused_report_with_graph(
                 referenced.insert(id);
             }
         }
+    }
+
+    for (caller, callee, edge) in call_graph.edges() {
+        let by_name_alone = matches!(
+            edge.origin,
+            EdgeOrigin::Resolved | EdgeOrigin::Hierarchy(HierarchyBasis::MethodName)
+        );
+        if by_name_alone || caller == callee {
+            continue;
+        }
+        let (Some(from), Some(to)) = (index.symbol(caller), index.symbol(callee)) else {
+            continue;
+        };
+        if from.file == to.file && to.full_span.contains(from.full_span) {
+            continue;
+        }
+        referenced.insert(callee);
     }
 
     let named_in_a_string = names_in_string_literals(index);
