@@ -2570,6 +2570,15 @@ fn owning_record(node: Node, source: &str) -> Option<String> {
         .find_map(|field| node.child_by_field_name(field))?;
     let receiver = text(target, source);
     let object = receiver.split(['.', ':']).next().unwrap_or("").trim();
+    let class_body = node
+        .parent()
+        .filter(|statement| statement.kind() == "expression_statement")
+        .and_then(|statement| statement.parent())
+        .and_then(|block| block.parent())
+        .filter(|class| class.kind() == "class_definition");
+    if let Some(class) = class_body.filter(|_| is_plain_name(receiver)) {
+        return class.child_by_field_name("name").and_then(type_name);
+    }
     if !matches!(object, "self" | "this") {
         return None;
     }
