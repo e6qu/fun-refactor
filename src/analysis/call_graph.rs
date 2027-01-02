@@ -618,22 +618,40 @@ impl CallGraph {
             .collect();
         for reference in &index.references {
             let read = reference.kind != ReferenceKind::Call;
-            let through_self = read
+            let named_here = read
                 && named.contains(reference.name.as_str())
-                && reference.language == Language::Python
+                && reference.language == Language::Python;
+            let through_super = named_here && reference.receiver.as_deref() == Some("super()");
+            let through_self = named_here
                 && reference.receiver.as_deref() == Some("self")
                 && !reference
                     .target
                     .is_some_and(|target| properties.contains(&target));
-            if through_self {
-                let owner = crate::refactor::receiver_known_type(index, reference);
+            if through_self || through_super {
                 let caller = enclosing_callable(index, &reference.file, reference.span.start);
+                let around = caller
+                    .and_then(|caller| index.symbol(caller))
+                    .and_then(|caller| caller.qualifier.clone());
+                let owner = match through_super {
+                    true => around,
+                    false => crate::refactor::receiver_known_type(index, reference),
+                };
                 let (Some(owner), Some(caller)) = (owner, caller) else {
                     continue;
                 };
                 let family = Family::Python;
-                let mut owners = hierarchy.inherited(family, &owner, &reference.name);
-                owners.extend(hierarchy.subtypes_of(family, &owner));
+                let owners: BTreeSet<String> = match through_super {
+                    true => hierarchy
+                        .bases(family, &owner)
+                        .iter()
+                        .flat_map(|base| hierarchy.inherited(family, base, &reference.name))
+                        .collect(),
+                    false => {
+                        let mut owners = hierarchy.inherited(family, &owner, &reference.name);
+                        owners.extend(hierarchy.subtypes_of(family, &owner));
+                        owners
+                    }
+                };
                 let callees: Vec<SymbolId> = owners
                     .into_iter()
                     .filter_map(|owner| methods.get(&(family, owner, reference.name.clone())))
@@ -812,6 +830,9 @@ impl CallGraph {
                     }
                     continue;
                 };
+                if index.receiver_is_outside(reference) {
+                    continue;
+                }
                 let resolved = reference
                     .target
                     .and_then(|t| index.symbol(t))
@@ -2073,6 +2094,14 @@ impl Hierarchy {
         found
     }
 
+    fn bases(&self, family: Family, owner: &str) -> Vec<String> {
+        self.direct_subtypes
+            .iter()
+            .filter(|((found, _), children)| *found == family && children.contains(owner))
+            .map(|((_, parent), _)| parent.clone())
+            .collect()
+    }
+
     fn inherited(&self, family: Family, owner: &str, method: &str) -> BTreeSet<String> {
         let mut seen: BTreeSet<String> = BTreeSet::from([owner.to_string()]);
         let mut level = seen.clone();
@@ -2493,6 +2522,18 @@ fn collect_function_value(
     while value.child_count() == 1 {
         value = value.child(0).expect("one child");
     }
+    if family == Family::Python && value.kind() == "call" {
+        let wrapper = value
+            .child_by_field_name("function")
+            .map(|function| text(function, source));
+        let arguments = value
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
+        if let (Some("staticmethod" | "classmethod"), [only]) = (wrapper, arguments.as_slice()) {
+            value = *only;
+        }
+    }
     if family == Family::Python && value.kind() == "attribute" {
         value = value.child_by_field_name("attribute").unwrap_or(value);
     }
@@ -2558,6 +2599,15 @@ fn owning_record(node: Node, source: &str) -> Option<String> {
         .find_map(|field| node.child_by_field_name(field))?;
     let receiver = text(target, source);
     let object = receiver.split(['.', ':']).next().unwrap_or("").trim();
+    let class_body = node
+        .parent()
+        .filter(|statement| statement.kind() == "expression_statement")
+        .and_then(|statement| statement.parent())
+        .and_then(|block| block.parent())
+        .filter(|class| class.kind() == "class_definition");
+    if let Some(class) = class_body.filter(|_| is_plain_name(receiver)) {
+        return class.child_by_field_name("name").and_then(type_name);
+    }
     if !matches!(object, "self" | "this") {
         return None;
     }
@@ -2658,7 +2708,8 @@ fn function_value_slots(
                 name: name.to_string(),
             });
         }
-    } else if let Some(symbol) = index.definition_at(path, offset) {
+    }
+    if let Some(symbol) = index.definition_at(path, offset) {
         slots.push(FunctionValueSlot::Symbol(symbol.id));
     }
     if name_fallback {

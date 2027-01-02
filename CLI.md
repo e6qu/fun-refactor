@@ -348,7 +348,14 @@ The graph adds one where the site writes the type, as in `len(Box())`.
 A Python call of a name that resolves to a class reaches its `__init__`, or the nearest base's.
 A subscript, membership test, operator or property read on `self` reaches the class's method and each override below it.
 A call through a parameter also reaches the function that its default names.
-A call through a value held in a field or a list gets no edge.
+A field that a class only ever assigns one constructed class counts as that class, as in `with self.timer`.
+The same holds for a field of a base class in the same file, and for a property that only returns such a field.
+A property read on `super()` reaches the getter of the nearest base.
+A class attribute assigned `staticmethod(f)` or `classmethod(f)` holds `f`.
+A member of a builtin type or of a module outside the workspace gets no edge, as in `tuple.__hash__(self)`.
+A parameter named like a builtin, such as `len`, is not that builtin.
+An import of a Python module prefers the `.py` file over a `.pyi` stub beside it.
+A call through any other value held in a field or a list gets no edge.
 A name built from text at run time stays open.
 
 ### `fr entrypoints`

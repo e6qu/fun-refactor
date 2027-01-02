@@ -241,6 +241,38 @@ fn operator<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     Some(text(found, source).trim())
 }
 
+fn is_parameter(function: Node, source: &str) -> bool {
+    let name = text(function, source);
+    let names = |parameters: Node| {
+        named_children(parameters).into_iter().any(|parameter| {
+            let named = match parameter.kind() {
+                "identifier" => Some(parameter),
+                _ => parameter
+                    .child_by_field_name("name")
+                    .or_else(|| parameter.named_child(0)),
+            };
+            named.is_some_and(|named| text(named, source) == name)
+        })
+    };
+    let mut at = function;
+    while let Some(parent) = at.parent() {
+        let declares = matches!(parent.kind(), "function_definition" | "lambda")
+            && parent.child_by_field_name("parameters").is_some_and(names);
+        if declares {
+            return true;
+        }
+        at = parent;
+    }
+    false
+}
+
+fn builtin_called(function: Node, source: &str) -> Option<&'static str> {
+    let plain = function.kind() == "identifier" && !is_parameter(function, source);
+    plain
+        .then(|| python_builtin(text(function, source)))
+        .flatten()
+}
+
 fn constructed(node: Node, source: &str) -> Option<(String, usize)> {
     let function = node.child_by_field_name("function")?;
     let name = called_name(function, source)?;
@@ -281,78 +313,222 @@ fn subscript_methods(node: Node) -> &'static [&'static str] {
     }
 }
 
+enum Held {
+    Built(String, usize),
+    Alias(String),
+    Mixed,
+    Absent,
+}
+
+fn on_self<'s>(node: Node, source: &'s str) -> Option<&'s str> {
+    let object = node.child_by_field_name("object")?;
+    let name = node.child_by_field_name("attribute")?;
+    (node.kind() == "attribute" && is_self(object, source)).then(|| text(name, source))
+}
+
+fn returned_field(decorated: Node, name: &str, source: &str) -> Option<String> {
+    let definition = decorated.child_by_field_name("definition")?;
+    let named = definition.child_by_field_name("name")?;
+    let reads = named_children(decorated)
+        .into_iter()
+        .filter(|child| child.kind() == "decorator")
+        .filter_map(|decorator| decorator.named_child(0))
+        .any(|mark| {
+            let written = text(mark, source);
+            matches!(
+                written.rsplit('.').next().unwrap_or(written),
+                "property" | "cached_property"
+            )
+        });
+    if !reads || text(named, source) != name {
+        return None;
+    }
+    let steps: Vec<Node> = named_children(definition.child_by_field_name("body")?)
+        .into_iter()
+        .filter(|step| step.named_child(0).map(|inner| inner.kind()) != Some("string"))
+        .collect();
+    let [only] = steps.as_slice() else {
+        return None;
+    };
+    let value = only.named_child(0)?;
+    (only.kind() == "return_statement")
+        .then(|| on_self(value, source))
+        .flatten()
+        .map(str::to_string)
+}
+
+fn held_in(class: Node, name: &str, source: &str) -> Held {
+    let Some(body) = class.child_by_field_name("body") else {
+        return Held::Absent;
+    };
+    let alias = named_children(body)
+        .into_iter()
+        .filter(|member| member.kind() == "decorated_definition")
+        .find_map(|member| returned_field(member, name, source));
+    let mut found: Option<(String, usize)> = None;
+    let mut pending = vec![body];
+    while let Some(at) = pending.pop() {
+        if at.kind() == "class_definition" {
+            continue;
+        }
+        let assigned = at.kind() == "assignment"
+            && at
+                .child_by_field_name("left")
+                .is_some_and(|left| on_self(left, source) == Some(name));
+        if assigned {
+            let built = at
+                .child_by_field_name("right")
+                .filter(|right| right.kind() == "call")
+                .and_then(|right| constructed(right, source));
+            let same = |known: &(String, usize)| Some(&known.0) == built.as_ref().map(|new| &new.0);
+            if built.is_none() || found.as_ref().is_some_and(|known| !same(known)) {
+                return Held::Mixed;
+            }
+            found = built;
+        }
+        pending.extend(named_children(at));
+    }
+    match (found, alias) {
+        (Some((owner, at)), _) => Held::Built(owner, at),
+        (None, Some(other)) => Held::Alias(other),
+        (None, None) => Held::Absent,
+    }
+}
+
+fn only_base<'t>(class: Node<'t>, source: &str) -> Option<Node<'t>> {
+    let bases = named_children(class.child_by_field_name("superclasses")?);
+    let [base] = bases.as_slice() else {
+        return None;
+    };
+    let wanted = (base.kind() == "identifier").then(|| text(*base, source))?;
+    let mut root = class;
+    while let Some(parent) = root.parent() {
+        root = parent;
+    }
+    let declared: Vec<Node> = named_children(root)
+        .into_iter()
+        .map(|top| match top.kind() {
+            "decorated_definition" => top.child_by_field_name("definition").unwrap_or(top),
+            _ => top,
+        })
+        .filter(|top| top.kind() == "class_definition")
+        .filter(|top| {
+            top.child_by_field_name("name")
+                .map(|name| text(name, source))
+                == Some(wanted)
+        })
+        .collect();
+    let [found] = declared.as_slice() else {
+        return None;
+    };
+    Some(*found)
+}
+
+fn held_class(node: Node, source: &str) -> Option<(String, usize)> {
+    let mut name = on_self(node, source)?.to_string();
+    let mut class = node;
+    while class.kind() != "class_definition" {
+        class = class.parent()?;
+    }
+    for _ in 0..8 {
+        match held_in(class, &name, source) {
+            Held::Built(owner, at) => return Some((owner, at)),
+            Held::Mixed => return None,
+            Held::Alias(other) => name = other,
+            Held::Absent => {
+                let private = name.starts_with("__") && !name.ends_with("__");
+                class = (!private).then(|| only_base(class, source)).flatten()?;
+            }
+        }
+    }
+    None
+}
+
+fn with_values(node: Node) -> Vec<Node> {
+    named_children(node)
+        .into_iter()
+        .filter(|child| child.kind() == "with_clause")
+        .flat_map(named_children)
+        .filter_map(|item| item.child_by_field_name("value"))
+        .map(|value| match value.kind() {
+            "as_pattern" => value.named_child(0).unwrap_or(value),
+            _ => value,
+        })
+        .collect()
+}
+
 fn collect_on_self(node: Node, source: &str, out: &mut Vec<Implied>) {
-    let first = node.named_child(0);
-    let methods: Vec<&'static str> = match node.kind() {
-        "subscript" => {
-            let held = node.child_by_field_name("value");
-            match held.is_some_and(|held| is_self(held, source)) {
-                true => subscript_methods(node).to_vec(),
-                false => Vec::new(),
-            }
-        }
+    let (operand, methods): (Option<Node>, Vec<&'static str>) = match node.kind() {
+        "subscript" => (
+            node.child_by_field_name("value"),
+            subscript_methods(node).to_vec(),
+        ),
         "comparison_operator" => {
-            let member = matches!(operator(node, source), Some("in" | "not in" | "not"));
-            let right = node.named_child(1);
-            let left = first.is_some_and(|first| is_self(first, source));
-            match (
-                member,
-                right.is_some_and(|right| is_self(right, source)),
-                left,
-            ) {
-                (true, true, _) => vec!["__contains__"],
-                (false, _, true) => operator(node, source)
-                    .and_then(python_operator)
-                    .into_iter()
-                    .collect(),
-                _ => Vec::new(),
+            match matches!(operator(node, source), Some("in" | "not in" | "not")) {
+                true => (node.named_child(1), vec!["__contains__"]),
+                false => (
+                    node.named_child(0),
+                    operator(node, source)
+                        .and_then(python_operator)
+                        .into_iter()
+                        .collect(),
+                ),
             }
         }
-        "binary_operator" => {
-            let left = field(node, &["left"]).is_some_and(|left| is_self(left, source));
-            match left {
-                true => operator(node, source)
-                    .and_then(python_operator)
-                    .into_iter()
-                    .collect(),
-                false => Vec::new(),
-            }
-        }
+        "binary_operator" => (
+            field(node, &["left"]),
+            operator(node, source)
+                .and_then(python_operator)
+                .into_iter()
+                .collect(),
+        ),
         "call" => {
             let function = node.child_by_field_name("function");
-            let argument = node
-                .child_by_field_name("arguments")
-                .and_then(|arguments| arguments.named_child(0));
-            let builtin = function
-                .filter(|function| function.kind() == "identifier")
-                .and_then(|function| python_builtin(text(function, source)));
-            match argument.is_some_and(|argument| is_self(argument, source)) {
-                true => builtin.into_iter().collect(),
-                false => Vec::new(),
+            let builtin = function.and_then(|function| builtin_called(function, source));
+            match builtin {
+                Some(method) => (
+                    node.child_by_field_name("arguments")
+                        .and_then(|arguments| arguments.named_child(0)),
+                    vec![method],
+                ),
+                None => (function, vec!["__call__"]),
             }
         }
-        "for_statement" => {
-            let right = node.child_by_field_name("right");
-            match right.is_some_and(|right| is_self(right, source)) {
-                true => vec!["__iter__"],
-                false => Vec::new(),
+        "for_statement" => (node.child_by_field_name("right"), vec!["__iter__"]),
+        "with_statement" => {
+            for value in with_values(node) {
+                push_on_self(value, value, &["__enter__", "__exit__"], source, out);
             }
+            return;
         }
-        _ => Vec::new(),
+        _ => return,
     };
-    if methods.is_empty() {
-        return;
+    if let Some(operand) = operand {
+        push_on_self(node, operand, &methods, source, out);
     }
-    let Some(owner) = class_around(node, source) else {
+}
+
+fn push_on_self(
+    node: Node,
+    operand: Node,
+    methods: &[&'static str],
+    source: &str,
+    out: &mut Vec<Implied>,
+) {
+    let held = match is_self(operand, source) {
+        true => class_around(node, source).map(|owner| (owner, None, true)),
+        false => held_class(operand, source).map(|(owner, at)| (owner, Some(at), false)),
+    };
+    let Some((owner, owner_offset, below)) = held else {
         return;
     };
-    for method in methods {
+    for method in methods.iter().copied() {
         out.push(Implied {
             offset: node.start_byte(),
             owner: owner.clone(),
             method,
-            owner_offset: None,
-            below: true,
+            owner_offset,
+            below,
         });
     }
 }
@@ -416,7 +592,7 @@ pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mu
                 .child_by_field_name("arguments")
                 .and_then(|arguments| arguments.named_child(0));
             let owner = first.and_then(|first| made(first, family, source));
-            push(function, owner, python_builtin(text(function, source)));
+            push(function, owner, builtin_called(function, source));
         }
         (Family::Python, "binary_operator" | "comparison_operator") => {
             let method = operator(node, source).and_then(python_operator);

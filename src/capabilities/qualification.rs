@@ -139,7 +139,7 @@ impl Capability {
                 },
                 C::CallGraph | C::EntryPoints | C::DeadCode => IndependentCheck {
                     target: "tests/analysis_behavior.rs",
-                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run; the test compares their calls with the graph, the unused list and the unreachable list. Calls through arguments, tables, decorators and operator methods must appear. So must Python constructors of any spelling, special methods and properties read through `self`, and functions held in parameter defaults. Names built from text at run time stay open.",
+                    scope: "Selected Python, TypeScript, Go, Rust and Java programs run; the test compares their calls with the graph, the unused list and the unreachable list. Calls through arguments, tables, decorators and operator methods must appear. So must Python constructors of any spelling, special methods and properties read through `self`, and functions held in parameter defaults. So must special methods of an object that a field holds and properties read through `super()`. Names built from text at run time stay open.",
                 },
                 C::Symbols | C::Impact => IndependentCheck {
                     target: "tests/analysis_behavior.rs",

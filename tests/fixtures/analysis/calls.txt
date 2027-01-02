@@ -564,6 +564,130 @@ class Cache:
 def kept(key):
     seen()
     return Cache().store(key)
+##### edges | py: function of a module that has a stub beside it
+#seen
+import tools
+
+def top(pick=tools.chosen):
+    seen()
+    return pick()
+
+print(top())
+=== tools.py
+#seen
+def chosen():
+    seen()
+    return 1
+=== tools.pyi
+LIMIT: int
+##### edges | py: function wrapped by staticmethod in a class attribute
+#seen
+def build(size):
+    seen()
+    return size
+
+class Maker:
+    MAKE = staticmethod(build)
+
+    def run(self):
+        seen()
+        return self.MAKE(2)
+
+print(Maker().run())
+##### edges | py: function wrapped in a class attribute and kept in a field
+#seen
+def digest(text):
+    seen()
+    return len(text)
+
+class Signer:
+    default_method = staticmethod(digest)
+
+    def __init__(self, method=None):
+        if method is None:
+            method = self.default_method
+        self.method = method
+
+    def sign(self, text):
+        seen()
+        return self.method(text)
+
+print(Signer().sign("abc"))
+##### edges | py: special methods of an object kept in a field
+#seen
+class Timer:
+    def __enter__(self):
+        seen()
+        return 1
+
+    def __exit__(self, *exc):
+        seen()
+        return False
+
+    def __call__(self):
+        seen()
+        return 2
+
+class Cache:
+    def __init__(self):
+        self.timer = Timer()
+
+    def expire(self):
+        seen()
+        with self.timer as now:
+            return now + self.timer()
+
+print(Cache().expire())
+##### edges | py: special methods of an object that a property of the base class returns
+#seen
+class Timed:
+    class Timer:
+        def __enter__(self):
+            seen()
+            return 1
+
+        def __exit__(self, *exc):
+            seen()
+            return False
+
+        def __call__(self):
+            seen()
+            return 2
+
+    def __init__(self):
+        self.__timer = Timed.Timer()
+
+    @property
+    def timer(self):
+        """The timer."""
+        return self.__timer
+
+class Expiring(Timed):
+    def expire(self):
+        seen()
+        with self.timer as now:
+            return now + self.timer()
+
+print(Expiring().expire())
+##### edges | py: property read through super
+#seen
+class Cache:
+    @property
+    def size(self):
+        seen()
+        return 1
+
+class Timed(Cache):
+    @property
+    def size(self):
+        seen()
+        return super().size + 1
+
+    def total(self):
+        seen()
+        return self.size
+
+print(Timed().total())
 ##### edges | py: abstract method through a base variable
 #seen
 from abc import ABC, abstractmethod
