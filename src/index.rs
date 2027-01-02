@@ -685,6 +685,65 @@ impl Index {
         }
     }
 
+    pub(crate) fn receiver_is_outside(&self, reference: &Reference) -> bool {
+        self.file(&reference.file)
+            .is_some_and(|info| self.receiver_outside(reference, info))
+    }
+
+    fn receiver_outside(&self, reference: &Reference, info: &FileInfo) -> bool {
+        const BUILTIN: [&str; 14] = [
+            "object",
+            "type",
+            "int",
+            "float",
+            "complex",
+            "bool",
+            "str",
+            "bytes",
+            "bytearray",
+            "list",
+            "tuple",
+            "dict",
+            "set",
+            "frozenset",
+        ];
+        let Some(receiver) = reference
+            .receiver
+            .as_deref()
+            .filter(|_| reference.language == Language::Python)
+        else {
+            return false;
+        };
+        let declared = info
+            .symbols
+            .iter()
+            .filter_map(|id| self.symbol(*id))
+            .any(|symbol| symbol.name == receiver);
+        if declared || self.files_by_stem.is_empty() {
+            return false;
+        }
+        let binding = info
+            .imports
+            .iter()
+            .filter(|import| !import.is_glob)
+            .find(|import| {
+                import.alias.as_deref() == Some(receiver)
+                    || import.names.iter().any(|name| name.local == receiver)
+                    || (import.alias.is_none()
+                        && import.names.is_empty()
+                        && import.path == receiver)
+            });
+        match binding {
+            None => BUILTIN.contains(&receiver),
+            Some(import) => {
+                let package = import.path.split('.').next().unwrap_or_default();
+                !package.is_empty()
+                    && !self.files_by_stem.contains_key(package)
+                    && !self.inits_by_dir.contains_key(package)
+            }
+        }
+    }
+
     /// Resolve a reference, and cap what the answer is allowed to claim.
     fn resolve_one(
         &self,
@@ -693,7 +752,7 @@ impl Index {
         info: &FileInfo,
         by_name: &HashMap<&str, Vec<SymbolId>>,
     ) -> (Option<SymbolId>, Confidence) {
-        if reference.kind == ReferenceKind::Attribute {
+        if reference.kind == ReferenceKind::Attribute || self.receiver_outside(reference, info) {
             return (None, Confidence::NameOnly);
         }
         let (target, confidence) = self.resolve_by_evidence(reference, path, info, by_name);

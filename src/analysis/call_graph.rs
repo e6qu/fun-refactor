@@ -618,22 +618,40 @@ impl CallGraph {
             .collect();
         for reference in &index.references {
             let read = reference.kind != ReferenceKind::Call;
-            let through_self = read
+            let named_here = read
                 && named.contains(reference.name.as_str())
-                && reference.language == Language::Python
+                && reference.language == Language::Python;
+            let through_super = named_here && reference.receiver.as_deref() == Some("super()");
+            let through_self = named_here
                 && reference.receiver.as_deref() == Some("self")
                 && !reference
                     .target
                     .is_some_and(|target| properties.contains(&target));
-            if through_self {
-                let owner = crate::refactor::receiver_known_type(index, reference);
+            if through_self || through_super {
                 let caller = enclosing_callable(index, &reference.file, reference.span.start);
+                let around = caller
+                    .and_then(|caller| index.symbol(caller))
+                    .and_then(|caller| caller.qualifier.clone());
+                let owner = match through_super {
+                    true => around,
+                    false => crate::refactor::receiver_known_type(index, reference),
+                };
                 let (Some(owner), Some(caller)) = (owner, caller) else {
                     continue;
                 };
                 let family = Family::Python;
-                let mut owners = hierarchy.inherited(family, &owner, &reference.name);
-                owners.extend(hierarchy.subtypes_of(family, &owner));
+                let owners: BTreeSet<String> = match through_super {
+                    true => hierarchy
+                        .bases(family, &owner)
+                        .iter()
+                        .flat_map(|base| hierarchy.inherited(family, base, &reference.name))
+                        .collect(),
+                    false => {
+                        let mut owners = hierarchy.inherited(family, &owner, &reference.name);
+                        owners.extend(hierarchy.subtypes_of(family, &owner));
+                        owners
+                    }
+                };
                 let callees: Vec<SymbolId> = owners
                     .into_iter()
                     .filter_map(|owner| methods.get(&(family, owner, reference.name.clone())))
@@ -812,6 +830,9 @@ impl CallGraph {
                     }
                     continue;
                 };
+                if index.receiver_is_outside(reference) {
+                    continue;
+                }
                 let resolved = reference
                     .target
                     .and_then(|t| index.symbol(t))
@@ -2071,6 +2092,14 @@ impl Hierarchy {
             }
         }
         found
+    }
+
+    fn bases(&self, family: Family, owner: &str) -> Vec<String> {
+        self.direct_subtypes
+            .iter()
+            .filter(|((found, _), children)| *found == family && children.contains(owner))
+            .map(|((_, parent), _)| parent.clone())
+            .collect()
     }
 
     fn inherited(&self, family: Family, owner: &str, method: &str) -> BTreeSet<String> {

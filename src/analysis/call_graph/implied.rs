@@ -281,69 +281,102 @@ fn subscript_methods(node: Node) -> &'static [&'static str] {
     }
 }
 
+fn held_class(node: Node, source: &str) -> Option<(String, usize)> {
+    if node.kind() != "attribute" {
+        return None;
+    }
+    let object = node.child_by_field_name("object")?;
+    if !is_self(object, source) {
+        return None;
+    }
+    let written = text(node, source);
+    let mut class = node;
+    while class.kind() != "class_definition" {
+        class = class.parent()?;
+    }
+    let mut found: Option<(String, usize)> = None;
+    let mut pending = vec![class.child_by_field_name("body")?];
+    while let Some(at) = pending.pop() {
+        if at.kind() == "class_definition" {
+            continue;
+        }
+        let assigned = at.kind() == "assignment"
+            && at
+                .child_by_field_name("left")
+                .is_some_and(|left| text(left, source) == written);
+        if assigned {
+            let built = at
+                .child_by_field_name("right")
+                .filter(|right| right.kind() == "call")
+                .and_then(|right| constructed(right, source))?;
+            if found.as_ref().is_some_and(|(name, _)| *name != built.0) {
+                return None;
+            }
+            found = Some(built);
+        }
+        pending.extend(named_children(at));
+    }
+    found
+}
+
 fn collect_on_self(node: Node, source: &str, out: &mut Vec<Implied>) {
-    let first = node.named_child(0);
-    let methods: Vec<&'static str> = match node.kind() {
-        "subscript" => {
-            let held = node.child_by_field_name("value");
-            match held.is_some_and(|held| is_self(held, source)) {
-                true => subscript_methods(node).to_vec(),
-                false => Vec::new(),
-            }
-        }
+    let (operand, methods): (Option<Node>, Vec<&'static str>) = match node.kind() {
+        "subscript" => (
+            node.child_by_field_name("value"),
+            subscript_methods(node).to_vec(),
+        ),
         "comparison_operator" => {
-            let member = matches!(operator(node, source), Some("in" | "not in" | "not"));
-            let right = node.named_child(1);
-            let left = first.is_some_and(|first| is_self(first, source));
-            match (
-                member,
-                right.is_some_and(|right| is_self(right, source)),
-                left,
-            ) {
-                (true, true, _) => vec!["__contains__"],
-                (false, _, true) => operator(node, source)
-                    .and_then(python_operator)
-                    .into_iter()
-                    .collect(),
-                _ => Vec::new(),
+            match matches!(operator(node, source), Some("in" | "not in" | "not")) {
+                true => (node.named_child(1), vec!["__contains__"]),
+                false => (
+                    node.named_child(0),
+                    operator(node, source)
+                        .and_then(python_operator)
+                        .into_iter()
+                        .collect(),
+                ),
             }
         }
-        "binary_operator" => {
-            let left = field(node, &["left"]).is_some_and(|left| is_self(left, source));
-            match left {
-                true => operator(node, source)
-                    .and_then(python_operator)
-                    .into_iter()
-                    .collect(),
-                false => Vec::new(),
-            }
-        }
+        "binary_operator" => (
+            field(node, &["left"]),
+            operator(node, source)
+                .and_then(python_operator)
+                .into_iter()
+                .collect(),
+        ),
         "call" => {
             let function = node.child_by_field_name("function");
-            let argument = node
-                .child_by_field_name("arguments")
-                .and_then(|arguments| arguments.named_child(0));
             let builtin = function
                 .filter(|function| function.kind() == "identifier")
                 .and_then(|function| python_builtin(text(function, source)));
-            match argument.is_some_and(|argument| is_self(argument, source)) {
-                true => builtin.into_iter().collect(),
-                false => Vec::new(),
+            match builtin {
+                Some(method) => (
+                    node.child_by_field_name("arguments")
+                        .and_then(|arguments| arguments.named_child(0)),
+                    vec![method],
+                ),
+                None => (function, vec!["__call__"]),
             }
         }
-        "for_statement" => {
-            let right = node.child_by_field_name("right");
-            match right.is_some_and(|right| is_self(right, source)) {
-                true => vec!["__iter__"],
-                false => Vec::new(),
-            }
+        "for_statement" => (node.child_by_field_name("right"), vec!["__iter__"]),
+        "with_item" => {
+            let value = node.child_by_field_name("value");
+            let held = value.map(|value| match value.kind() {
+                "as_pattern" => value.named_child(0).unwrap_or(value),
+                _ => value,
+            });
+            (held, vec!["__enter__", "__exit__"])
         }
-        _ => Vec::new(),
+        _ => return,
     };
-    if methods.is_empty() {
+    let Some(operand) = operand.filter(|_| !methods.is_empty()) else {
         return;
-    }
-    let Some(owner) = class_around(node, source) else {
+    };
+    let held = match is_self(operand, source) {
+        true => class_around(node, source).map(|owner| (owner, None, true)),
+        false => held_class(operand, source).map(|(owner, at)| (owner, Some(at), false)),
+    };
+    let Some((owner, owner_offset, below)) = held else {
         return;
     };
     for method in methods {
@@ -351,8 +384,8 @@ fn collect_on_self(node: Node, source: &str, out: &mut Vec<Implied>) {
             offset: node.start_byte(),
             owner: owner.clone(),
             method,
-            owner_offset: None,
-            below: true,
+            owner_offset,
+            below,
         });
     }
 }

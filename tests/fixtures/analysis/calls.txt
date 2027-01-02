@@ -613,6 +613,50 @@ class Signer:
         return self.method(text)
 
 print(Signer().sign("abc"))
+##### edges | py: special methods of an object kept in a field
+#seen
+class Timer:
+    def __enter__(self):
+        seen()
+        return 1
+
+    def __exit__(self, *exc):
+        seen()
+        return False
+
+    def __call__(self):
+        seen()
+        return 2
+
+class Cache:
+    def __init__(self):
+        self.timer = Timer()
+
+    def expire(self):
+        seen()
+        with self.timer as now:
+            return now + self.timer()
+
+print(Cache().expire())
+##### edges | py: property read through super
+#seen
+class Cache:
+    @property
+    def size(self):
+        seen()
+        return 1
+
+class Timed(Cache):
+    @property
+    def size(self):
+        seen()
+        return super().size + 1
+
+    def total(self):
+        seen()
+        return self.size
+
+print(Timed().total())
 ##### edges | py: abstract method through a base variable
 #seen
 from abc import ABC, abstractmethod

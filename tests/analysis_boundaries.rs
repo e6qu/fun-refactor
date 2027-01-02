@@ -299,6 +299,25 @@ fn an_override_reached_through_self_is_not_unused() {
 }
 
 #[test]
+fn a_member_of_an_outside_module_or_a_builtin_type_is_not_a_local_method() {
+    let (_tmp, root) = workspace(&[(
+        "a.py",
+        "import json\n\n\nclass Compact:\n    def loads(self, text):\n        return json.loads(text)\n\n\n\
+         class Key(tuple):\n    def __hash__(self):\n        return tuple.__hash__(self)\n",
+    )]);
+    let index = index_of(&root);
+    let graph = fun_refactor::analysis::call_graph::CallGraph::build(&index);
+    for name in ["loads", "__hash__"] {
+        let id = symbol(&index, name);
+        let callees: Vec<SymbolId> = graph.callees(id).into_iter().map(|(to, _)| to).collect();
+        assert!(
+            !callees.contains(&id),
+            "{name} calls a function outside the workspace, not itself: {callees:?}."
+        );
+    }
+}
+
+#[test]
 fn a_reassigned_callable_keeps_each_written_target_live() {
     let (_tmp, root) = workspace(&[(
         "a.rs",
