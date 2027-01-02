@@ -134,7 +134,7 @@ What remains, 190 calls:
 | Method on `self` | 1 | `self.sleep(...)`, where a field holds a function | Limit |
 
 - Every function that ran now stays off the unused and unreachable lists on all three projects.
-- fr now reports 892 calls that no test made, down from 903. Nobody has checked them.
+- fr now reports 891 calls that no test made, down from 903. Nobody has checked them.
 - `fr unused` still lists declarations inside a `.pyi` stub. That stays open.
 
 ## Limits of this round
