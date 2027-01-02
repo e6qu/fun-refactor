@@ -4,6 +4,13 @@ Use this list to see what shipped in each release. A release label identifies a 
 For example, a fix about imported values applies only to the supported cases described in the [Python guide](docs/python-contract.md).
 An entry's technical shorthand is historical release wording. Read the [tutorial](TUTORIAL.md) for a first use and the [current status](docs/roadmap-status.md) for remaining work.
 
+## [0.127.0](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.126.1...fun-refactor-v0.127.0) (2027-01-02)
+
+
+### Features
+
+* link Python constructors by class and reach special methods, overrides and properties through self ([#728](https://github.com/e6qu/fun-refactor/issues/728)) ([f67853f](https://github.com/e6qu/fun-refactor/commit/f67853f7270b5b64eb238a77177352ce0774c6e7))
+
 ## [0.126.1](https://github.com/e6qu/fun-refactor/compare/fun-refactor-v0.126.0...fun-refactor-v0.126.1) (2027-01-01)
 
 
