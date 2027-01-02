@@ -241,6 +241,38 @@ fn operator<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     Some(text(found, source).trim())
 }
 
+fn is_parameter(function: Node, source: &str) -> bool {
+    let name = text(function, source);
+    let names = |parameters: Node| {
+        named_children(parameters).into_iter().any(|parameter| {
+            let named = match parameter.kind() {
+                "identifier" => Some(parameter),
+                _ => parameter
+                    .child_by_field_name("name")
+                    .or_else(|| parameter.named_child(0)),
+            };
+            named.is_some_and(|named| text(named, source) == name)
+        })
+    };
+    let mut at = function;
+    while let Some(parent) = at.parent() {
+        let declares = matches!(parent.kind(), "function_definition" | "lambda")
+            && parent.child_by_field_name("parameters").is_some_and(names);
+        if declares {
+            return true;
+        }
+        at = parent;
+    }
+    false
+}
+
+fn builtin_called(function: Node, source: &str) -> Option<&'static str> {
+    let plain = function.kind() == "identifier" && !is_parameter(function, source);
+    plain
+        .then(|| python_builtin(text(function, source)))
+        .flatten()
+}
+
 fn constructed(node: Node, source: &str) -> Option<(String, usize)> {
     let function = node.child_by_field_name("function")?;
     let name = called_name(function, source)?;
@@ -452,9 +484,7 @@ fn collect_on_self(node: Node, source: &str, out: &mut Vec<Implied>) {
         ),
         "call" => {
             let function = node.child_by_field_name("function");
-            let builtin = function
-                .filter(|function| function.kind() == "identifier")
-                .and_then(|function| python_builtin(text(function, source)));
+            let builtin = function.and_then(|function| builtin_called(function, source));
             match builtin {
                 Some(method) => (
                     node.child_by_field_name("arguments")
@@ -562,7 +592,7 @@ pub(super) fn collect_implied(node: Node, family: Family, source: &str, out: &mu
                 .child_by_field_name("arguments")
                 .and_then(|arguments| arguments.named_child(0));
             let owner = first.and_then(|first| made(first, family, source));
-            push(function, owner, python_builtin(text(function, source)));
+            push(function, owner, builtin_called(function, source));
         }
         (Family::Python, "binary_operator" | "comparison_operator") => {
             let method = operator(node, source).and_then(python_operator);

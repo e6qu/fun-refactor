@@ -14,7 +14,7 @@ This page gives a contributor the starting state. It keeps no backlog of its own
 - **Evidence.** The [evidence refresh](evidence-refresh.md) collects affected reports and publishes them in order.
 - **Agent study.** The [reserved validation](../tests/agent-eval/product-validation/validation/README.md) accepted 19/24 ordinary and 15/24 fr attempts. No profile met the benefit rule.
 - **Proofs.** The approved profile allows 1.5 GiB. The [Gruszka package check](gruszka-checks.md) passed under 1 GiB.
-- **Real tests.** The [first round](real-tests-baseline.md) found 331 of 699 recorded calls in the graph of three Python projects. The first fixes raised that to 473.
+- **Real tests.** The [first round](real-tests-baseline.md) found 331 of 699 recorded calls in the graph of three Python projects. Two rounds of fixes raised that to 509.
 - **Next.** Fix the [unused and unreachable misses](real-tests-baseline.md#classes-of-miss-in-unused-and-unreachable-code), then the [remaining call classes](real-tests-baseline.md#after-the-first-fixes) that have a fix.
 
 ## Deliver one change

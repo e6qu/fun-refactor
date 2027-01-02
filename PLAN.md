@@ -65,7 +65,7 @@ flowchart TD
 ```
 
 1. **Real-repository checks.** Compare fr with what three pinned Python projects do under their own tests.
-   The [first round](docs/real-tests-baseline.md) found 331 of 699 recorded calls in the graph. The first fixes raised that to 473.
+   The [first round](docs/real-tests-baseline.md) found 331 of 699 recorded calls in the graph. Two rounds of fixes raised that to 509.
 2. **Fix what fails there.** Each fix is one capability PR with its case, evidence and documentation.
    Constructors, special methods on `self`, overrides and properties have fixes. Unused code and fields that hold one object come next.
 3. **Add a project per language.** Pin one TypeScript, Go, Java and Rust project under the same rules.

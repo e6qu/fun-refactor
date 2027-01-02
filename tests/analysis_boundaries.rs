@@ -303,11 +303,12 @@ fn a_member_of_an_outside_module_or_a_builtin_type_is_not_a_local_method() {
     let (_tmp, root) = workspace(&[(
         "a.py",
         "import json\n\n\nclass Compact:\n    def loads(self, text):\n        return json.loads(text)\n\n\n\
-         class Key(tuple):\n    def __hash__(self):\n        return tuple.__hash__(self)\n",
+         class Key(tuple):\n    def __hash__(self):\n        return tuple.__hash__(self)\n\n\n\
+         class Kept(tuple):\n    def __len__(self, len=tuple.__len__):\n        return len(self)\n",
     )]);
     let index = index_of(&root);
     let graph = fun_refactor::analysis::call_graph::CallGraph::build(&index);
-    for name in ["loads", "__hash__"] {
+    for name in ["loads", "__hash__", "__len__"] {
         let id = symbol(&index, name);
         let callees: Vec<SymbolId> = graph.callees(id).into_iter().map(|(to, _)| to).collect();
         assert!(

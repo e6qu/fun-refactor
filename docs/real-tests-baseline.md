@@ -8,7 +8,7 @@ For example, cachetools' tests made 393 distinct calls between its functions. `f
 - Runner: the [Real-repository checks](../.github/workflows/real-repositories.yml) workflow, with Python 3.14.
 - Inputs: [the project list](../tests/real-repositories/projects.json) and [the pinned test packages](../tests/real-repositories/python-wheels.txt).
 - Floor: [the saved summary](../tests/real-repositories/baseline.json). A later run fails when a rate falls below it.
-- The floor now holds the rates [after the first fixes](#after-the-first-fixes), not the rates of this first round.
+- The floor now holds the rates [after the second fixes](#after-the-second-fixes), not the rates of this first round.
 
 ## Agreement
 
@@ -92,6 +92,50 @@ What remains, 226 calls:
 - The unused and unreachable misses keep their owners from the table above. One unused miss went away with the override rule.
 - fr now reports 903 calls that no test made, up from 810. Nobody has checked the 93 new ones.
 - One wrong edge showed up and stays open. `tuple.__hash__(self)` inside `_HashedTuple.__hash__` resolves to that same method.
+
+## After the second fixes
+
+A second pull request followed the misses that the first fixes left. The same workflow ran again on January 2, 2027.
+
+| Project | Calls recorded | After the first fixes | After the second fixes | Not listed unused | Not listed unreachable |
+| --- | --- | --- | --- | --- | --- |
+| `tkem/cachetools` | 393 | 250 (63.6%) | 285 (72.5%) | 191 (100%) | 191 (100%) |
+| `pallets/itsdangerous` | 87 | 80 (92.0%) | 81 (93.1%) | 49 (100%) | 49 (100%) |
+| `jd/tenacity` | 219 | 143 (65.3%) | 143 (65.3%) | 152 (100%) | 152 (100%) |
+| All three | 699 | 473 (67.7%) | 509 (72.8%) | 392 (100%) | 392 (100%) |
+
+What changed in fr:
+
+- A Python method whose name starts with `test_` is an entry point, as a test function already was.
+- An edge that fr adds from a class hierarchy, a held function or a special method now counts as a use of its target.
+- An import of a Python module prefers the `.py` file over a `.pyi` stub beside it. Before, the stub made the import ambiguous.
+- A class attribute assigned `staticmethod(f)` or `classmethod(f)` holds `f`, and a call through the attribute reaches it.
+- A field that a class only ever assigns one constructed class counts as that class. `with self.timer` then reaches `__enter__` and `__exit__`.
+- The same holds for a field of a base class in the same file, and for a property that only returns such a field.
+- A property read on `super()` reaches the getter of the nearest base.
+- A member of a builtin type or of a module outside the workspace gets no edge.
+- A parameter named like a builtin, as in `hash=tuple.__hash__`, no longer counts as that builtin.
+- Those two rules remove the wrong edge from `_HashedTuple.__hash__` to itself.
+
+What changed in the comparison:
+
+- An unused parameter on the line of a function no longer counts as that function in the unused list.
+
+What remains, 190 calls:
+
+| Class | Misses | Example | Owner |
+| --- | --- | --- | --- |
+| Special method | 104 | `cache[key]` on a value without a written type, and `self.retry(retry_state)` where a parameter fills the field | Limit, unless the value has a written type |
+| Nested function reached without its name | 33 | `cache_info()` reaches the `make_info` closure that a decorator stored | Limit |
+| Name absent at the call site | 29 | `action(retry_state)` over a list of bound methods | Limit |
+| Method on another receiver | 10 | `link.unlink()` and `serializer.dumps({})` | Limit, unless the receiver has a written type |
+| Constructor | 7 | `self.__class__(...)` and `self.signer(...)` | Limit: the class is a value |
+| Property | 6 | `cache.maxsize` on a value without a written type | Limit |
+| Method on `self` | 1 | `self.sleep(...)`, where a field holds a function | Limit |
+
+- Every function that ran now stays off the unused and unreachable lists on all three projects.
+- fr now reports 892 calls that no test made, down from 903. Nobody has checked them.
+- `fr unused` still lists declarations inside a `.pyi` stub. That stays open.
 
 ## Limits of this round
 
