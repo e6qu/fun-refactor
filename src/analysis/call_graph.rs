@@ -2679,7 +2679,8 @@ fn function_value_slots(
                 name: name.to_string(),
             });
         }
-    } else if let Some(symbol) = index.definition_at(path, offset) {
+    }
+    if let Some(symbol) = index.definition_at(path, offset) {
         slots.push(FunctionValueSlot::Symbol(symbol.id));
     }
     if name_fallback {
