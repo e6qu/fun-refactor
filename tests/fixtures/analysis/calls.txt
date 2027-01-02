@@ -564,6 +564,36 @@ class Cache:
 def kept(key):
     seen()
     return Cache().store(key)
+##### edges | py: function of a module that has a stub beside it
+#seen
+import tools
+
+def top(pick=tools.chosen):
+    seen()
+    return pick()
+
+print(top())
+=== tools.py
+#seen
+def chosen():
+    seen()
+    return 1
+=== tools.pyi
+LIMIT: int
+##### edges | py: function wrapped by staticmethod in a class attribute
+#seen
+def build(size):
+    seen()
+    return size
+
+class Maker:
+    MAKE = staticmethod(build)
+
+    def run(self):
+        seen()
+        return self.MAKE(2)
+
+print(Maker().run())
 ##### edges | py: abstract method through a base variable
 #seen
 from abc import ABC, abstractmethod

@@ -2493,6 +2493,18 @@ fn collect_function_value(
     while value.child_count() == 1 {
         value = value.child(0).expect("one child");
     }
+    if family == Family::Python && value.kind() == "call" {
+        let wrapper = value
+            .child_by_field_name("function")
+            .map(|function| text(function, source));
+        let arguments = value
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
+        if let (Some("staticmethod" | "classmethod"), [only]) = (wrapper, arguments.as_slice()) {
+            value = *only;
+        }
+    }
     if family == Family::Python && value.kind() == "attribute" {
         value = value.child_by_field_name("attribute").unwrap_or(value);
     }

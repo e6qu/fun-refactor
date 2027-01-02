@@ -1725,6 +1725,15 @@ impl Index {
                 &stem_scan
             }
         };
+        let without_stubs: Vec<PathBuf> = matches
+            .iter()
+            .filter(|file| {
+                file.extension().is_none_or(|extension| extension != "pyi")
+                    || !matches.contains(&file.with_extension("py"))
+            })
+            .cloned()
+            .collect();
+        let matches: &[PathBuf] = &without_stubs;
         if matches.len() == 1 {
             return Some(matches[0].clone());
         }
